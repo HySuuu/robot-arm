@@ -1,5 +1,6 @@
 # main.py
 import argparse
+from pathlib import Path
 import time
 import cv2
 import mediapipe as mp
@@ -13,11 +14,22 @@ def format_frame(angles):
     return "<" + ",".join(str(x) for x in clamped) + ">"
 
 
+def save_recorded_landmarks(frames: list[np.ndarray], out_path: Path) -> None:
+    if not frames:
+        print("[REC] Brak nagranych klatek z dłonią — nic nie zapisano.")
+        return
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    arr = np.stack(frames, axis=0)
+    np.save(out_path, arr)
+    print(f"[REC] Zapisano {arr.shape[0]} klatek do {out_path} (kształt {arr.shape}).")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="Tylko wypisuj ramki")
     parser.add_argument("--model", default="models/hand_landmarker.task")
     parser.add_argument("--cam", type=int, default=0)
+    parser.add_argument("--out", default="tests/recorded_hand.npy", help="Ścieżka zapisu .npy")
     args = parser.parse_args()
 
     opts = mp.tasks.vision.HandLandmarkerOptions(
@@ -41,6 +53,10 @@ def main():
     prev_loop = time.monotonic()
     fps = 0.0
     gripper = GripperCmd(hold=5)
+
+    recording = False
+    recorded_frames: list[np.ndarray] = []
+    out_path = Path(args.out)
 
     try:
         while True:
@@ -67,6 +83,9 @@ def main():
             angles_txt = "-"
             if res.hand_landmarks:
                 lm = np.array([[p.x, p.y, p.z] for p in res.hand_landmarks[0]], dtype=np.float32)
+                if recording:
+                    recorded_frames.append(lm.copy())
+
                 for x, y, _ in lm:
                     cv2.circle(frame, (int(x * 640), int(y * 480)), 3, (0, 0, 255), -1)
 
@@ -80,16 +99,26 @@ def main():
                     if args.dry_run:
                         print(pkt)
 
-            cv2.putText(frame, f"FPS: {fps:.1f} | {status}", (12, 26),
+            rec_txt = f" | REC ({len(recorded_frames)})" if recording else ""
+            cv2.putText(frame, f"FPS: {fps:.1f} | {status}{rec_txt}", (12, 26),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
             cv2.putText(frame, angles_txt, (12, 52),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.52, (255, 255, 0), 1)
 
             cv2.imshow("podglad", frame)
             key = cv2.waitKey(1) & 0xFF
-            if key in (ord("q"), 27):
+            if key == ord("r"):
+                recording = not recording
+                if recording:
+                    recorded_frames.clear()
+                    print("[REC] Start nagrywania (wciśnij 'r', aby zatrzymać i zapisać).")
+                else:
+                    save_recorded_landmarks(recorded_frames, out_path)
+            elif key in (ord("q"), 27):
                 break
     finally:
+        if recording:
+            save_recorded_landmarks(recorded_frames, out_path)
         cap.release()
         cv2.destroyAllWindows()
         landmarker.close()
