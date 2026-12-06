@@ -1,0 +1,18 @@
+    # Python / środowisko
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Modele i duże pliki lokalne
+models/*.task
+*.npy
+
+# System / edytory
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
