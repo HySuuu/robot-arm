@@ -9,7 +9,7 @@ Projekt na zajęcia z programowania i produkcji: ramię robota sterowane w czasi
 - `firmware/arm_controller/` – firmware sterujący ramieniem
 - `host/` – aplikacja w Pythonie (wizja, mapowanie, komunikacja szeregowa, konfiguracja)
 - `tests/` – testy `pytest`
-- `models/` – katalog na model `hand_landmarker.task` (pobierany osobno, nie w repo)[cite: 22, 25]
+- `models/` – katalog na model `hand_landmarker.task` (pobierany osobno, nie w repo)
 
 ## Środowisko (Python)
 1. Zainstaluj Pythona 3.11 lub 3.12 i utwórz środowisko wirtualne:
