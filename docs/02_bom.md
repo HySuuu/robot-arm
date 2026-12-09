@@ -21,7 +21,8 @@ Ceny sprawdzone 2.12.2026 (Botland, RS Components). Części kupione: suma ok. 6
 | --- | --- | --- |
 | Kabel micro-USB z transmisją danych | 1 | do Maker Uno |
 | Śruba M3×25 + nakrętka | 3 | czopy przegubów |
-| Śruba M3×12 + nakrętka | ok. 20 | uszy serw (16), szczęki (4) |
+| Śruba M3×12 + nakrętka | 16 | uszy serw |
+| Śruba M3×10 | 4 | szczęki do listew (wkręcane w plastik) |
 | Śruba M3×10 | 4 | pokrywa do skrzynki |
 | Śruba M3×6 | 4 | Maker Uno do dystansów |
 | Wkręt do drewna 4×16 | 4 | skrzynka do sklejki |

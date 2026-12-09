@@ -21,7 +21,7 @@ nadgarstek.stl           1     40 %
 chwytak_baza.stl         1     40 %
 zebatka.stl              1    100 %
 listwa_przednia.stl      1    100 %
-listwa_tylna.stl         1    100 %        brim 5 mm
+listwa_tylna.stl         1    100 %
 szczeka_przednia.stl     1     50 %
 szczeka_tylna.stl        1     50 %
 czop_lozysko.stl         1    100 %

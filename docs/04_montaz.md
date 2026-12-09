@@ -44,7 +44,7 @@ MG-90S w bazę od góry. Listwy wsunięte w prowadnice od boku, ustawione na roz
 ![Krok 8](img/montaz_krok_8.png)
 
 ## Krok 9 – zębnik i szczęki
-Orczyk dwuramienny w gniazdo pod zębnikiem (2 wkręty), zębnik z góry między listwy na wałek (serwo na 90°), szczęki 4× M3×12. Guma na powierzchnie chwytu.
+Orczyk dwuramienny w gniazdo pod zębnikiem (2 wkręty), zębnik z góry między listwy na wałek (serwo na 90°), szczęki 4× M3×10. Guma na powierzchnie chwytu.
 
 ![Krok 9](img/montaz_krok_9.png)
 

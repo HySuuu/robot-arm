@@ -27,7 +27,7 @@
 //    chwytak_baza      1×  baza chwytaka z prowadnicami obu listew
 //    zebatka           1×  zębnik na orczyku serwa chwytaka
 //    listwa_przednia   1×  listwa zębata przednia (drukować górą w dół)
-//    listwa_tylna      1×  listwa zębata tylna (drukować na stojąco)
+//    listwa_tylna      1×  listwa zębata tylna (drukować płasko, jak w STL)
 //    szczeka_przednia  1×  szczęka na listwie przedniej
 //    szczeka_tylna     1×  szczęka na listwie tylnej
 //    czop_lozysko      1×  czop barku (w łożysku 608)
@@ -67,7 +67,7 @@
 //  ŚRUBY (oprócz wkrętów z kompletów serw)
 //    M3×12 + nakrętka  16×  uszy 4 dużych serw
 //    M3×25 + nakrętka   3×  czopy przegubów
-//    M3×12              4×  szczęki do listew (wkręcane w plastik)
+//    M3×10              4×  szczęki do listew (wkręcane w plastik)
 //    M3×10              4×  pokrywa do skrzynki (wkręcane w plastik)
 //    M3×6               4×  Maker Uno do dystansów
 //    Żywica epoksydowa 2-składnikowa (5-minutowa) do wklejenia orczyków.
@@ -166,7 +166,8 @@ M_HORN_CENTER_D = 5;
 B_OD = 22.2; B_W = 7; B_IN_CLEAR = 13;
 
 // Śruby M3
-M3 = 3.4; M3_PILOT = 2.8; M3_NUT = 6.4; M3_NUT_H = 2.6;
+M3 = 3.4; M3_PILOT = 2.8; M3_NUT_H = 2.6;
+M3_NUT = 6.8;   // gniazdo sześciokątne (po narożnikach): nakrętka M3 ma 6,0–6,35, wydruk zwęża otwory
 
 // Wyłącznik IRS-201-1A: ramka 25 × 30 mm (Botland); typowe wycięcie
 // dla tej wielkości to 22,2 × 28,2 mm, ścianka 2 mm pod zatrzaski.
@@ -218,6 +219,7 @@ PIN_DISC = M_HORN_LEN + 2*TOL + 2.4;   // średnica tarczy (orczyk 35 mm + ścia
 JAW_T = 8;                  // grubość szczęk
 JY0 = W_MIN / 2;            // powierzchnia chwytu przy minimalnym rozwarciu
 RK_P = G_X + G_R;  RK_TIP = RK_P - 0.75 * G_M;  RK_ROOT = RK_P + 1.25 * G_M;  RK_BACK = 57.5;
+RK_BACK_F = 62;             // listwa przednia szersza (do końca prowadnicy): miejsce na 2 śruby szczęki
 RK_Y0 = -(JY0 + JAW_T);  RK_Y1 = S_MAX + 8;        // zakres listwy przedniej przy s = 0
 RK2_X0 = 2*G_X - RK_BACK;   // tył listwy tylnej (6,5)
 RK2_TOP = G_Z0 + G_T + 1;   // listwa tylna o 1 mm wyższa: belka szczęki nad zębnikiem
@@ -463,13 +465,15 @@ module dovetail(top_w, bot_w, depth, len, up = 0) hull() {
     translate([-bot_w/2, 0, -depth]) cube([bot_w, len, E]);
 }
 DT2_Z = (G_Z0 + RK2_TOP) / 2;   // oś prowadnicy listwy tylnej
-module dovetail2_2d(gap) polygon([[WALL_X + 0.3 - gap + E, DT2_Z - 2.2 - gap], [WALL_X + 0.3 - gap + E, DT2_Z + 2.2 + gap],
-                                   [WALL_X - 2.7 - gap, DT2_Z + 3.2 + gap], [WALL_X - 2.7 - gap, DT2_Z - 3.2 - gap]]);
+// występ listwy tylnej: spód równo ze spodem listwy (listwa drukuje się płasko),
+// górna ścianka pod 45° – rowek w ścianie tylnej drukuje się bez podpór
+module dovetail2_2d(gap) offset(delta = gap) polygon([[WALL_X + 0.3 + E, G_Z0], [WALL_X + 0.3 + E, DT2_Z + 2.2],
+                                   [WALL_X - 2.7, DT2_Z + 5.2], [WALL_X - 2.7, G_Z0]]);
 
 module gripper_base() {
     difference() {
         union() {
-            xslab(0, WALL_X) translate([-GB_Y, -7]) rounded_sq([2*GB_Y, RK2_TOP + 2 + 7], 3);   // ściana tylna (do z = 20)
+            xslab(0, WALL_X) translate([-GB_Y, -7]) rounded_sq([2*GB_Y, JAW_TOP + 7], 3);   // ściana tylna (do z = 26)
             translate([0, 0, -7]) linear_extrude(4) translate([0, -GB_Y]) rounded_sq([PLAT_X[1] + 2, 2*GB_Y], 6);   // płyta główna
             translate([PLAT_X[0], -GB_Y, -7]) cube([PLAT_X[1] - PLAT_X[0], 2*GB_Y, G_Z0 + 7]);   // prowadnica przednia
             for (y = [-GB_Y, GB_Y - 4]) translate([WALL_X - 1, y, -7]) cube([PLAT_X[0] - WALL_X + 2, 4, 10]);  // ścianki boczne
@@ -489,7 +493,11 @@ module gripper_base() {
         xslab(PLAT_X[0] - 1, PLAT_X[1] + 1) circle(d = 6);
     }
 }
-RK_BOLTS = [RK_BACK - 6, RK_BACK - 2.5];            // x śrub szczęki przedniej (tylnej: 2·G_X − x)
+// śruby szczęk M3×10 (x, y przy s = 0), rozstaw 7 mm – łby się nie stykają
+RK_BOLTS_F = [[RK_ROOT + 3.2, -(JY0 + JAW_T/2)], [RK_ROOT + 10.2, -(JY0 + JAW_T/2)]];
+RK2_X1 = 2*G_X - RK_ROOT;                          // przód listwy tylnej (stopy zębów)
+RK_BOLTS_R = [[(RK2_X0 + RK2_X1)/2, JY0 + JAW_T/2], [(RK2_X0 + RK2_X1)/2, JY0 + JAW_T/2 - 7]];
+FOOT_Y = JY0 + JAW_T/2 - 7 - 4;                    // stopka szczęki tylnej nad listwą (do y = −4,5)
 
 // Koło zębate o zarysie ewolwentowym (kąt przyporu 20°), luz 0,2 mm
 function invp(rb, t) = [rb*(cos(t*180/PI) + t*sin(t*180/PI)), rb*(sin(t*180/PI) - t*cos(t*180/PI))];
@@ -516,30 +524,31 @@ module pinion() difference() {
     union() {
         linear_extrude(G_T) gear_2d();
         translate([0, 0, -PIN_HUB]) cylinder(d = PIN_DISC, h = PIN_HUB - 0.4);
+    translate([0, 0, -0.4 - E]) linear_extrude(0.4 + 2*E) gear_2d();   // zęby do tarczy – bez szczeliny 0,4 mm w powietrzu
         translate([0, 0, -PIN_HUB]) cylinder(r = 12, h = PIN_HUB + E);
     }
     translate([0, 0, -PIN_HUB - E]) linear_extrude(M_HORN_TH + 1 + E) micro_horn_2d();
     translate([0, 0, -PIN_HUB - E]) linear_extrude(G_T + PIN_HUB + 2*E) micro_horn_holes_2d();
 }
 // listwa przednia 2D (s = 0); tylna = ta sama obrócona o 180° wokół osi zębnika
-module rack_2d() {
+module rack_2d(back = RK_BACK) {
     // ząb listwy: boki pod 20°, grubość na linii tocznej p/2 − 0,2 mm,
     // skrócona głowa (0,75 m), żeby nie podcinać zębnika 14 z
     p  = PI * G_M;
     s2 = (p / 2 - 0.2) / 2;
     ht = s2 - (RK_P - RK_TIP) * tan(20);
     hr = s2 + (RK_ROOT + 0.2 - RK_P) * tan(20);
-    translate([RK_ROOT, RK_Y0]) square([RK_BACK - RK_ROOT, RK_Y1 - RK_Y0]);
+    translate([RK_ROOT, RK_Y0]) square([back - RK_ROOT, RK_Y1 - RK_Y0]);
     for (yc = [for (j = [-2 : floor((RK_Y1 - 2) / p - 0.5)]) (j + 0.5) * p])
         polygon([[RK_ROOT + 0.2, yc - hr], [RK_TIP, yc - ht], [RK_TIP, yc + ht], [RK_ROOT + 0.2, yc + hr]]);
 }
 module rack2_2d() translate([G_X, 0]) rotate(180) translate([-G_X, 0]) rack_2d();
 module rack_bolt_holes(rear, z0, h)
-    for (x = RK_BOLTS) translate([rear ? 2*G_X - x : x, (rear ? 1 : -1) * (JY0 + JAW_T/2), z0])
+    for (b = rear ? RK_BOLTS_R : RK_BOLTS_F) translate([b[0], b[1], z0])
         cylinder(d = M3_PILOT, h = h, $fn = 24);
 module rack_front() difference() {
     union() {
-        translate([0, 0, G_Z0]) linear_extrude(G_T) rack_2d();
+        translate([0, 0, G_Z0]) linear_extrude(G_T) rack_2d(RK_BACK_F);
         translate([DT_C, RK_Y0, G_Z0]) dovetail(4.4, 7.4, 3.2, RK_Y1 - RK_Y0);     // występ w prowadnicę
     }
     rack_bolt_holes(false, G_Z0 + G_T - 7.5, 7.5 + E);
@@ -566,15 +575,17 @@ module jaw(sg) {
     difference() {
         union() {
             yslab(min(yi, yi + sg*JAW_T), max(yi, yi + sg*JAW_T)) jaw_profile(rear);
+            // szczęka tylna: stopka nad listwą (nad zębnikiem, 1 mm luzu) – miejsce na drugą śrubę
+            if (rear) translate([RK2_X0, FOOT_Y, RK2_TOP]) cube([RK2_X1 - 0.4 - RK2_X0, yi - FOOT_Y + E, JAW_TOP - RK2_TOP]);
             // ogranicznik głębokości: przedmiot opiera się o niego czołem
             yslab(min(yi, yi - sg*LEDGE), max(yi, yi - sg*LEDGE))
                 translate([TIP - PAD_D - 1.5, JAW_Z0 + 3]) rounded_sq([1.5, JAW_TOP - JAW_Z0 - 6], 0.7);
         }
         // pionowy rowek V 90° w polu chwytu: centruje wałki, ołówki, rurki
         translate([TIP - PAD_D/2, yi, JAW_Z0 - 1]) rotate(45) translate([-1.4, -1.4, 0]) cube([2.8, 2.8, JAW_TOP - JAW_Z0 + 2]);
-        // śruby M3×12 z łbem w wpuście
+        // śruby M3×10 (łeb przedniej w płytkim wpuście)
         zr = rear ? RK2_TOP : G_Z0 + G_T;
-        for (x = RK_BOLTS) translate([rear ? 2*G_X - x : x, sg * (JY0 + JAW_T/2), 0]) {
+        for (b = rear ? RK_BOLTS_R : RK_BOLTS_F) translate([b[0], b[1], 0]) {
             translate([0, 0, zr - E]) cylinder(d = M3, h = JAW_TOP, $fn = 24);
             translate([0, 0, zr + 4]) cylinder(d = 6, h = JAW_TOP, $fn = 32);
         }
@@ -671,7 +682,7 @@ else if (CZESC == "nadgarstek")       translate([0, 0, R]) wrist();
 else if (CZESC == "chwytak_baza")     translate([0, 0, 7]) gripper_base();
 else if (CZESC == "zebatka")          translate([0, 0, PIN_HUB]) pinion();
 else if (CZESC == "listwa_przednia")  translate([0, 0, G_Z0 + G_T]) rotate([180, 0, 0]) rack_front();
-else if (CZESC == "listwa_tylna")     translate([0, 0, -RK_Y0]) rotate([-90, 0, 0]) rack_rear();
+else if (CZESC == "listwa_tylna")     translate([0, 0, -G_Z0]) rack_rear();
 else if (CZESC == "szczeka_przednia") translate([0, 0, -RK_Y0]) rotate([90, 0, 0]) jaw(-1);
 else if (CZESC == "szczeka_tylna")    translate([0, 0, -RK_Y0]) rotate([-90, 0, 0]) jaw(1);
 else if (CZESC == "czop_lozysko")     pin(true);
