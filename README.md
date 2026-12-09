@@ -1,20 +1,84 @@
-# Ramię robota sterowane gestami dłoni
+# Ramię robota sterowane gestami
 
-Projekt na zajęcia z programowania i produkcji: ramię robota sterowane w czasie rzeczywistym gestami dłoni odczytywanymi z kamery (Python + MediaPipe Hands -> Maker Uno + Motorino / PCA9685 + 6 serw). Ramię będzie również prezentowane podczas wydarzenia **TFNiS 2027**.
+Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie również prezentowane podczas wydarzenia **TFNiS 2027**. Biurkowe ramię robota z 5 stopniami swobody i chwytakiem, sterowane w czasie rzeczywistym ruchem dłoni przed kamerą laptopa.
+
+![Ramię – widok złożenia](docs/img/ramie_calosc.png)
+
+## Jak to działa
+
+```
+Kamera → Laptop (Python, MediaPipe) ──USB──▶ Maker Uno ──I²C──▶ Motorino (PCA9685) ──PWM──▶ 6 serw
+```
+
+- **Laptop** rozpoznaje dłoń (21 punktów), liczy z nich kąty przegubów, filtruje je i wysyła ramki `<a0,a1,a2,a3,a4,a5>`.
+- **Arduino (Maker Uno)** przyjmuje kąty, przycina je do bezpiecznych zakresów, wygładza ruch i pilnuje watchdoga.
+- **Chwytak** ma dwie ruchome szczęki (zębnik + dwie listwy), rozwarcie 5–90 mm. Na pokazie układamy klocki Jenga.
+
+## Parametry
+
+| Parametr | Wartość |
+| --- | --- |
+| Stopnie swobody | 5 + chwytak |
+| Długości członów | ramię 140 mm, przedramię 120 mm |
+| Serwa | 2× LF-20MG (bark, łokieć), 2× MG945 (podstawa, nadgarstek), 2× MG-90S (obrót chwytaka, chwytak) |
+| Chwytak | równoległy, obie szczęki ruchome, 5–90 mm, docisk ok. 7 N |
+| Sterowanie | Maker Uno + Motorino (PCA9685), zasilacz 5 V / 4 A |
+| Materiał | PETG, druk 3D |
 
 ## Struktura repozytorium
-- `docs/` – dokumentacja projektu, schematy i wytyczne
-- `hardware/` – model OpenSCAD, pliki STL, parametry druku
-- `tools/servo_setup/` – program serwisowy do ustawiania serw na 90° i testów
-- `firmware/arm_controller/` – firmware sterujący ramieniem
-- `host/` – aplikacja w Pythonie (wizja, mapowanie, komunikacja szeregowa, konfiguracja)
-- `tests/` – testy `pytest`
-- `models/` – katalog na model `hand_landmarker.task` (pobierany osobno, nie w repo)
+
+```
+docs/                   dokumentacja (opis, BOM, druk, montaż, elektronika, software)
+hardware/cad/           model parametryczny OpenSCAD (źródło wszystkich części)
+hardware/stl/           pliki do druku, ułożone na stół
+hardware/PARAMETRY_DRUKU.txt
+firmware/arm_controller/  program Arduino sterujący ramieniem
+tools/servo_setup/      program serwisowy: serwa na 90° do montażu, test serw
+host/                   program na laptopie (wizja, mapowanie gestów, komunikacja)
+tests/                  testy pytest
+models/                 model MediaPipe hand_landmarker.task (pobierany, nie w repo)
+```
 
 ## Środowisko (Python)
-1. Zainstaluj Pythona 3.11 lub 3.12 i utwórz środowisko wirtualne:
-   ```bash
-   python -m venv .venv
-   # Windows: .venv\Scripts\activate
-   # Linux/macOS: source .venv/bin/activate
-   pip install opencv-python mediapipe pyserial numpy pyyaml pytest
+
+Python 3.11 lub 3.12. Wszystkie polecenia z głównego katalogu repo.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Model `hand_landmarker.task` pobierz do `models/` (szczegóły w [models/README.md](models/README.md)).
+
+```bash
+python -m host.main --dry-run   # podgląd kamery, ramki tylko wypisywane
+pytest                          # testy
+```
+
+W podglądzie: `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
+
+## Dokumentacja
+
+1. [Opis projektu](docs/01_opis_projektu.md)
+2. [Zestawienie materiałowe (BOM)](docs/02_bom.md)
+3. [Druk 3D](docs/03_druk.md)
+4. [Montaż](docs/04_montaz.md)
+5. [Elektronika i połączenia](docs/05_elektronika.md)
+6. [Oprogramowanie](docs/06_software.md)
+
+## Status
+
+| Obszar | Stan |
+| --- | --- |
+| Projekt mechaniczny (OpenSCAD) | gotowy, sprawdzony pod kątem kolizji |
+| Pliki STL | gotowe |
+| Zakupy | zamówione |
+| Druk | w trakcie |
+| Montaż | – |
+| Firmware | – |
+| Program na laptopie | w trakcie: wizja, mapowanie, nagrywanie dłoni, testy |
+| Pokaz z Jengą | – |
+
+Historia zmian: [CHANGELOG.md](CHANGELOG.md).

@@ -1,0 +1,28 @@
+PARAMETRY DRUKU – RAMIĘ ROBOTA
+
+Materiał: PETG
+Dysza: 0,4 mm, 240 °C
+Stół: 80 °C
+Chłodzenie: 40 %
+Wysokość warstwy: 0,2 mm (pierwsza 0,25 mm)
+Obrysy: 5
+Warstwy górne / dolne: 5 / 5
+Wypełnienie: 40 % gyroid (wyjątki w tabeli)
+Podpory: brak
+Orientacja: jak w plikach STL (bez obracania)
+
+PLIK                    SZT.  WYPEŁNIENIE  UWAGI
+podstawa_pokrywa.stl     1     40 %
+podstawa_dol.stl         1     25 %
+obrotnica.stl            1     40 %
+ramie.stl                1     40 %
+przedramie.stl           1     40 %
+nadgarstek.stl           1     40 %
+chwytak_baza.stl         1     40 %
+zebatka.stl              1    100 %
+listwa_przednia.stl      1    100 %
+listwa_tylna.stl         1    100 %        brim 5 mm
+szczeka_przednia.stl     1     50 %
+szczeka_tylna.stl        1     50 %
+czop_lozysko.stl         1    100 %
+czop.stl                 2    100 %
