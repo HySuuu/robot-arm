@@ -45,6 +45,9 @@ def test_partial_custom_yaml_preserves_defaults(tmp_path: Path):
         "filter:\n  deadband_deg: -0.5\n",
         "gripper:\n  direction: 2\n",
         "gripper:\n  hold_frames: 0\n",
+        "firmware:\n  fsr_threshold: 200\n  fsr_release: 250\n",
+        "firmware:\n  max_speed_deg_s: [100, 100]\n",
+        "firmware:\n  pulse_min_us: [2500, 500, 500, 500, 500, 500]\n",
         "joints:\n  - {channel: 0, name: base, min: 0, max: 180, rest: 90}\n",
         (
             "joints:\n"

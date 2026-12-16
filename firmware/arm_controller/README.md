@@ -1,16 +1,48 @@
 # Firmware – arm_controller
 
-Program na Maker Uno sterujący sześcioma serwami przez Motorino. Specyfikacja: [docs/06_software.md](../../docs/06_software.md).
+Program na Maker Uno sterujący sześcioma serwami przez Motorino (PCA9685) z obsługą czujnika nacisku FSR na `A0`. Specyfikacja: [docs/06_software.md](../../docs/06_software.md).
+
+## Pliki
+- `arm_controller.ino` – szkic Arduino (I²C/PCA9685, pin `D7`, sekwencyjny start, pętla główna bez `delay()`).
+- `arm_logic.h` – niezależna od sprzętu logika sterownika (parser ramek, limity, rampa prędkości, watchdog 500 ms, zatrzymanie chwytaka z FSR).
+- `config.h` – stałe generowane automatycznie z [host/config.yaml](../../host/config.yaml).
 
 ## Wymagania
-- Arduino IDE 2.x albo PlatformIO, płytka: Arduino Uno
+- Arduino IDE 2.x albo PlatformIO, płytka: **Arduino Uno**
 - Biblioteka **Adafruit PWM Servo Driver Library**
 - Sterownik CH340 (Maker Uno), jeśli system nie widzi portu
 
-## Do zrobienia
-- [ ] odbiór i walidacja ramek `<a0,...,a5>` oraz komend `<H>`, `<S>`, `<R>`, `<P>`
-- [ ] limity kątów, rampa prędkości, watchdog 500 ms
-- [ ] start serw po kolei (zasilacz 4 A)
-- [ ] wartości `PULSE_MIN/MAX`, `MIN/MAX_DEG`, `REST_DEG` z kalibracji
+## Synchronizacja konfiguracji
+Po każdej zmianie limitów, pozycji spoczynkowej, `direction`, progów FSR lub `pulse_min_us`/`pulse_max_us` w `host/config.yaml` zaktualizuj `config.h` przed wgraniem szkicu:
 
-Uwaga: Motorino zajmuje pin **D7** (włączanie wyjść PCA9685) – ustaw go na `OUTPUT`, `LOW` i nie używaj do niczego innego.
+```bash
+python tools/sync_config.py
+```
+
+Sprawdzenie zgodności bez zapisu (uruchamiane również w `pytest`):
+
+```bash
+python tools/sync_config.py --check
+```
+
+## Szybki test w Serial Monitorze (115200, „Nowa linia”)
+Po otwarciu portu poczekaj na `READY` (sekwencyjny start serw trwa ok. 2,4 s):
+
+| Wysyłka | Oczekiwana reakcja |
+| --- | --- |
+| `<P>` | `POS 90,75,110,90,90,90 F=0` (aktualne kąty i odczyt FSR) |
+| `<110,75,110,90,90,90>` | płynny ruch podstawy na 110°, po 500 ms bez kolejnej ramki powrót do `90` |
+| `<S>` | natychmiastowe zatrzymanie (ignoruje kolejne kąty i watchdog) |
+| `<R>` | wznowienie sterowania |
+| `<H>` | płynny powrót do pozycji spoczynkowej |
+| `<1,2,3>` / `<200,90,90,90,90,90>` / `<X>` | odrzucenie ramki (`ERR count`, `ERR range`, `ERR cmd`) |
+
+## Stan prac
+- [x] odbiór i walidacja ramek `<a0,...,a5>` oraz komend `<H>`, `<S>`, `<R>`, `<P>`
+- [x] limity kątów, rampa prędkości, watchdog 500 ms
+- [x] start serw po kolei (zasilacz 4 A)
+- [x] obsługa czujnika nacisku FSR (`A0`) z histerezą podczas zamykania chwytaka
+- [x] automatyczna synchronizacja `config.h` z `host/config.yaml`
+- [ ] wartości `PULSE_MIN/MAX`, `MIN/MAX_DEG`, `REST_DEG`, `GRIP_DIRECTION` i `FSR_THRESHOLD` z kalibracji po montażu (Etap 4)
+
+Uwaga: Motorino zajmuje pin **D7** (włączanie wyjść PCA9685) – szkic ustawia go na `OUTPUT`, `LOW`; nie używaj go do niczego innego.

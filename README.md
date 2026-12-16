@@ -54,11 +54,13 @@ Model `hand_landmarker.task` pobierz do `models/` (szczegóły w [models/README.
 
 ```bash
 python -m host.main --dry-run                       # podgląd kamery, ramki tylko wypisywane
+python -m host.main --dry-run --ik --viz-2d         # tryb IK (Etap 2) + boczny podgląd 2D ramienia
+python -m host.main --port COM3                     # sterowanie ramieniem (lub bez --port: auto-detekcja CH340)
 python -m host.main --replay tests/recorded_hand.npy --dry-run  # odtwarzanie nagranej dłoni
-pytest                                              # testy
+pytest                                              # testy (Python + C++ firmware)
 ```
 
-W podglądzie: `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
+W podglądzie: `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tryb bezpośredni/IK, `h` – pozycja spoczynkowa (`<H>`), `p` – status/FSR (`<P>`), `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
 
 ## Dokumentacja
 
