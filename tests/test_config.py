@@ -45,6 +45,13 @@ def test_partial_custom_yaml_preserves_defaults(tmp_path: Path):
         "filter:\n  deadband_deg: -0.5\n",
         "gripper:\n  direction: 2\n",
         "gripper:\n  hold_frames: 0\n",
+        "gripper:\n  direction: 1.5\n",
+        "gripper:\n  w_center: 120.0\n",
+        "filter:\n  filter_gripper: maybe\n",
+        "camera:\n  width: 0\n",
+        "mediapipe:\n  min_detection_confidence: 1.5\n",
+        "joints:\n  - {channel: 0, name: a, min: 0, max: 180}\n",
+        "joints:\n  - 5\n",
         "firmware:\n  fsr_threshold: 200\n  fsr_release: 250\n",
         "firmware:\n  max_speed_deg_s: [100, 100]\n",
         "firmware:\n  pulse_min_us: [2500, 500, 500, 500, 500, 500]\n",
@@ -74,3 +81,15 @@ def test_invalid_config_rejected(tmp_path: Path, yaml_content: str):
     cfg_file.write_text(yaml_content, encoding="utf-8")
     with pytest.raises(ValueError):
         load_config(cfg_file)
+
+
+def test_quoted_booleans_are_parsed_strictly(tmp_path: Path):
+    cfg_file = tmp_path / "bools.yaml"
+    cfg_file.write_text(
+        'filter:\n  filter_gripper: "false"\ncamera:\n  flip_horizontal: "no"\n',
+        encoding="utf-8",
+    )
+    cfg = load_config(cfg_file)
+    # Wcześniej bool("false") dawało True
+    assert cfg.filter.filter_gripper is False
+    assert cfg.camera.flip_horizontal is False

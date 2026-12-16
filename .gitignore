@@ -10,6 +10,9 @@ __pycache__/
 # Modele i duże pliki lokalne
 models/*.task
 *.npy
+# wyjątek: przykładowe (syntetyczne) nagranie do --replay i testów
+!tests/data/*.npy
+.ruff_cache/
 
 # System / edytory
 .DS_Store

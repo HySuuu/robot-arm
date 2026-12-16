@@ -8,9 +8,11 @@ import numpy as np
 
 from host.config import AppConfig, GripperConfig, MappingConfig
 
-W_CENTER = 47.5
-MM_PER_DEG = 0.5236
-GRIP_DIRECTION = 1  # ustaw po złożeniu (1 lub -1)
+# Wartości domyślne pochodzą z GripperConfig (jedno źródło prawdy z host/config.yaml)
+_GRIP_DEFAULTS = GripperConfig()
+W_CENTER = _GRIP_DEFAULTS.w_center
+MM_PER_DEG = _GRIP_DEFAULTS.mm_per_deg
+GRIP_DIRECTION = _GRIP_DEFAULTS.direction
 
 
 def lerp_clamped(v: float, src: tuple[float, float], dst: tuple[float, float]) -> float:
@@ -48,6 +50,33 @@ def wrist_roll_deg(lm: np.ndarray) -> float:
     return math.degrees(math.atan2(-vy, vx))
 
 
+class RollTracker:
+    """Usuwa nieciągłość kąta obrotu przy ±90° (pionowa linia knykci).
+
+    Linia knykci nie ma zwrotu, więc ``wrist_roll_deg`` jest określony modulo 180°.
+    Tracker wybiera spośród ``raw + k·180°`` wartość najbliższą poprzedniej, dzięki czemu
+    obrót dłoni przez pion nie powoduje przeskoku serwa z jednego krańca na drugi.
+    """
+
+    def __init__(self, limit_deg: float = 180.0) -> None:
+        self.limit_deg = float(limit_deg)
+        self._prev: float | None = None
+
+    def reset(self) -> None:
+        self._prev = None
+
+    def update(self, raw_deg: float) -> float:
+        val = float(raw_deg)
+        if self._prev is not None:
+            val += 180.0 * round((self._prev - val) / 180.0)
+            while val > self.limit_deg:
+                val -= 180.0
+            while val < -self.limit_deg:
+                val += 180.0
+        self._prev = val
+        return val
+
+
 def fingers_up(lm: np.ndarray) -> list[bool]:
     w = lm[0, :2]
     pairs = ((8, 6), (12, 10), (16, 14), (20, 18))
@@ -70,8 +99,8 @@ def gripper_mm_to_deg(
         mm_per_deg = gripper_cfg.mm_per_deg
         eff_dir = gripper_cfg.direction if direction is None else direction
     else:
-        w_min = 5.0
-        w_max = 90.0
+        w_min = _GRIP_DEFAULTS.w_min
+        w_max = _GRIP_DEFAULTS.w_max
         w_center = W_CENTER
         mm_per_deg = MM_PER_DEG
         eff_dir = GRIP_DIRECTION if direction is None else direction
@@ -110,6 +139,11 @@ class GripperCmd:
         self.n = 0
         self.state = "open"
 
+    def reset_candidate(self) -> None:
+        """Zeruje licznik kolejnych klatek gestu (np. gdy dłoń zniknęła z kadru)."""
+        self.cand = None
+        self.n = 0
+
     def update(self, g: str | None) -> tuple[int, float]:
         if g == self.cand:
             self.n += 1
@@ -125,7 +159,7 @@ class GripperCmd:
             )
             deg = gripper_mm_to_deg(target_mm, gripper_cfg=self.gripper_cfg)
         else:
-            target_mm = 90.0 if self.state == "open" else 5.0
+            target_mm = _GRIP_DEFAULTS.open_mm if self.state == "open" else _GRIP_DEFAULTS.close_mm
             deg = gripper_mm_to_deg(target_mm)
         return round(deg), target_mm
 
@@ -134,21 +168,29 @@ def map_hand_to_angles(
     lm: np.ndarray,
     gripper: GripperCmd,
     config: AppConfig | None = None,
+    roll_tracker: RollTracker | None = None,
 ) -> tuple[list[float], float, float]:
-    """Etap 1: bezpośrednie mapowanie 6 kanałów (0..5)."""
+    """Etap 1: bezpośrednie mapowanie 6 kanałów (0..5).
+
+    ``roll_tracker`` (opcjonalny) zapewnia ciągłość kąta obrotu między klatkami.
+    """
     m: MappingConfig = config.mapping if config is not None else MappingConfig()
 
     # 0: podstawa (x dłoni: 0.15..0.85 -> 180..0° przy lustrze)
     a0 = lerp_clamped(float(lm[0, 0]), m.base_x.src, m.base_x.dst)
     # 1: bark (y dłoni: wyżej na ekranie = mniejsze y -> większy kąt)
     a1 = lerp_clamped(float(lm[0, 1]), m.shoulder_y.src, m.shoulder_y.dst)
-    # 2: łokieć (skala dłoni: większa skala = bliżej kamery -> wysunięcie)
+    # 2: łokieć (skala dłoni: większa skala = bliżej kamery -> wysunięcie, czyli MNIEJSZE
+    #    zgięcie; konwencja serwa jak w IK: kąt serwa łokcia = zgięcie względem ramienia)
     scale = hand_scale(lm)
     a2 = lerp_clamped(scale, m.elbow_scale.src, m.elbow_scale.dst)
     # 3: nadgarstek pochylenie
     a3 = lerp_clamped(wrist_pitch_deg(lm), m.wrist_pitch.src, m.wrist_pitch.dst)
     # 4: nadgarstek obrót
-    a4 = lerp_clamped(wrist_roll_deg(lm), m.wrist_roll.src, m.wrist_roll.dst)
+    roll = wrist_roll_deg(lm)
+    if roll_tracker is not None:
+        roll = roll_tracker.update(roll)
+    a4 = lerp_clamped(roll, m.wrist_roll.src, m.wrist_roll.dst)
     # 5: chwytak
     a5, grip_mm = gripper.update(grip_gesture(lm))
 

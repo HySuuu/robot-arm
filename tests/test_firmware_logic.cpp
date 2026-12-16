@@ -146,13 +146,41 @@ void testMillisOverflowWatchdog() {
   feedString(arm, "<120,75,110,90,90,90>", startMs);
 
   // +300 ms (przechodzi przez wrap-around 32-bit) -> nadal przed 500 ms
-  arm.step(startMs + 300UL, 0);
+  arm.step(startMs + 300U, 0);
   assert(!arm.isWatchdogTriggered());
 
   // +510 ms -> watchdog się aktywuje mimo wrap-around
-  arm.step(startMs + 510UL, 0);
+  arm.step(startMs + 510U, 0);
   assert(arm.isWatchdogTriggered());
   assert(near(arm.targetDeg(0), 90.0f));
+}
+
+void testWatchdogKeepsGripperClosed() {
+  ArmController arm;
+  arm.begin(0);
+
+  // Zamknij chwytak na 9° (bez nacisku FSR)
+  uint32_t t = 0;
+  for (int i = 0; i < 100; ++i) {
+    t += 10;
+    if (i % 10 == 0) feedString(arm, "<120,75,110,90,90,9>", t);
+    arm.step(t, 0);
+  }
+  assert(near(arm.currentDeg(5), 9.0f, 0.5f));
+
+  // Brak ramek -> watchdog wraca przegubami do spoczynku, ale chwytak zostaje zamknięty
+  for (int i = 0; i < 150; ++i) {
+    t += 10;
+    arm.step(t, 0);
+  }
+  assert(arm.isWatchdogTriggered());
+  assert(near(arm.currentDeg(0), 90.0f, 0.1f));
+  assert(near(arm.targetDeg(5), 9.0f));
+  assert(near(arm.currentDeg(5), 9.0f, 0.5f));
+
+  // Jawne <H> wraca do spoczynku razem z chwytakiem
+  feedString(arm, "<H>", t);
+  assert(near(arm.targetDeg(5), 90.0f));
 }
 
 void testStopAndResume() {
@@ -319,6 +347,7 @@ int main() {
   testFrameValidationAndErrorHandling();
   testVelocityRampAndWatchdog();
   testMillisOverflowWatchdog();
+  testWatchdogKeepsGripperClosed();
   testStopAndResume();
   testFsrStopsGripperClosingAndAllowsOpening();
   testFsrReversedGripDirection();

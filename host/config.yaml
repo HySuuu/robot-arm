@@ -51,9 +51,9 @@ mapping:
   shoulder_y:
     src: [0.20, 0.85]
     dst: [130.0, 25.0]
-  elbow_scale:
-    src: [0.08, 0.25]
-    dst: [30.0, 120.0]
+  elbow_scale:              # bliżej kamery = wysunięcie = mniejsze zgięcie łokcia
+    src: [0.08, 0.25]         # (kąt serwa łokcia = zgięcie, ta sama konwencja co w IK)
+    dst: [120.0, 30.0]
   wrist_pitch:
     src: [-45.0, 45.0]
     dst: [45.0, 135.0]

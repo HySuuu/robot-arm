@@ -19,7 +19,7 @@ Po każdej zmianie limitów, pozycji spoczynkowej, `direction`, progów FSR lub 
 python tools/sync_config.py
 ```
 
-Sprawdzenie zgodności bez zapisu (uruchamiane również w `pytest`):
+Sprawdzenie zgodności bez zapisu (uruchamiane również w `pytest`, razem z testami logiki w C++ – `tests/test_firmware_logic.cpp`, wymaga `g++`):
 
 ```bash
 python tools/sync_config.py --check
@@ -31,10 +31,10 @@ Po otwarciu portu poczekaj na `READY` (sekwencyjny start serw trwa ok. 2,4 s):
 | Wysyłka | Oczekiwana reakcja |
 | --- | --- |
 | `<P>` | `POS 90,75,110,90,90,90 F=0` (aktualne kąty i odczyt FSR) |
-| `<110,75,110,90,90,90>` | płynny ruch podstawy na 110°, po 500 ms bez kolejnej ramki powrót do `90` |
+| `<110,75,110,90,90,90>` | płynny ruch podstawy na 110°, po 500 ms bez kolejnej ramki powrót do `90` (chwytak bez zmian) |
 | `<S>` | natychmiastowe zatrzymanie (ignoruje kolejne kąty i watchdog) |
 | `<R>` | wznowienie sterowania |
-| `<H>` | płynny powrót do pozycji spoczynkowej |
+| `<H>` | płynny powrót do pozycji spoczynkowej (również chwytak) |
 | `<1,2,3>` / `<200,90,90,90,90,90>` / `<X>` | odrzucenie ramki (`ERR count`, `ERR range`, `ERR cmd`) |
 
 ## Stan prac
