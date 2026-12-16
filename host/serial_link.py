@@ -18,7 +18,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import re
 import time
-from typing import Any, Protocol
+from types import TracebackType
+from typing import Any, Protocol, Self
 
 from host.config import AppConfig
 
@@ -162,9 +163,15 @@ def find_arduino_port(ports_provider: Callable[[], Sequence[Any]] | None = None)
     best_score, best_device = scored[0]
     if best_score > 0 and best_device:
         return best_device
-    if len(ports) == 1 and best_device:
+    if len(ports) == 1 and best_device and not _is_builtin_port(best_device):
         return best_device
     return None
+
+
+def _is_builtin_port(device: str) -> bool:
+    """Wbudowane porty płyty głównej (COM1, /dev/ttyS*) nigdy nie są Maker Uno."""
+    dev = device.lower()
+    return dev == "com1" or dev.startswith("/dev/ttys")
 
 
 def _default_serial_factory(port: str, baudrate: int, timeout: float) -> SerialPortLike:
@@ -202,6 +209,9 @@ class SerialLink:
         self.last_status: ArmStatus | None = None
         self.last_error: str | None = None
         self.error_count = 0
+        self.ever_connected = False
+        self.lost_reported = False
+        self._last_reconnect_try = float("-inf")
 
     @classmethod
     def from_config(
@@ -225,11 +235,16 @@ class SerialLink:
             ports_provider=ports_provider,
         )
 
-    def __enter__(self) -> SerialLink:
+    def __enter__(self) -> Self:
         self.connect()
         return self
 
-    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.close(go_home=True)
 
     def _resolve_port_name(self) -> str:
@@ -260,9 +275,31 @@ class SerialLink:
         if wait_for_ready:
             try:
                 self.wait_ready(self.ready_timeout)
-            except Exception:
+            except BaseException:
                 self.close(go_home=False)
                 raise
+        self.ever_connected = True
+
+    def try_reconnect(self, *, min_interval_s: float = 2.0) -> bool:
+        """Próbuje ponownie połączyć się po utracie portu (nie częściej niż co ``min_interval_s``).
+
+        Zwraca ``True``, gdy połączenie jest aktywne. Błędy nie są propagowane – trafiają
+        do ``last_error``, aby pętla wizji mogła działać dalej.
+        """
+        if self.connected:
+            return True
+        now = time.monotonic()
+        if (now - self._last_reconnect_try) < min_interval_s:
+            return False
+        self._last_reconnect_try = now
+        self.close(go_home=False)
+        try:
+            self.connect(wait_for_ready=True)
+        except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
+            self.last_error = f"Ponowne łączenie nieudane: {exc}"
+            return False
+        self.last_error = None
+        return True
 
     def wait_ready(self, timeout_s: float | None = None) -> None:
         """Czeka na linię ``READY`` po starcie/resecie Maker Uno."""
@@ -290,7 +327,7 @@ class SerialLink:
         try:
             self._ser.write(data)
             return True
-        except Exception as exc:
+        except (OSError, ValueError) as exc:  # serial.SerialException dziedziczy po OSError
             self.connected = False
             self.last_error = f"Błąd zapisu serial: {exc}"
             self.error_count += 1
@@ -371,7 +408,7 @@ class SerialLink:
                 chunk = self._ser.read(1)
             else:
                 chunk = b""
-        except Exception as exc:
+        except (OSError, ValueError) as exc:  # serial.SerialException dziedziczy po OSError
             self.connected = False
             self.last_error = f"Błąd odczytu serial: {exc}"
             self.error_count += 1
@@ -408,15 +445,18 @@ class SerialLink:
         if self._ser is None:
             self.connected = False
             return
-        if self.connected and go_home and not self.stopped:
-            self.send_home()
-            try:
-                self._ser.flush()
-            except Exception:
-                pass
+        if self.connected and go_home:
+            if self.stopped:
+                print("[SERIAL] Ramię pozostaje w stanie STOP (<S>) – nie wysyłam <H>.")
+            else:
+                self.send_home()
+                try:
+                    self._ser.flush()
+                except (OSError, ValueError) as exc:
+                    self.last_error = f"Błąd flush serial: {exc}"
         try:
             self._ser.close()
-        except Exception:
-            pass
+        except (OSError, ValueError) as exc:
+            self.last_error = f"Błąd zamykania serial: {exc}"
         self._ser = None
         self.connected = False

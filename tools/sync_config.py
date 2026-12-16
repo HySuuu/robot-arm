@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from host.config import AppConfig, DEFAULT_CONFIG_PATH, load_config
+from host.config import DEFAULT_CONFIG_PATH, AppConfig, load_config  # noqa: E402
 
 DEFAULT_HEADER_PATH = REPO_ROOT / "firmware" / "arm_controller" / "config.h"
 

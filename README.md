@@ -56,11 +56,15 @@ Model `hand_landmarker.task` pobierz do `models/` (szczegóły w [models/README.
 python -m host.main --dry-run                       # podgląd kamery, ramki tylko wypisywane
 python -m host.main --dry-run --ik --viz-2d         # tryb IK (Etap 2) + boczny podgląd 2D ramienia
 python -m host.main --port COM3                     # sterowanie ramieniem (lub bez --port: auto-detekcja CH340)
-python -m host.main --replay tests/recorded_hand.npy --dry-run  # odtwarzanie nagranej dłoni
-pytest                                              # testy (Python + C++ firmware)
+python -m host.main --replay tests/data/przyklad_dlon.npy --dry-run  # odtwarzanie przykładowego nagrania
+pytest                                              # testy (Python + C++ firmware, wymaga g++)
+ruff check host tests tools                         # lint (konfiguracja w pyproject.toml)
 ```
 
-W podglądzie: `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tryb bezpośredni/IK, `h` – pozycja spoczynkowa (`<H>`), `p` – status/FSR (`<P>`), `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
+`tests/data/przyklad_dlon.npy` to syntetyczne nagranie (generator: `python tools/generate_sample_npy.py`). Własne nagrania zapisują się do `tests/recorded_hand.npy` – istniejący plik nie jest nadpisywany, nowe nagranie dostaje w nazwie datę i godzinę.
+
+W podglądzie kamery: `s` lub `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tryb bezpośredni/IK, `h` – pozycja spoczynkowa (`<H>`), `p` – status/FSR (`<P>`), `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
+W replay: `Spacja` – pauza, `n` – krok o jedną klatkę, `s` – stop / wznów, `r` – od początku; pozostałe klawisze jak wyżej.
 
 ## Dokumentacja
 
@@ -80,8 +84,8 @@ W podglądzie: `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tr
 | Zakupy | zamówione |
 | Druk | w trakcie |
 | Montaż | – |
-| Firmware | – |
-| Program na laptopie | w trakcie: wizja, mapowanie, nagrywanie dłoni, testy |
+| Firmware | napisany i przetestowany jednostkowo (g++), czeka na test na sprzęcie i kalibrację |
+| Program na laptopie | wizja, mapowanie, filtry, IK 2D, komunikacja szeregowa, replay, testy; czeka na kalibrację |
 | Pokaz z Jengą | – |
 
 Historia zmian: [CHANGELOG.md](CHANGELOG.md).

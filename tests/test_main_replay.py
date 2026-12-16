@@ -134,3 +134,88 @@ def test_resolve_model_path_finds_existing_and_reports_missing(tmp_path: Path):
 
     with pytest.raises(FileNotFoundError, match="Nie znaleziono modelu MediaPipe"):
         resolve_model_path(tmp_path / "missing.task")
+
+
+def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
+    """Podmienia cv2 na atrapę bez okien, z zadaną sekwencją klawiszy."""
+    import sys
+    import types
+
+    key_iter = iter(keys)
+    fake = types.SimpleNamespace(
+        rectangle=lambda *a, **k: None,
+        line=lambda *a, **k: None,
+        circle=lambda *a, **k: None,
+        putText=lambda *a, **k: None,
+        imshow=lambda *a, **k: None,
+        destroyAllWindows=lambda: None,
+        drawMarker=lambda *a, **k: None,
+        FONT_HERSHEY_SIMPLEX=0,
+        MARKER_CROSS=0,
+        waitKey=lambda _t: next(key_iter, ord("q")),
+    )
+    monkeypatch.setitem(sys.modules, "cv2", fake)
+
+
+def test_replay_gui_step_does_not_skip_or_repeat_frames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    cfg = load_config()
+    frames = [_make_hand(x_wrist=0.2 + 0.06 * i) for i in range(8)]
+    rec_path = tmp_path / "steps.npy"
+    save_recorded_landmarks(frames, rec_path)
+
+    # Klatka 0 -> pauza -> 2x krok -> wznów (bardzo duże FPS) -> wyjście
+    _install_fake_cv2(monkeypatch, [ord(" "), ord("n"), ord("n"), ord(" "), 0, 0, ord("q")])
+    results = run_replay(rec_path, cfg, use_filter=False, fps=10_000.0)
+
+    shown_x = [round(float(r.raw_angles[0]), 3) for r in results]
+    expected = [
+        round(float(map_x), 3)
+        for map_x in (
+            run_replay(rec_path, cfg, use_filter=False, no_gui=True)[i].raw_angles[0]
+            for i in range(len(results))
+        )
+    ]
+    # Klatki idą po kolei 0, 1, 2, 3, ... bez pominięć i powtórzeń
+    assert shown_x == expected
+    assert len(results) >= 4
+
+
+def test_replay_gui_stops_on_last_frame_until_quit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    cfg = load_config()
+    frames = [_make_hand() for _ in range(3)]
+    rec_path = tmp_path / "end.npy"
+    save_recorded_landmarks(frames, rec_path)
+
+    # Po końcu nagrania kolejne iteracje (klawisz 0) nie przetwarzają nic nowego
+    _install_fake_cv2(monkeypatch, [0] * 20 + [ord("q")])
+    results = run_replay(rec_path, cfg, fps=10_000.0)
+    assert len(results) == 3
+
+
+def test_save_recorded_landmarks_does_not_overwrite_when_requested(tmp_path: Path):
+    out = tmp_path / "rec.npy"
+    first = save_recorded_landmarks([_make_hand()], out, overwrite=False)
+    second = save_recorded_landmarks([_make_hand(), _make_hand()], out, overwrite=False)
+    assert first == out
+    assert second is not None and second != out and second.exists()
+    assert load_recorded_landmarks(out).shape[0] == 1
+    assert load_recorded_landmarks(second).shape[0] == 2
+
+
+def test_cli_reports_errors_without_traceback(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--replay", str(tmp_path / "brak.npy"), "--no-gui", "--dry-run"])
+    assert exc_info.value.code == 1
+    assert "[BŁĄD]" in capsys.readouterr().err
+
+
+def test_bundled_sample_recording_replays():
+    sample = Path(__file__).resolve().parent / "data" / "przyklad_dlon.npy"
+    cfg = load_config()
+    results = run_replay(sample, cfg, no_gui=True)
+    assert len(results) == load_recorded_landmarks(sample).shape[0]
+    grips = {r.grip_mm for r in results}
+    # Nagranie zawiera otwartą dłoń i pięść -> chwytak otwiera się i zamyka
+    assert grips == {cfg.gripper.open_mm, cfg.gripper.close_mm}

@@ -1,0 +1,28 @@
+[project]
+name = "robot-arm"
+version = "0.1.0"
+description = "Ramię robota 5DOF sterowane gestami dłoni (MediaPipe + Arduino)"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+# Pozwala uruchamiać samo `pytest` z katalogu głównego (import pakietu `host` i `tools`)
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = [".venv", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "PIE", "PYI", "S110"]
+# B905: długości są sprawdzane jawnie przed zip()
+ignore = ["E501", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["host", "tools"]

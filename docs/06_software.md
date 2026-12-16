@@ -9,13 +9,13 @@ Kamera ─▶ Laptop (Python)                 ─USB─▶  Maker Uno           
           ├ filtr EMA + martwa strefa
           └ wysyłka ramki
 ```
-Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: przycina kąty do limitów, wygładza ruch i po 500 ms bez ramek wraca do spoczynku.
+Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: przycina kąty do limitów, wygładza ruch i po 500 ms bez ramek wraca do spoczynku. Watchdog **nie rusza chwytaka** – chwilowa utrata dłoni w kadrze nie upuszcza trzymanego klocka. Jawne `<H>` wraca do spoczynku razem z chwytakiem.
 
 ## Protokół szeregowy (115200 8N1)
 | Laptop → Arduino | Znaczenie |
 | --- | --- |
 | `<a0,a1,a2,a3,a4,a5>` | kąty kanałów 0–5 (całkowite, 0–180) |
-| `<H>` | pozycja spoczynkowa |
+| `<H>` | pozycja spoczynkowa (również chwytak) |
 | `<S>` / `<R>` | stop (ignoruj kąty) / wznów |
 | `<P>` | odczyt pozycji i nacisku (`POS a0,...,a5 F=123`) |
 
@@ -35,7 +35,7 @@ Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: p
 | 4 | obrót | 0 | 180 | 90 |
 | 5 | chwytak | 9 | 171 | 90 |
 
-Wartości trzymamy w dwóch miejscach, zawsze zgodnych: tablice w firmware i `host/config.yaml`.
+Źródłem prawdy jest `host/config.yaml`; `firmware/arm_controller/config.h` generuje `python tools/sync_config.py` (zgodność sprawdza `pytest`).
 
 ## Chwytak
 Rozwarcie W (mm) zależy liniowo od kąta serwa (zębnik r = 15 mm, obie szczęki ruchome):
@@ -58,12 +58,28 @@ Znak „±” ustalić po złożeniu. Zamykanie zadaje 5 mm; firmware zatrzymuje
 | --- | --- |
 | Podstawa | położenie nadgarstka w poziomie |
 | Bark | położenie nadgarstka w pionie |
-| Łokieć | wielkość dłoni w kadrze (odległość od kamery) |
+| Łokieć | wielkość dłoni w kadrze: bliżej kamery = wysunięcie = mniejsze zgięcie (kąt serwa łokcia = zgięcie, jak w IK) |
 | Nadgarstek | kąt wektora 0 → 9 względem pionu |
-| Obrót | kąt linii knykci 5 → 17 |
+| Obrót | kąt linii knykci 5 → 17 (śledzony w sposób ciągły – bez skoku przy pionowej linii knykci) |
 | Chwytak | otwarta dłoń = otwórz (90 mm), pięść = zamknij – szczęki zatrzymuje czujnik nacisku |
 
-Etap 2: kinematyka odwrotna barku i łokcia (L1 = 14 cm, L2 = 12 cm).
+## Kinematyka odwrotna (etap 2, `--ik`, klawisz `i`)
+Wielkość dłoni → wysięg nadgarstka `r`, wysokość dłoni → wysokość `z` (zakresy `kinematics.r_range_mm`, `z_range_mm`), L1 = 14 cm, L2 = 12 cm, chwytak domyślnie poziomo (`--no-level` – pochylenie z dłoni).
+Konwencja serw: `bark = θ1` (elewacja), `łokieć = −θ2` (zgięcie), `nadgarstek = 90° + θ3`; zera i znaki (`*_zero_deg`, `*_sign`) do potwierdzenia przy kalibracji.
+Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliższy osiągalny punkt nadgarstka (a nie przycinanie każdego serwa osobno), a podgląd `--viz-2d` oznacza cel na pomarańczowo.
+
+## Klawisze
+| Klawisz | Kamera | Replay |
+| --- | --- | --- |
+| `s` | STOP / wznów | STOP / wznów |
+| `Spacja` | STOP / wznów | pauza |
+| `n` | – | krok o klatkę |
+| `i` | tryb bezpośredni / IK | tryb bezpośredni / IK |
+| `h`, `p` | `<H>`, `<P>` | `<H>`, `<P>` |
+| `r` | nagrywanie `.npy` | od początku |
+| `q`, `Esc` | wyjście | wyjście |
+
+Po utracie portu program próbuje połączyć się ponownie co 2 s. Replay `--no-gui` z aktywnym portem zawsze zachowuje tempo nagrania.
 
 ## Plan prac
 | Etap | Zakres | Test zaliczający |

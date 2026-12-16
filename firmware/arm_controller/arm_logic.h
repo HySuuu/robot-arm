@@ -182,11 +182,13 @@ class ArmController {
       return false;
     }
 
-    // Watchdog 500 ms: brak ramek -> płynny powrót do spoczynku (nieaktywny przy <S>)
+    // Watchdog 500 ms: brak ramek -> płynny powrót do spoczynku (nieaktywny przy <S>).
+    // Chwytak zachowuje bieżący stan, żeby chwilowa utrata dłoni w kadrze
+    // nie upuściła trzymanego klocka.
     if (!stopped_ && !watchdogTriggered_ &&
         static_cast<uint32_t>(nowMs - lastCmdMs_) >= cfg_.watchdogMs) {
       watchdogTriggered_ = true;
-      commandHome_();
+      commandHome_(false);
     }
 
     uint32_t dtMs = static_cast<uint32_t>(nowMs - lastStepMs_);
@@ -311,11 +313,13 @@ class ArmController {
     }
   }
 
-  void commandHome_() {
+  void commandHome_(bool includeGripper) {
     for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
       const float rest = clampFloat(cfg_.restDeg[i], cfg_.minDeg[i], cfg_.maxDeg[i]);
       if (i == arm_cfg::GRIP_CHANNEL) {
-        applyGripTarget_(rest);
+        if (includeGripper) {
+          applyGripTarget_(rest);
+        }
       } else {
         target_[i] = rest;
       }
@@ -347,7 +351,7 @@ class ArmController {
         if (!stopped_) {
           lastCmdMs_ = nowMs;
           watchdogTriggered_ = false;
-          commandHome_();
+          commandHome_(true);
         }
         return;
       }
