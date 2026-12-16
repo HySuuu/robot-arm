@@ -1,3 +1,4 @@
+from dataclasses import replace
 import math
 from pathlib import Path
 
@@ -97,9 +98,20 @@ def test_ik_out_of_reach_clamps_safely_without_nan():
 
 
 def test_ik_elbow_up_is_higher_than_elbow_down():
-    cfg = load_config()
-    up = solve_ik_2d(180.0, 140.0, cfg=cfg, elbow_up=True)
-    down = solve_ik_2d(180.0, 140.0, cfg=cfg, elbow_up=False)
+    base = load_config()
+    # Konfiguracja z łokciem zginającym się w obie strony (zero serwa w 90°), aby obie
+    # gałęzie rozwiązania mieściły się w limitach serw
+    joints = list(base.joints)
+    joints[1] = replace(joints[1], min_deg=0.0)
+    joints[2] = replace(joints[2], min_deg=0.0, max_deg=180.0, rest_deg=90.0)
+    cfg = replace(
+        base,
+        joints=tuple(joints),
+        kinematics=replace(base.kinematics, elbow_zero_deg=90.0),
+    )
+    up = solve_ik_2d(200.0, 220.0, cfg=cfg, elbow_up=True)
+    down = solve_ik_2d(200.0, 220.0, cfg=cfg, elbow_up=False)
+    assert up.reachable and down.reachable
     assert up.pose.elbow[1] > down.pose.elbow[1]
 
 
@@ -151,3 +163,15 @@ def test_replay_and_cli_work_in_ik_mode(tmp_path: Path, capsys: pytest.CaptureFi
     main(["--replay", str(rec_path), "--ik", "--no-gui", "--dry-run"])
     lines = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert len(lines) == 4
+
+
+def test_ik_out_of_limits_keeps_wrist_close_to_target():
+    cfg = load_config()
+    # Punkt w strefie roboczej, ale wymagający barku poniżej limitu 15°
+    res = solve_ik_2d(245.0, 40.0, cfg=cfg)
+    assert res.within_limits is False
+    err = math.hypot(res.pose.wrist[0] - res.clamped_r_mm, res.pose.wrist[1] - res.clamped_z_mm)
+    # Wcześniej (niezależne przycinanie serw) błąd wynosił ok. 87 mm
+    assert err < 35.0
+    assert cfg.joints[1].min_deg <= res.servo_shoulder_deg <= cfg.joints[1].max_deg
+    assert cfg.joints[2].min_deg <= res.servo_elbow_deg <= cfg.joints[2].max_deg

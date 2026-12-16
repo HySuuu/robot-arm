@@ -2,6 +2,28 @@
 
 ## [Niewydane]
 
+### Poprawione (przegląd kodu 16.12)
+- `pytest` działa z katalogu głównego bez `python -m` (`pyproject.toml`: `pythonpath`, konfiguracja ruff).
+- Test logiki firmware w C++ kompiluje się także na Linuksie i macOS (64-bitowy `unsigned long`).
+- Watchdog firmware nie otwiera chwytaka – utrata dłoni w kadrze nie upuszcza klocka; `<H>` nadal wraca z chwytakiem.
+- Łokieć: ten sam kierunek w trybie bezpośrednim i IK (kąt serwa = zgięcie; `mapping.elbow_scale.dst` odwrócone).
+- IK: poza limitami serw wybierany jest najbliższy osiągalny punkt nadgarstka (błąd w narożniku strefy 87 → 32 mm).
+- Obrót chwytaka bez skoku 30° ↔ 150° przy pionowej linii knykci (`RollTracker`).
+- Replay: krok `n` nie pomija klatki, wznowienie nie powtarza klatki, po końcu nagrania okno czeka (`r` – od nowa), napis PAUZA odświeża się od razu.
+- Replay `--no-gui` z aktywnym portem zawsze w tempie nagrania.
+- Ponowne łączenie z Maker Uno po utracie portu; auto-detekcja nie wybiera wbudowanego COM1 / `/dev/ttyS*`.
+- Czytelne komunikaty `[BŁĄD]` zamiast tracebacków (brak portu, READY, kamery, pliku, zła konfiguracja); sprawdzenie, czy kamera się otworzyła.
+- Konfiguracja: ścisłe parsowanie `true/false` i liczb całkowitych, czytelne błędy brakujących pól `joints`, walidacja kamery, progów MediaPipe i `gripper.w_center`.
+- Nagrywanie nie nadpisuje istniejącego pliku `.npy`; licznik gestu chwytaka zeruje się, gdy dłoń zniknie z kadru.
+- STOP pod klawiszem `s` w obu trybach (w podglądzie kamery także `Spacja`).
+- `servo_setup`: samo `t` bez numeru kanału nie testuje po cichu kanału 0.
+- Stałe chwytaka w `mapping.py` brane z `GripperConfig` (jedno źródło wartości).
+
+### Dodane (16.12)
+- Konfiguracja YAML, filtry EMA i martwa strefa, tryb replay `.npy` (PR #1).
+- Firmware `arm_controller` (parser ramek, limity, rampa, watchdog, FSR), komunikacja szeregowa, IK 2D z podglądem, generator `config.h` (PR #2).
+- Przykładowe syntetyczne nagranie `tests/data/przyklad_dlon.npy` i generator `tools/generate_sample_npy.py`.
+
 ### Poprawione (przegląd części przed drukiem)
 - Szczęki: dwie śruby każdej szczęki były w odstępie 3,5 mm – łby M3 się nakładały. Teraz rozstaw 7 mm: listwa przednia szersza (do końca prowadnicy), szczęka tylna ma stopkę nad listwą. Śruby szczęk M3×10 zamiast M3×12 (M3×12 opierały się o dno otworów).
 - Listwa tylna: drukowana na płasko zamiast na stojąco (61 mm na podstawie 9 × 15 mm, nawisy pod każdym zębem). Występ ma płaski spód, a rowek w ścianie tylnej bazy chwytaka – górną ściankę pod 45° (wcześniej nawis 3 mm pod kątem 18°). Ściana tylna podwyższona do wierzchu szczęk.

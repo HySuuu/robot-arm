@@ -14,10 +14,10 @@ import numpy as np
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from host.config import AppConfig, DEFAULT_CONFIG_PATH, load_config
+from host.config import DEFAULT_CONFIG_PATH, AppConfig, load_config
 from host.filters import AngleFilter
 from host.ik import IKResult, map_hand_to_angles_ik, render_arm_2d_view
-from host.mapping import GripperCmd, map_hand_to_angles
+from host.mapping import GripperCmd, RollTracker, map_hand_to_angles
 from host.serial_link import SerialLink
 
 HAND_CONNECTIONS: tuple[tuple[int, int], ...] = (
@@ -65,14 +65,37 @@ def format_frame(
     return "<" + ",".join(str(x) for x in clamped) + ">"
 
 
-def save_recorded_landmarks(frames: list[np.ndarray], out_path: Path) -> None:
+def _unique_path(path: Path) -> Path:
+    """Zwraca ``path`` albo – jeśli plik istnieje – wariant z datą i godziną w nazwie."""
+    if not path.exists():
+        return path
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    candidate = path.with_name(f"{path.stem}_{stamp}{path.suffix}")
+    n = 1
+    while candidate.exists():
+        candidate = path.with_name(f"{path.stem}_{stamp}_{n}{path.suffix}")
+        n += 1
+    return candidate
+
+
+def save_recorded_landmarks(
+    frames: list[np.ndarray],
+    out_path: Path,
+    *,
+    overwrite: bool = True,
+) -> Path | None:
+    """Zapisuje klatki do ``.npy``. Przy ``overwrite=False`` nie nadpisuje istniejącego pliku."""
     if not frames:
         print("[REC] Brak nagranych klatek z dłonią — nic nie zapisano.")
-        return
+        return None
+    out_path = Path(out_path)
+    if not overwrite:
+        out_path = _unique_path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     arr = np.stack(frames, axis=0).astype(np.float32)
     np.save(out_path, arr)
     print(f"[REC] Zapisano {arr.shape[0]} klatek do {out_path} (kształt {arr.shape}).")
+    return out_path
 
 
 def load_recorded_landmarks(path: str | Path) -> np.ndarray:
@@ -119,6 +142,7 @@ class LandmarkProcessor:
         self.keep_level = keep_level
         self.gripper = GripperCmd.from_config(cfg.gripper)
         self.angle_filter = AngleFilter.from_config(cfg) if use_filter else None
+        self.roll_tracker = RollTracker()
 
     def set_ik(self, enabled: bool) -> None:
         if self.use_ik != enabled:
@@ -129,18 +153,31 @@ class LandmarkProcessor:
         if self.angle_filter is not None:
             self.angle_filter.reset()
 
+    def reset_tracking(self) -> None:
+        """Reset po ponownym wykryciu dłoni: filtr, ciągłość obrotu i licznik gestu."""
+        self.reset_filter()
+        self.roll_tracker.reset()
+        self.gripper.reset_candidate()
+
     def reset_all(self) -> None:
         self.reset_filter()
+        self.roll_tracker.reset()
         self.gripper.reset()
 
     def process(self, lm: np.ndarray) -> ProcessResult:
         ik_res: IKResult | None = None
         if self.use_ik:
             raw_angles, grip_mm, scale, ik_res = map_hand_to_angles_ik(
-                lm, self.gripper, config=self.cfg, keep_level=self.keep_level
+                lm,
+                self.gripper,
+                config=self.cfg,
+                keep_level=self.keep_level,
+                roll_tracker=self.roll_tracker,
             )
         else:
-            raw_angles, grip_mm, scale = map_hand_to_angles(lm, self.gripper, config=self.cfg)
+            raw_angles, grip_mm, scale = map_hand_to_angles(
+                lm, self.gripper, config=self.cfg, roll_tracker=self.roll_tracker
+            )
         if self.angle_filter is not None:
             angles = self.angle_filter.update(raw_angles)
         else:
@@ -265,6 +302,44 @@ def _poll_serial_events(serial_link: SerialLink | None) -> None:
             print(f"[SERIAL] Arduino odrzuciło ramkę: {ev.raw}")
 
 
+def _maintain_serial(serial_link: SerialLink | None) -> None:
+    """Odbiera odpowiedzi z Arduino, a po utracie portu próbuje połączyć się ponownie."""
+    if serial_link is None:
+        return
+    if not serial_link.connected:
+        if serial_link.ever_connected and not serial_link.lost_reported:
+            print(f"[SERIAL] Utracono połączenie: {serial_link.last_error}. Próbuję ponownie co 2 s...")
+            serial_link.lost_reported = True
+        if serial_link.try_reconnect():
+            print(f"[SERIAL] Połączono ponownie z {serial_link.port_name}.")
+            serial_link.lost_reported = False
+        return
+    _poll_serial_events(serial_link)
+
+
+def _toggle_stop(serial_link: SerialLink | None, stopped: bool, *, dry_run: bool) -> bool:
+    """Przełącza STOP (<S>) / wznów (<R>) i zwraca nowy stan."""
+    new_state = not stopped
+    if serial_link is not None and serial_link.connected:
+        ok = serial_link.send_stop() if new_state else serial_link.send_resume()
+        if not ok:
+            return stopped
+    elif dry_run:
+        print("<S>" if new_state else "<R>")
+    return new_state
+
+
+def _send_simple(serial_link: SerialLink | None, cmd: str, *, dry_run: bool) -> None:
+    """Wysyła komendę <H> lub <P> (albo wypisuje ją w trybie --dry-run)."""
+    if serial_link is not None and serial_link.connected:
+        if cmd == "<H>":
+            serial_link.send_home()
+        else:
+            serial_link.request_status()
+    elif dry_run:
+        print(cmd)
+
+
 def run_replay(
     replay_path: str | Path,
     cfg: AppConfig,
@@ -293,8 +368,12 @@ def run_replay(
     results: list[ProcessResult] = []
 
     if no_gui:
+        if serial_link is not None and not realtime:
+            # Bez zachowania tempa cała trajektoria trafiłaby do ramienia w kilka milisekund
+            print("[REPLAY] Port szeregowy aktywny – włączam odtwarzanie w czasie rzeczywistym.")
+            realtime = True
         for lm in frames:
-            _poll_serial_events(serial_link)
+            _maintain_serial(serial_link)
             res = processor.process(lm)
             results.append(res)
             if dry_run:
@@ -317,18 +396,72 @@ def run_replay(
 
     import cv2
 
-    idx = 0
+    idx = 0  # indeks NASTĘPNEJ klatki do pokazania
     total = int(frames.shape[0])
     paused = False
+    finished = False
     step_once = False
     stopped = False
+    redraw = False
     last_frame_time = time.monotonic()
     last_res: ProcessResult | None = None
+    last_lm: np.ndarray | None = None
+    shown_idx = 0
+
+    def draw() -> None:
+        if last_res is None or last_lm is None:
+            return
+        canvas = np.zeros((cfg.camera.height, cfg.camera.width, 3), dtype=np.uint8)
+        _draw_active_zone(canvas, cfg)
+        _draw_landmarks(canvas, last_lm)
+
+        flt_tag = "FILTR:ON" if use_filter else "FILTR:OFF"
+        ik_tag = " | IK" if processor.use_ik else ""
+        if finished:
+            pause_tag = " | KONIEC (r: od nowa)"
+        elif paused:
+            pause_tag = " | PAUZA"
+        else:
+            pause_tag = ""
+        cv2.putText(
+            canvas,
+            f"REPLAY {shown_idx + 1}/{total} | {target_fps:.0f} FPS | {flt_tag}{ik_tag}{pause_tag}",
+            (12, 26),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.56,
+            (0, 255, 0),
+            2,
+        )
+        cv2.putText(
+            canvas,
+            f"{last_res.packet} | grip={last_res.grip_mm:.1f}mm | s={last_res.scale:.2f}",
+            (12, 52),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.52,
+            (255, 255, 0),
+            1,
+        )
+        _draw_serial_hud(canvas, cfg, serial_link, dry_run=dry_run, stopped=stopped)
+        cv2.putText(
+            canvas,
+            "Spacja: pauza | n: krok | i: IK | s: STOP | h: dom | p: status | r: restart | q: wyjscie",
+            (12, cfg.camera.height - 14),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.39,
+            (180, 180, 180),
+            1,
+        )
+        cv2.imshow("podglad (replay)", canvas)
+        if viz_2d:
+            arm_img = render_arm_2d_view(
+                last_res.angles, cfg, ik=last_res.ik, grip_mm=last_res.grip_mm
+            )
+            cv2.imshow("ramie 2D", arm_img)
 
     try:
-        while idx < total:
+        while True:
             now = time.monotonic()
-            _poll_serial_events(serial_link)
+            _maintain_serial(serial_link)
             if (
                 serial_link is not None
                 and serial_link.connected
@@ -338,10 +471,15 @@ def run_replay(
                 last_status_req = now
                 serial_link.request_status()
 
-            should_advance = (not paused and (now - last_frame_time) >= frame_dt) or step_once
-            if last_res is None or should_advance:
-                lm = frames[idx]
-                last_res = processor.process(lm)
+            should_advance = not finished and (
+                last_res is None
+                or step_once
+                or (not paused and (now - last_frame_time) >= frame_dt)
+            )
+            if should_advance:
+                last_lm = frames[idx]
+                shown_idx = idx
+                last_res = processor.process(last_lm)
                 results.append(last_res)
                 if dry_run and not stopped:
                     print(last_res.packet)
@@ -349,94 +487,46 @@ def run_replay(
                     serial_link.send_frame(last_res.packet)
                 last_frame_time = now
                 step_once = False
-
-                canvas = np.zeros((cfg.camera.height, cfg.camera.width, 3), dtype=np.uint8)
-                _draw_active_zone(canvas, cfg)
-                _draw_landmarks(canvas, lm)
-
-                flt_tag = "FILTR:ON" if use_filter else "FILTR:OFF"
-                ik_tag = " | IK" if processor.use_ik else ""
-                pause_tag = " | PAUZA" if paused else ""
-                cv2.putText(
-                    canvas,
-                    f"REPLAY {idx + 1}/{total} | {target_fps:.0f} FPS | {flt_tag}{ik_tag}{pause_tag}",
-                    (12, 26),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.56,
-                    (0, 255, 0),
-                    2,
-                )
-                cv2.putText(
-                    canvas,
-                    f"{last_res.packet} | grip={last_res.grip_mm:.1f}mm | s={last_res.scale:.2f}",
-                    (12, 52),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.52,
-                    (255, 255, 0),
-                    1,
-                )
-                _draw_serial_hud(canvas, cfg, serial_link, dry_run=dry_run, stopped=stopped)
-                cv2.putText(
-                    canvas,
-                    "Spacja: pauza | n: krok | i: IK | s: STOP | h: dom | p: status | r: restart | q: wyjscie",
-                    (12, cfg.camera.height - 14),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.39,
-                    (180, 180, 180),
-                    1,
-                )
-                cv2.imshow("podglad (replay)", canvas)
-                if viz_2d:
-                    arm_img = render_arm_2d_view(
-                        last_res.angles, cfg, ik=last_res.ik, grip_mm=last_res.grip_mm
-                    )
-                    cv2.imshow("ramie 2D", arm_img)
-
-                if not paused:
-                    idx += 1
-                    if idx >= total and loop:
+                idx += 1
+                if idx >= total:
+                    if loop:
                         idx = 0
                         processor.reset_all()
+                    else:
+                        finished = True
+                        paused = True
+                redraw = True
+
+            if redraw:
+                draw()
+                redraw = False
 
             key = cv2.waitKey(10) & 0xFF
             if key in (ord("q"), 27):
                 break
             elif key == ord(" "):
-                paused = not paused
+                if not finished:
+                    paused = not paused
+                    redraw = True
             elif key == ord("n"):
-                paused = True
-                if idx < total - 1:
-                    idx += 1
-                elif loop:
-                    idx = 0
-                    processor.reset_all()
-                step_once = True
+                if not finished:
+                    paused = True
+                    step_once = True
             elif key == ord("r"):
                 idx = 0
                 processor.reset_all()
                 last_res = None
+                finished = False
             elif key == ord("i"):
                 processor.set_ik(not processor.use_ik)
-                step_once = paused
+                redraw = True
             elif key == ord("s"):
-                stopped = not stopped
-                if serial_link is not None and serial_link.connected:
-                    if stopped:
-                        serial_link.send_stop()
-                    else:
-                        serial_link.send_resume()
-                elif dry_run:
-                    print("<S>" if stopped else "<R>")
+                stopped = _toggle_stop(serial_link, stopped, dry_run=dry_run)
+                redraw = True
             elif key == ord("h"):
-                if serial_link is not None and serial_link.connected:
-                    serial_link.send_home()
-                elif dry_run:
-                    print("<H>")
+                _send_simple(serial_link, "<H>", dry_run=dry_run)
             elif key == ord("p"):
-                if serial_link is not None and serial_link.connected:
-                    serial_link.request_status()
-                elif dry_run:
-                    print("<P>")
+                _send_simple(serial_link, "<P>", dry_run=dry_run)
     finally:
         cv2.destroyAllWindows()
 
@@ -475,6 +565,13 @@ def run_live(
     landmarker = mp.tasks.vision.HandLandmarker.create_from_options(opts)
 
     cap = cv2.VideoCapture(eff_cam)
+    if not cap.isOpened():
+        cap.release()
+        landmarker.close()
+        raise RuntimeError(
+            f"Nie można otworzyć kamery o indeksie {eff_cam}. "
+            "Sprawdź, czy kamera jest podłączona i nieużywana przez inny program (opcja --cam)."
+        )
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cfg.camera.width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cfg.camera.height)
     cap.set(cv2.CAP_PROP_FPS, cfg.camera.fps)
@@ -515,7 +612,7 @@ def run_live(
                 inst_fps = 1.0 / dt
                 fps = inst_fps if fps == 0.0 else (0.85 * fps + 0.15 * inst_fps)
 
-            _poll_serial_events(serial_link)
+            _maintain_serial(serial_link)
             if (
                 serial_link is not None
                 and serial_link.connected
@@ -541,7 +638,7 @@ def run_live(
                     last_hand_seen is not None
                     and (now_mono - last_hand_seen) >= cfg.filter.reset_after_lost_s
                 ):
-                    processor.reset_filter()
+                    processor.reset_tracking()
                 last_hand_seen = now_mono
 
                 lm = np.array(
@@ -564,6 +661,9 @@ def run_live(
                         print(proc.packet)
                     elif serial_link is not None and serial_link.connected:
                         serial_link.send_frame(proc.packet)
+            else:
+                # Gest chwytaka liczy się tylko z KOLEJNYCH klatek z widoczną dłonią
+                processor.gripper.reset_candidate()
 
             rec_txt = f" | REC ({len(recorded_frames)})" if recording else ""
             ik_txt = " | IK" if processor.use_ik else ""
@@ -589,7 +689,7 @@ def run_live(
             _draw_serial_hud(frame, cfg, serial_link, dry_run=dry_run, stopped=stopped)
             cv2.putText(
                 frame,
-                "Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | q/Esc: wyjscie",
+                "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | q/Esc: wyjscie",
                 (12, frame.shape[0] - 14),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.42,
@@ -611,34 +711,21 @@ def run_live(
                     recorded_frames.clear()
                     print("[REC] Start nagrywania (wciśnij 'r', aby zatrzymać i zapisać).")
                 else:
-                    save_recorded_landmarks(recorded_frames, save_path)
+                    save_recorded_landmarks(recorded_frames, save_path, overwrite=False)
             elif key == ord("i"):
                 processor.set_ik(not processor.use_ik)
                 print(f"[TRYB] Przełączono na {'IK (Etap 2)' if processor.use_ik else 'bezpośredni (Etap 1)'}.")
-            elif key == ord(" "):
-                stopped = not stopped
-                if serial_link is not None and serial_link.connected:
-                    if stopped:
-                        serial_link.send_stop()
-                    else:
-                        serial_link.send_resume()
-                elif dry_run:
-                    print("<S>" if stopped else "<R>")
+            elif key in (ord("s"), ord(" ")):
+                stopped = _toggle_stop(serial_link, stopped, dry_run=dry_run)
             elif key == ord("h"):
-                if serial_link is not None and serial_link.connected:
-                    serial_link.send_home()
-                elif dry_run:
-                    print("<H>")
+                _send_simple(serial_link, "<H>", dry_run=dry_run)
             elif key == ord("p"):
-                if serial_link is not None and serial_link.connected:
-                    serial_link.request_status()
-                elif dry_run:
-                    print("<P>")
+                _send_simple(serial_link, "<P>", dry_run=dry_run)
             elif key in (ord("q"), 27):
                 break
     finally:
         if recording:
-            save_recorded_landmarks(recorded_frames, save_path)
+            save_recorded_landmarks(recorded_frames, save_path, overwrite=False)
         cap.release()
         cv2.destroyAllWindows()
         landmarker.close()
@@ -730,6 +817,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    """Punkt wejścia CLI: błędy konfiguracji, kamery, modelu i portu kończą się czytelnym komunikatem."""
+    try:
+        _main(argv)
+    except KeyboardInterrupt:
+        print("\n[INFO] Przerwano (Ctrl+C).")
+    except (FileNotFoundError, RuntimeError, TimeoutError, ValueError, OSError) as exc:
+        print(f"[BŁĄD] {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+
+
+def _main(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
     cfg = load_config(args.config)

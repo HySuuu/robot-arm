@@ -125,7 +125,12 @@ def test_find_arduino_port_prefers_ch340_maker_uno():
         "COM1 (Communications Port)",
         "COM7 (USB-SERIAL CH340 (COM7))",
     ]
-    assert find_arduino_port(lambda: []) is None
+    assert find_arduino_port(list) is None
+    # Jedyny port to wbudowany COM1 / ttyS0 -> nie zgadujemy (wcześniej wybierany na ślepo)
+    assert find_arduino_port(lambda: [_FakePortInfo(device="/dev/ttyS0", description="n/a")]) is None
+    assert find_arduino_port(lambda: [_FakePortInfo(device="COM1", description="Communications Port")]) is None
+    # Jedyny nieznany port USB jest nadal wybierany
+    assert find_arduino_port(lambda: [_FakePortInfo(device="COM4", description="USB")]) == "COM4"
 
 
 def test_connect_wait_ready_and_timeout():
@@ -257,6 +262,8 @@ def test_replay_streams_frames_into_serial_link(tmp_path: Path):
         )
 
     assert len(results) == 4
-    # 4 ramki trajektorii + <H> przy zamknięciu context managera
-    assert mock_port.tx_lines[:4] == [r.packet for r in results]
+    # Z aktywnym portem replay --no-gui zachowuje tempo (realtime) i odpytuje <P>;
+    # ramki kątów idą w kolejności, a na końcu <H> przy zamknięciu context managera
+    angle_lines = [line for line in mock_port.tx_lines if line not in ("<P>", "<H>")]
+    assert angle_lines == [r.packet for r in results]
     assert mock_port.tx_lines[-1] == "<H>"

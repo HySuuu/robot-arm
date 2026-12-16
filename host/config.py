@@ -51,7 +51,7 @@ class MappingConfig:
         default_factory=lambda: AxisRange(src=(0.20, 0.85), dst=(130.0, 25.0))
     )
     elbow_scale: AxisRange = field(
-        default_factory=lambda: AxisRange(src=(0.08, 0.25), dst=(30.0, 120.0))
+        default_factory=lambda: AxisRange(src=(0.08, 0.25), dst=(120.0, 30.0))
     )
     wrist_pitch: AxisRange = field(
         default_factory=lambda: AxisRange(src=(-45.0, 45.0), dst=(45.0, 135.0))
@@ -166,6 +166,55 @@ class AppConfig:
         return [j.clamp(a) for j, a in zip(self.joints, angles)]
 
 
+def _as_bool(value: Any, name: str) -> bool:
+    """Ścisłe parsowanie wartości logicznej (``"false"`` w cudzysłowie nie jest ``True``)."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        low = value.strip().lower()
+        if low in ("true", "yes", "on", "1", "tak"):
+            return True
+        if low in ("false", "no", "off", "0", "nie"):
+            return False
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    raise ValueError(f"Pole '{name}' musi być wartością logiczną true/false (jest {value!r}).")
+
+
+def _as_int(value: Any, name: str) -> int:
+    """Ścisłe parsowanie liczby całkowitej (``1.5`` nie jest po cichu obcinane do ``1``)."""
+    if isinstance(value, bool):
+        raise ValueError(f"Pole '{name}' musi być liczbą całkowitą (jest {value!r}).")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value.strip(), 0)
+        except ValueError:
+            pass
+    raise ValueError(f"Pole '{name}' musi być liczbą całkowitą (jest {value!r}).")
+
+
+def _parse_joint(item: Any, idx: int) -> JointLimit:
+    if not isinstance(item, dict):
+        raise ValueError(f"Element joints[{idx}] musi być słownikiem.")
+    missing = [k for k in ("channel", "name", "min", "max", "rest") if k not in item]
+    if missing:
+        raise ValueError(f"Element joints[{idx}] nie ma pól: {', '.join(missing)}.")
+    try:
+        return JointLimit(
+            channel=_as_int(item["channel"], f"joints[{idx}].channel"),
+            name=str(item["name"]),
+            min_deg=float(item["min"]),
+            max_deg=float(item["max"]),
+            rest_deg=float(item["rest"]),
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Nieprawidłowy element joints[{idx}]: {exc}") from exc
+
+
 def _parse_pair(value: Any, name: str) -> tuple[float, float]:
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         raise ValueError(f"Pole '{name}' musi być 2-elementową listą [a, b].")
@@ -211,6 +260,8 @@ def _validate_config(cfg: AppConfig) -> None:
         raise ValueError("Wymagane 0 < gripper.w_min < gripper.w_max.")
     if g.hold_frames < 1:
         raise ValueError("gripper.hold_frames musi wynosić co najmniej 1.")
+    if not (g.w_min <= g.w_center <= g.w_max):
+        raise ValueError("gripper.w_center musi mieścić się w [w_min, w_max].")
     if not (g.w_min <= g.close_mm <= g.w_max and g.w_min <= g.open_mm <= g.w_max):
         raise ValueError("gripper.open_mm i gripper.close_mm muszą mieścić się w [w_min, w_max].")
 
@@ -221,6 +272,15 @@ def _validate_config(cfg: AppConfig) -> None:
         raise ValueError(f"filter.deadband_deg nie może być ujemne (jest {f.deadband_deg}).")
     if f.reset_after_lost_s < 0.0:
         raise ValueError("filter.reset_after_lost_s nie może być ujemne.")
+
+    c = cfg.camera
+    if c.index < 0 or c.width <= 0 or c.height <= 0 or c.fps <= 0:
+        raise ValueError("camera.index >= 0 oraz camera.width, height, fps > 0 są wymagane.")
+    mp = cfg.mediapipe
+    for name in ("min_detection_confidence", "min_presence_confidence", "min_tracking_confidence"):
+        val = getattr(mp, name)
+        if not (0.0 <= val <= 1.0):
+            raise ValueError(f"mediapipe.{name} musi należeć do [0, 1] (jest {val}).")
 
     if cfg.serial.baudrate <= 0 or cfg.serial.send_hz <= 0 or cfg.serial.watchdog_ms <= 0:
         raise ValueError("Parametry serial (baudrate, send_hz, watchdog_ms) muszą być dodatnie.")
@@ -273,16 +333,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     else:
         if not isinstance(raw_joints, list):
             raise ValueError("Sekcja 'joints' musi być listą.")
-        joints = tuple(
-            JointLimit(
-                channel=int(item["channel"]),
-                name=str(item["name"]),
-                min_deg=float(item["min"]),
-                max_deg=float(item["max"]),
-                rest_deg=float(item["rest"]),
-            )
-            for item in raw_joints
-        )
+        joints = tuple(_parse_joint(item, i) for i, item in enumerate(raw_joints))
 
     raw_g = raw.get("gripper") or {}
     g_def = GripperConfig()
@@ -291,8 +342,8 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         w_max=float(raw_g.get("w_max", g_def.w_max)),
         w_center=float(raw_g.get("w_center", g_def.w_center)),
         mm_per_deg=float(raw_g.get("mm_per_deg", g_def.mm_per_deg)),
-        direction=int(raw_g.get("direction", g_def.direction)),
-        hold_frames=int(raw_g.get("hold_frames", g_def.hold_frames)),
+        direction=_as_int(raw_g.get("direction", g_def.direction), "gripper.direction"),
+        hold_frames=_as_int(raw_g.get("hold_frames", g_def.hold_frames), "gripper.hold_frames"),
         open_mm=float(raw_g.get("open_mm", g_def.open_mm)),
         close_mm=float(raw_g.get("close_mm", g_def.close_mm)),
     )
@@ -312,18 +363,18 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     flt = FilterConfig(
         ema_alpha=float(raw_f.get("ema_alpha", f_def.ema_alpha)),
         deadband_deg=float(raw_f.get("deadband_deg", f_def.deadband_deg)),
-        filter_gripper=bool(raw_f.get("filter_gripper", f_def.filter_gripper)),
+        filter_gripper=_as_bool(raw_f.get("filter_gripper", f_def.filter_gripper), "filter.filter_gripper"),
         reset_after_lost_s=float(raw_f.get("reset_after_lost_s", f_def.reset_after_lost_s)),
     )
 
     raw_c = raw.get("camera") or {}
     c_def = CameraConfig()
     camera = CameraConfig(
-        index=int(raw_c.get("index", c_def.index)),
-        width=int(raw_c.get("width", c_def.width)),
-        height=int(raw_c.get("height", c_def.height)),
-        fps=int(raw_c.get("fps", c_def.fps)),
-        flip_horizontal=bool(raw_c.get("flip_horizontal", c_def.flip_horizontal)),
+        index=_as_int(raw_c.get("index", c_def.index), "camera.index"),
+        width=_as_int(raw_c.get("width", c_def.width), "camera.width"),
+        height=_as_int(raw_c.get("height", c_def.height), "camera.height"),
+        fps=_as_int(raw_c.get("fps", c_def.fps), "camera.fps"),
+        flip_horizontal=_as_bool(raw_c.get("flip_horizontal", c_def.flip_horizontal), "camera.flip_horizontal"),
     )
 
     raw_mp = raw.get("mediapipe") or {}
@@ -346,9 +397,9 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     port_val = raw_s.get("port", s_def.port)
     serial = SerialConfig(
         port=None if port_val is None else str(port_val),
-        baudrate=int(raw_s.get("baudrate", s_def.baudrate)),
+        baudrate=_as_int(raw_s.get("baudrate", s_def.baudrate), "serial.baudrate"),
         send_hz=float(raw_s.get("send_hz", s_def.send_hz)),
-        watchdog_ms=int(raw_s.get("watchdog_ms", s_def.watchdog_ms)),
+        watchdog_ms=_as_int(raw_s.get("watchdog_ms", s_def.watchdog_ms), "serial.watchdog_ms"),
     )
 
     raw_k = raw.get("kinematics") or {}
@@ -361,15 +412,15 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         l_tool_mm=float(raw_k.get("l_tool_mm", k_def.l_tool_mm)),
         r_range_mm=_parse_pair(raw_k.get("r_range_mm", k_def.r_range_mm), "kinematics.r_range_mm"),
         z_range_mm=_parse_pair(raw_k.get("z_range_mm", k_def.z_range_mm), "kinematics.z_range_mm"),
-        elbow_up=bool(raw_k.get("elbow_up", k_def.elbow_up)),
-        keep_gripper_level=bool(raw_k.get("keep_gripper_level", k_def.keep_gripper_level)),
+        elbow_up=_as_bool(raw_k.get("elbow_up", k_def.elbow_up), "kinematics.elbow_up"),
+        keep_gripper_level=_as_bool(raw_k.get("keep_gripper_level", k_def.keep_gripper_level), "kinematics.keep_gripper_level"),
         level_pitch_deg=float(raw_k.get("level_pitch_deg", k_def.level_pitch_deg)),
         shoulder_zero_deg=float(raw_k.get("shoulder_zero_deg", k_def.shoulder_zero_deg)),
-        shoulder_sign=int(raw_k.get("shoulder_sign", k_def.shoulder_sign)),
+        shoulder_sign=_as_int(raw_k.get("shoulder_sign", k_def.shoulder_sign), "kinematics.shoulder_sign"),
         elbow_zero_deg=float(raw_k.get("elbow_zero_deg", k_def.elbow_zero_deg)),
-        elbow_sign=int(raw_k.get("elbow_sign", k_def.elbow_sign)),
+        elbow_sign=_as_int(raw_k.get("elbow_sign", k_def.elbow_sign), "kinematics.elbow_sign"),
         wrist_zero_deg=float(raw_k.get("wrist_zero_deg", k_def.wrist_zero_deg)),
-        wrist_sign=int(raw_k.get("wrist_sign", k_def.wrist_sign)),
+        wrist_sign=_as_int(raw_k.get("wrist_sign", k_def.wrist_sign), "kinematics.wrist_sign"),
     )
 
     raw_fw = raw.get("firmware") or {}
@@ -382,16 +433,16 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     if not isinstance(raw_pmin, (list, tuple)) or not isinstance(raw_pmax, (list, tuple)):
         raise ValueError("firmware.pulse_min_us i pulse_max_us muszą być listami.")
     firmware = FirmwareConfig(
-        motorino_oe_pin=int(raw_fw.get("motorino_oe_pin", fw_def.motorino_oe_pin)),
-        pca9685_addr=int(raw_fw.get("pca9685_addr", fw_def.pca9685_addr)),
-        fsr_pin=int(raw_fw.get("fsr_pin", fw_def.fsr_pin)),
-        startup_delay_ms=int(raw_fw.get("startup_delay_ms", fw_def.startup_delay_ms)),
-        loop_dt_ms=int(raw_fw.get("loop_dt_ms", fw_def.loop_dt_ms)),
+        motorino_oe_pin=_as_int(raw_fw.get("motorino_oe_pin", fw_def.motorino_oe_pin), "firmware.motorino_oe_pin"),
+        pca9685_addr=_as_int(raw_fw.get("pca9685_addr", fw_def.pca9685_addr), "firmware.pca9685_addr"),
+        fsr_pin=_as_int(raw_fw.get("fsr_pin", fw_def.fsr_pin), "firmware.fsr_pin"),
+        startup_delay_ms=_as_int(raw_fw.get("startup_delay_ms", fw_def.startup_delay_ms), "firmware.startup_delay_ms"),
+        loop_dt_ms=_as_int(raw_fw.get("loop_dt_ms", fw_def.loop_dt_ms), "firmware.loop_dt_ms"),
         max_speed_deg_s=tuple(float(v) for v in raw_speeds),
         pulse_min_us=tuple(int(v) for v in raw_pmin),
         pulse_max_us=tuple(int(v) for v in raw_pmax),
-        fsr_threshold=int(raw_fw.get("fsr_threshold", fw_def.fsr_threshold)),
-        fsr_release=int(raw_fw.get("fsr_release", fw_def.fsr_release)),
+        fsr_threshold=_as_int(raw_fw.get("fsr_threshold", fw_def.fsr_threshold), "firmware.fsr_threshold"),
+        fsr_release=_as_int(raw_fw.get("fsr_release", fw_def.fsr_release), "firmware.fsr_release"),
         fsr_open_margin_deg=float(
             raw_fw.get("fsr_open_margin_deg", fw_def.fsr_open_margin_deg)
         ),

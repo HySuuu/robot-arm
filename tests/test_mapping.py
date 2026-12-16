@@ -4,6 +4,7 @@ import pytest
 from host.config import GripperConfig, load_config
 from host.mapping import (
     GripperCmd,
+    RollTracker,
     fingers_up,
     grip_gesture,
     gripper_mm_to_deg,
@@ -111,8 +112,8 @@ def test_map_hand_to_angles_motion_directions():
     assert angles_left[0] > angles_right[0]
     # Wyżej na ekranie (mniejsze y) daje większy kąt barku
     assert angles_right[1] > angles_left[1]
-    # Bliżej kamery (większa skala) daje większy kąt łokcia
-    assert angles_right[2] > angles_left[2]
+    # Bliżej kamery (większa skala) = wysunięcie = mniejsze zgięcie łokcia (konwencja jak w IK)
+    assert angles_right[2] < angles_left[2]
 
     for a in angles_left + angles_right:
         assert 0.0 <= a <= 180.0
@@ -173,3 +174,35 @@ def test_map_hand_to_angles_respects_config_limits():
     assert grip_mm == 90.0
     for angle, joint in zip(angles, cfg.joints):
         assert joint.min_deg <= angle <= joint.max_deg
+
+
+def test_roll_tracker_removes_jump_at_vertical_knuckle_line():
+    tracker = RollTracker()
+    # Dłoń obraca się płynnie od 80° do 100°; wrist_roll_deg zwraca wartości modulo 180
+    raw_seq = [80.0, 85.0, 89.0, -89.0, -85.0, -80.0]
+    out = [tracker.update(v) for v in raw_seq]
+    assert out == pytest.approx([80.0, 85.0, 89.0, 91.0, 95.0, 100.0])
+    # Brak skoku większego niż kilka stopni między klatkami
+    assert max(abs(b - a) for a, b in zip(out, out[1:])) < 10.0
+
+    tracker.reset()
+    assert tracker.update(-89.0) == pytest.approx(-89.0)
+
+
+def test_map_hand_to_angles_roll_continuous_with_tracker():
+    cfg = load_config()
+    gripper = GripperCmd.from_config(cfg.gripper)
+    tracker = RollTracker()
+    servo_roll = []
+    for ang in range(60, 121, 5):
+        hand = _make_hand()
+        rad = np.radians(ang)
+        center = hand[0, :2] + np.array([0.0, -0.13], dtype=np.float32)
+        half = 0.05
+        # Linia knykci 5 -> 17 obrócona o `ang` stopni (oś y obrazu w dół)
+        hand[5, :2] = center - half * np.array([np.cos(rad), -np.sin(rad)], dtype=np.float32)
+        hand[17, :2] = center + half * np.array([np.cos(rad), -np.sin(rad)], dtype=np.float32)
+        angles, _, _ = map_hand_to_angles(hand, gripper, config=cfg, roll_tracker=tracker)
+        servo_roll.append(angles[4])
+    # Bez trackera serwo przeskoczyłoby z 150° na 30° przy 90°; z trackerem zostaje na krańcu
+    assert max(abs(b - a) for a, b in zip(servo_roll, servo_roll[1:])) < 20.0

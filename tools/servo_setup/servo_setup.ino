@@ -63,8 +63,11 @@ void loop() {
   else if (c == 'x') { for (uint8_t i = 0; i < N; i++) testChannel(i); }
   else if (c == 'o') { for (uint8_t i = 0; i < 16; i++) pwm.setPWM(i, 0, 0); Serial.println(F("Impulsy wylaczone.")); }
   else if (c == 't') {
-    int ch = line.substring(1).toInt();
-    if (ch >= 0 && ch < N) testChannel(ch); else Serial.println(F("Zly kanal (0-5)."));
+    String arg = line.substring(1);
+    arg.trim();
+    int ch = arg.toInt();
+    if (arg.length() == 0 || !isDigit(arg.charAt(0))) Serial.println(F("Uzycie: t k, np. t 3"));
+    else if (ch >= 0 && ch < N) testChannel(ch); else Serial.println(F("Zly kanal (0-5)."));
   } else if (c >= '0' && c <= '9') {
     int sp = line.indexOf(' ');
     int ch = line.substring(0, sp).toInt(), a = line.substring(sp + 1).toInt();

@@ -19,6 +19,7 @@ import numpy as np
 from host.config import AppConfig, KinematicsConfig
 from host.mapping import (
     GripperCmd,
+    RollTracker,
     grip_gesture,
     hand_scale,
     lerp_clamped,
@@ -82,6 +83,49 @@ def servo_to_geom(
     t2 = (servo2_deg - kin.elbow_zero_deg) * kin.elbow_sign
     t3 = (servo3_deg - kin.wrist_zero_deg) * kin.wrist_sign
     return t1, t2, t3
+
+
+def _nearest_feasible_shoulder_elbow(
+    r_target: float,
+    z_target: float,
+    s1_lim: tuple[float, float],
+    s2_lim: tuple[float, float],
+    kin: KinematicsConfig,
+    *,
+    coarse_step_deg: float = 1.0,
+    fine_step_deg: float = 0.05,
+) -> tuple[float, float]:
+    """Znajduje kąty serw barku i łokcia (w limitach), dla których nadgarstek jest najbliżej celu.
+
+    Pozycja nadgarstka zależy tylko od barku i łokcia, więc przy przekroczeniu limitów
+    lepiej trafić możliwie blisko celu niż przyciąć każde serwo osobno (co potrafi
+    przesunąć nadgarstek o kilkadziesiąt mm). Przeszukiwanie siatki w numpy: zgrubne,
+    potem dokładne wokół najlepszego punktu.
+    """
+
+    def wrist_dist2(s1: np.ndarray, s2: np.ndarray) -> np.ndarray:
+        t1 = np.radians((s1 - kin.shoulder_zero_deg) * kin.shoulder_sign)
+        t2 = np.radians((s2 - kin.elbow_zero_deg) * kin.elbow_sign)
+        r = kin.l1_mm * np.cos(t1) + kin.l2_mm * np.cos(t1 + t2)
+        z = kin.z_base_mm + kin.l1_mm * np.sin(t1) + kin.l2_mm * np.sin(t1 + t2)
+        return (r - r_target) ** 2 + (z - z_target) ** 2
+
+    def search(lo1: float, hi1: float, lo2: float, hi2: float, step: float) -> tuple[float, float]:
+        g1 = np.append(np.arange(lo1, hi1, step), hi1)
+        g2 = np.append(np.arange(lo2, hi2, step), hi2)
+        m1, m2 = np.meshgrid(g1, g2, indexing="ij")
+        idx = np.unravel_index(int(np.argmin(wrist_dist2(m1, m2))), m1.shape)
+        return float(m1[idx]), float(m2[idx])
+
+    b1, b2 = search(s1_lim[0], s1_lim[1], s2_lim[0], s2_lim[1], coarse_step_deg)
+    span = 2.0 * coarse_step_deg
+    return search(
+        max(s1_lim[0], b1 - span),
+        min(s1_lim[1], b1 + span),
+        max(s2_lim[0], b2 - span),
+        min(s2_lim[1], b2 + span),
+        fine_step_deg,
+    )
 
 
 def forward_kinematics_2d(
@@ -190,13 +234,23 @@ def solve_ik_2d(
     j1, j2, j3 = eff_cfg.joints[1], eff_cfg.joints[2], eff_cfg.joints[3]
     s1 = j1.clamp(s1_raw)
     s2 = j2.clamp(s2_raw)
+
+    arm_within = abs(s1 - s1_raw) <= 1e-6 and abs(s2 - s2_raw) <= 1e-6
+    if not arm_within:
+        # Priorytet: położenie nadgarstka. Najbliższy punkt osiągalny w limitach serw.
+        s1, s2 = _nearest_feasible_shoulder_elbow(
+            clamped_r,
+            clamped_z,
+            (j1.min_deg, j1.max_deg),
+            (j2.min_deg, j2.max_deg),
+            k,
+        )
+        t1_new, t2_new, _ = servo_to_geom(s1, s2, 0.0, k)
+        theta3_deg = target_pitch - (t1_new + t2_new)
+        _, _, s3_raw = geom_to_servo(t1_new, t2_new, theta3_deg, k)
     s3 = j3.clamp(s3_raw)
 
-    within_limits = (
-        abs(s1 - s1_raw) <= 1e-6
-        and abs(s2 - s2_raw) <= 1e-6
-        and abs(s3 - s3_raw) <= 1e-6
-    )
+    within_limits = arm_within and abs(s3 - s3_raw) <= 1e-6
 
     # Przelicz rzeczywistą pozę po przycięciu do limitów serw
     t1_eff, t2_eff, t3_eff = servo_to_geom(s1, s2, s3, k)
@@ -225,6 +279,7 @@ def map_hand_to_angles_ik(
     config: AppConfig | None = None,
     *,
     keep_level: bool | None = None,
+    roll_tracker: RollTracker | None = None,
 ) -> tuple[list[float], float, float, IKResult]:
     """Etap 2: mapowanie dłoni na kąty 6 serw przez kinematykę odwrotną (r, z)."""
     cfg = config if config is not None else AppConfig()
@@ -249,7 +304,10 @@ def map_hand_to_angles_ik(
     ik = solve_ik_2d(target_r, target_z, desired_pitch_deg=desired_pitch, cfg=cfg)
 
     # 4: obrót chwytaka
-    a4 = lerp_clamped(wrist_roll_deg(lm), m.wrist_roll.src, m.wrist_roll.dst)
+    roll = wrist_roll_deg(lm)
+    if roll_tracker is not None:
+        roll = roll_tracker.update(roll)
+    a4 = lerp_clamped(roll, m.wrist_roll.src, m.wrist_roll.dst)
     # 5: chwytak
     a5, grip_mm = gripper.update(grip_gesture(lm))
 
