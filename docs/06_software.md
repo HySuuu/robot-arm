@@ -23,7 +23,7 @@ Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: p
 | --- | --- |
 | `READY` | po starcie (otwarcie portu resetuje Uno – czekać na READY) |
 | `ERR <opis>` | odrzucona ramka |
-| `POS a0,...,a5` | odpowiedź na `<P>` |
+| `POS a0,...,a5 F=123` | odpowiedź na `<P>` (kąty i odczyt FSR z A0) |
 
 ## Limity i pozycja spoczynkowa (wstępne, do kalibracji)
 | Kanał | Przegub | Min | Max | Spoczynek |

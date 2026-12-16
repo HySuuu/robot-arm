@@ -1,0 +1,92 @@
+# Konfiguracja programu na laptopie (host)
+# Wartości limitów i pozycji spoczynkowej muszą być zgodne z firmware/arm_controller.
+# Specyfikacja: docs/06_software.md
+
+joints:
+  - channel: 0
+    name: podstawa
+    min: 0.0
+    max: 180.0
+    rest: 90.0
+  - channel: 1
+    name: bark
+    min: 15.0
+    max: 150.0
+    rest: 75.0
+  - channel: 2
+    name: lokiec
+    min: 0.0
+    max: 135.0
+    rest: 110.0
+  - channel: 3
+    name: nadgarstek
+    min: 0.0
+    max: 180.0
+    rest: 90.0
+  - channel: 4
+    name: obrot
+    min: 0.0
+    max: 180.0
+    rest: 90.0
+  - channel: 5
+    name: chwytak
+    min: 9.0
+    max: 171.0
+    rest: 90.0
+
+gripper:
+  w_min: 5.0
+  w_max: 90.0
+  w_center: 47.5
+  mm_per_deg: 0.5236
+  direction: 1          # ustaw po złożeniu (1 lub -1)
+  hold_frames: 5        # ile kolejnych klatek gestu przełącza stan
+  open_mm: 90.0
+  close_mm: 5.0
+
+mapping:
+  base_x:
+    src: [0.15, 0.85]
+    dst: [180.0, 0.0]
+  shoulder_y:
+    src: [0.20, 0.85]
+    dst: [130.0, 25.0]
+  elbow_scale:
+    src: [0.08, 0.25]
+    dst: [30.0, 120.0]
+  wrist_pitch:
+    src: [-45.0, 45.0]
+    dst: [45.0, 135.0]
+  wrist_roll:
+    src: [-60.0, 60.0]
+    dst: [30.0, 150.0]
+
+filter:
+  ema_alpha: 0.3        # (0..1], mniejsze = mocniejsze wygładzanie
+  deadband_deg: 1.0     # martwa strefa [°] tłumiąca drgania
+  filter_gripper: false # chwytak sterowany dyskretnie (otwórz/zamknij)
+  reset_after_lost_s: 0.5
+
+camera:
+  index: 0
+  width: 640
+  height: 480
+  fps: 30
+  flip_horizontal: true
+
+mediapipe:
+  model_path: models/hand_landmarker.task
+  min_detection_confidence: 0.6
+  min_presence_confidence: 0.6
+  min_tracking_confidence: 0.6
+
+serial:
+  port: null
+  baudrate: 115200
+  send_hz: 30.0
+  watchdog_ms: 500
+
+kinematics:
+  l1_mm: 140.0
+  l2_mm: 120.0
+  z_shoulder_mm: 30.0

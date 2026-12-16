@@ -53,8 +53,9 @@ pip install -r requirements.txt
 Model `hand_landmarker.task` pobierz do `models/` (szczegóły w [models/README.md](models/README.md)).
 
 ```bash
-python -m host.main --dry-run   # podgląd kamery, ramki tylko wypisywane
-pytest                          # testy
+python -m host.main --dry-run                       # podgląd kamery, ramki tylko wypisywane
+python -m host.main --replay tests/recorded_hand.npy --dry-run  # odtwarzanie nagranej dłoni
+pytest                                              # testy
 ```
 
 W podglądzie: `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.

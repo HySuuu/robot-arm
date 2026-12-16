@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from host.config import GripperConfig, load_config
 from host.mapping import (
     GripperCmd,
     fingers_up,
@@ -9,6 +10,8 @@ from host.mapping import (
     hand_scale,
     lerp_clamped,
     map_hand_to_angles,
+    wrist_pitch_deg,
+    wrist_roll_deg,
 )
 
 
@@ -113,3 +116,60 @@ def test_map_hand_to_angles_motion_directions():
 
     for a in angles_left + angles_right:
         assert 0.0 <= a <= 180.0
+
+
+
+def test_wrist_pitch_deg_orientations():
+    upright = _make_hand()
+    assert wrist_pitch_deg(upright) == pytest.approx(0.0, abs=1e-4)
+
+    tilted_right = _make_hand()
+    tilted_right[9] = [tilted_right[0, 0] + 0.1, tilted_right[0, 1] - 0.1, 0.0]
+    assert wrist_pitch_deg(tilted_right) == pytest.approx(45.0, abs=1e-3)
+
+    tilted_left = _make_hand()
+    tilted_left[9] = [tilted_left[0, 0] - 0.1, tilted_left[0, 1] - 0.1, 0.0]
+    assert wrist_pitch_deg(tilted_left) == pytest.approx(-45.0, abs=1e-3)
+
+
+def test_wrist_roll_deg_continuous_for_both_hands():
+    # Prawa dłoń (5 po lewej, 17 po prawej), poziomo -> 0°
+    right_flat = _make_hand()
+    assert wrist_roll_deg(right_flat) == pytest.approx(0.0, abs=1e-4)
+
+    # Lewa dłoń / odbita (5 po prawej, 17 po lewej), poziomo -> również 0°, bez skoku ±180°
+    left_flat = _make_hand()
+    left_flat[5], left_flat[17] = left_flat[17].copy(), left_flat[5].copy()
+    assert wrist_roll_deg(left_flat) == pytest.approx(0.0, abs=1e-4)
+
+    # Lekki przechył w prawo (prawa strona niżej = większe y) daje taki sam znak dla obu dłoni
+    right_tilt = right_flat.copy()
+    right_tilt[17, 1] += 0.05
+    left_tilt = left_flat.copy()
+    left_tilt[5, 1] += 0.05
+    assert wrist_roll_deg(right_tilt) < 0.0
+    assert wrist_roll_deg(left_tilt) == pytest.approx(wrist_roll_deg(right_tilt), abs=1e-3)
+
+
+def test_gripper_mm_to_deg_and_direction():
+    assert gripper_mm_to_deg(47.5) == pytest.approx(90.0)
+    assert gripper_mm_to_deg(5.0) == pytest.approx(8.83, abs=0.1)
+    assert gripper_mm_to_deg(90.0) == pytest.approx(171.17, abs=0.1)
+    # Clamping poza [5, 90]
+    assert gripper_mm_to_deg(-10.0) == pytest.approx(gripper_mm_to_deg(5.0))
+    assert gripper_mm_to_deg(200.0) == pytest.approx(gripper_mm_to_deg(90.0))
+    # Odwrócony kierunek
+    rev_cfg = GripperConfig(direction=-1)
+    assert gripper_mm_to_deg(90.0, gripper_cfg=rev_cfg) == pytest.approx(8.83, abs=0.1)
+    assert gripper_mm_to_deg(5.0, gripper_cfg=rev_cfg) == pytest.approx(171.17, abs=0.1)
+
+
+def test_map_hand_to_angles_respects_config_limits():
+    cfg = load_config()
+    gripper = GripperCmd.from_config(cfg.gripper)
+    hand = _make_hand(x_wrist=0.0, y_wrist=0.0, scale_len=0.9, fingers_open=True)
+    angles, grip_mm, _ = map_hand_to_angles(hand, gripper, config=cfg)
+
+    assert grip_mm == 90.0
+    for angle, joint in zip(angles, cfg.joints):
+        assert joint.min_deg <= angle <= joint.max_deg
