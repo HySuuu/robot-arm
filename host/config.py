@@ -99,6 +99,34 @@ class KinematicsConfig:
     l1_mm: float = 140.0
     l2_mm: float = 120.0
     z_shoulder_mm: float = 30.0
+    z_base_mm: float = 109.0
+    l_tool_mm: float = 95.0
+    r_range_mm: tuple[float, float] = (110.0, 245.0)
+    z_range_mm: tuple[float, float] = (40.0, 240.0)
+    elbow_up: bool = True
+    keep_gripper_level: bool = True
+    level_pitch_deg: float = 0.0
+    shoulder_zero_deg: float = 0.0
+    shoulder_sign: int = 1
+    elbow_zero_deg: float = 0.0
+    elbow_sign: int = -1
+    wrist_zero_deg: float = 90.0
+    wrist_sign: int = 1
+
+
+@dataclass(frozen=True)
+class FirmwareConfig:
+    motorino_oe_pin: int = 7
+    pca9685_addr: int = 0x40
+    fsr_pin: int = 0
+    startup_delay_ms: int = 400
+    loop_dt_ms: int = 10
+    max_speed_deg_s: tuple[float, ...] = (120.0, 90.0, 100.0, 140.0, 180.0, 180.0)
+    pulse_min_us: tuple[int, ...] = (500, 500, 500, 500, 500, 500)
+    pulse_max_us: tuple[int, ...] = (2500, 2500, 2500, 2500, 2500, 2500)
+    fsr_threshold: int = 250
+    fsr_release: int = 150
+    fsr_open_margin_deg: float = 2.0
 
 
 def default_joints() -> tuple[JointLimit, ...]:
@@ -122,6 +150,7 @@ class AppConfig:
     mediapipe: MediaPipeConfig = field(default_factory=MediaPipeConfig)
     serial: SerialConfig = field(default_factory=SerialConfig)
     kinematics: KinematicsConfig = field(default_factory=KinematicsConfig)
+    firmware: FirmwareConfig = field(default_factory=FirmwareConfig)
 
     @property
     def joint_limits(self) -> list[tuple[float, float]]:
@@ -197,6 +226,36 @@ def _validate_config(cfg: AppConfig) -> None:
         raise ValueError("Parametry serial (baudrate, send_hz, watchdog_ms) muszą być dodatnie.")
     if cfg.kinematics.l1_mm <= 0 or cfg.kinematics.l2_mm <= 0:
         raise ValueError("Długości członów kinematics.l1_mm i l2_mm muszą być dodatnie.")
+    k = cfg.kinematics
+    if k.l_tool_mm < 0 or k.z_base_mm < 0:
+        raise ValueError("kinematics.l_tool_mm i z_base_mm nie mogą być ujemne.")
+    if k.r_range_mm[0] <= 0 or k.r_range_mm[0] >= k.r_range_mm[1]:
+        raise ValueError("Wymagane 0 < kinematics.r_range_mm[0] < r_range_mm[1].")
+    if k.z_range_mm[0] >= k.z_range_mm[1]:
+        raise ValueError("Wymagane kinematics.z_range_mm[0] < z_range_mm[1].")
+    if k.shoulder_sign not in (-1, 1) or k.elbow_sign not in (-1, 1) or k.wrist_sign not in (-1, 1):
+        raise ValueError("Znaki kinematics.*_sign muszą wynosić 1 lub -1.")
+
+    fw = cfg.firmware
+    if fw.startup_delay_ms < 0 or fw.loop_dt_ms <= 0:
+        raise ValueError("firmware.startup_delay_ms >= 0 i firmware.loop_dt_ms > 0 są wymagane.")
+    if len(fw.max_speed_deg_s) != NUM_JOINTS or any(s <= 0 for s in fw.max_speed_deg_s):
+        raise ValueError(f"firmware.max_speed_deg_s musi mieć {NUM_JOINTS} dodatnich wartości.")
+    if len(fw.pulse_min_us) != NUM_JOINTS or len(fw.pulse_max_us) != NUM_JOINTS:
+        raise ValueError(f"firmware.pulse_min_us i pulse_max_us muszą mieć po {NUM_JOINTS} wartości.")
+    for ch, (pmin, pmax) in enumerate(zip(fw.pulse_min_us, fw.pulse_max_us)):
+        if not (300 <= pmin < pmax <= 3000):
+            raise ValueError(
+                f"Nieprawidłowy zakres impulsów PWM na kanale {ch}: [{pmin}, {pmax}] µs."
+            )
+    if not (0 <= fw.fsr_threshold <= 1023):
+        raise ValueError("firmware.fsr_threshold musi mieścić się w [0, 1023].")
+    if not (0 <= fw.fsr_release <= 1023):
+        raise ValueError("firmware.fsr_release musi mieścić się w [0, 1023].")
+    if fw.fsr_threshold > 0 and fw.fsr_release >= fw.fsr_threshold:
+        raise ValueError("firmware.fsr_release musi być mniejsze niż firmware.fsr_threshold.")
+    if fw.fsr_open_margin_deg < 0.0:
+        raise ValueError("firmware.fsr_open_margin_deg nie może być ujemne.")
 
 
 def load_config(path: str | Path | None = None) -> AppConfig:
@@ -298,6 +357,44 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         l1_mm=float(raw_k.get("l1_mm", k_def.l1_mm)),
         l2_mm=float(raw_k.get("l2_mm", k_def.l2_mm)),
         z_shoulder_mm=float(raw_k.get("z_shoulder_mm", k_def.z_shoulder_mm)),
+        z_base_mm=float(raw_k.get("z_base_mm", k_def.z_base_mm)),
+        l_tool_mm=float(raw_k.get("l_tool_mm", k_def.l_tool_mm)),
+        r_range_mm=_parse_pair(raw_k.get("r_range_mm", k_def.r_range_mm), "kinematics.r_range_mm"),
+        z_range_mm=_parse_pair(raw_k.get("z_range_mm", k_def.z_range_mm), "kinematics.z_range_mm"),
+        elbow_up=bool(raw_k.get("elbow_up", k_def.elbow_up)),
+        keep_gripper_level=bool(raw_k.get("keep_gripper_level", k_def.keep_gripper_level)),
+        level_pitch_deg=float(raw_k.get("level_pitch_deg", k_def.level_pitch_deg)),
+        shoulder_zero_deg=float(raw_k.get("shoulder_zero_deg", k_def.shoulder_zero_deg)),
+        shoulder_sign=int(raw_k.get("shoulder_sign", k_def.shoulder_sign)),
+        elbow_zero_deg=float(raw_k.get("elbow_zero_deg", k_def.elbow_zero_deg)),
+        elbow_sign=int(raw_k.get("elbow_sign", k_def.elbow_sign)),
+        wrist_zero_deg=float(raw_k.get("wrist_zero_deg", k_def.wrist_zero_deg)),
+        wrist_sign=int(raw_k.get("wrist_sign", k_def.wrist_sign)),
+    )
+
+    raw_fw = raw.get("firmware") or {}
+    fw_def = FirmwareConfig()
+    raw_speeds = raw_fw.get("max_speed_deg_s", fw_def.max_speed_deg_s)
+    raw_pmin = raw_fw.get("pulse_min_us", fw_def.pulse_min_us)
+    raw_pmax = raw_fw.get("pulse_max_us", fw_def.pulse_max_us)
+    if not isinstance(raw_speeds, (list, tuple)):
+        raise ValueError("firmware.max_speed_deg_s musi być listą.")
+    if not isinstance(raw_pmin, (list, tuple)) or not isinstance(raw_pmax, (list, tuple)):
+        raise ValueError("firmware.pulse_min_us i pulse_max_us muszą być listami.")
+    firmware = FirmwareConfig(
+        motorino_oe_pin=int(raw_fw.get("motorino_oe_pin", fw_def.motorino_oe_pin)),
+        pca9685_addr=int(raw_fw.get("pca9685_addr", fw_def.pca9685_addr)),
+        fsr_pin=int(raw_fw.get("fsr_pin", fw_def.fsr_pin)),
+        startup_delay_ms=int(raw_fw.get("startup_delay_ms", fw_def.startup_delay_ms)),
+        loop_dt_ms=int(raw_fw.get("loop_dt_ms", fw_def.loop_dt_ms)),
+        max_speed_deg_s=tuple(float(v) for v in raw_speeds),
+        pulse_min_us=tuple(int(v) for v in raw_pmin),
+        pulse_max_us=tuple(int(v) for v in raw_pmax),
+        fsr_threshold=int(raw_fw.get("fsr_threshold", fw_def.fsr_threshold)),
+        fsr_release=int(raw_fw.get("fsr_release", fw_def.fsr_release)),
+        fsr_open_margin_deg=float(
+            raw_fw.get("fsr_open_margin_deg", fw_def.fsr_open_margin_deg)
+        ),
     )
 
     cfg = AppConfig(
@@ -309,6 +406,7 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         mediapipe=mediapipe,
         serial=serial,
         kinematics=kinematics,
+        firmware=firmware,
     )
     _validate_config(cfg)
     return cfg

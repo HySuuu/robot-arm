@@ -9,6 +9,7 @@ from host.main import (
     format_frame,
     load_recorded_landmarks,
     main,
+    resolve_model_path,
     run_replay,
     save_recorded_landmarks,
 )
@@ -124,3 +125,12 @@ def test_cli_main_replay_dry_run(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert len(lines) == 3
     for line in lines:
         _parse_frame(line)
+
+
+def test_resolve_model_path_finds_existing_and_reports_missing(tmp_path: Path):
+    dummy_model = tmp_path / "dummy.task"
+    dummy_model.write_bytes(b"test")
+    assert resolve_model_path(dummy_model) == dummy_model.resolve()
+
+    with pytest.raises(FileNotFoundError, match="Nie znaleziono modelu MediaPipe"):
+        resolve_model_path(tmp_path / "missing.task")

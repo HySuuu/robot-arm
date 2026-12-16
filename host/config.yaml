@@ -90,3 +90,29 @@ kinematics:
   l1_mm: 140.0
   l2_mm: 120.0
   z_shoulder_mm: 30.0
+  z_base_mm: 109.0      # wysokość osi barku nad stołem (BOX_H + LID_T + TT_Z + TT_T + Z_S z CAD)
+  l_tool_mm: 95.0       # długość od osi nadgarstka do końcówki szczęk (do podglądu 2D)
+  r_range_mm: [110.0, 245.0]  # zakres wysięgu nadgarstka w trybie IK
+  z_range_mm: [40.0, 240.0]   # zakres wysokości nadgarstka nad stołem w trybie IK
+  elbow_up: true
+  keep_gripper_level: true    # utrzymuj chwytak poziomo (ułatwia chwytanie Jengi)
+  level_pitch_deg: 0.0        # docelowy kąt chwytaka względem poziomu przy keep_gripper_level
+  shoulder_zero_deg: 0.0      # servo1 = shoulder_zero_deg + shoulder_sign * theta1
+  shoulder_sign: 1
+  elbow_zero_deg: 0.0         # servo2 = elbow_zero_deg + elbow_sign * theta2 (theta2 <= 0)
+  elbow_sign: -1
+  wrist_zero_deg: 90.0        # servo3 = wrist_zero_deg + wrist_sign * theta3
+  wrist_sign: 1
+
+firmware:
+  motorino_oe_pin: 7            # Motorino OE (OUTPUT, LOW) – nie używać do niczego innego
+  pca9685_addr: 0x40
+  fsr_pin: 0                    # kanał analogowy A0 dla czujnika nacisku FSR
+  startup_delay_ms: 400         # opóźnienie między serwami przy starcie (zasilacz 4 A)
+  loop_dt_ms: 10                # krok aktualizacji rampy [ms] (100 Hz)
+  max_speed_deg_s: [120.0, 90.0, 100.0, 140.0, 180.0, 180.0]
+  pulse_min_us: [500, 500, 500, 500, 500, 500]
+  pulse_max_us: [2500, 2500, 2500, 2500, 2500, 2500]
+  fsr_threshold: 250            # próg ADC (0..1023) zatrzymania zamykania; 0 = wyłączony
+  fsr_release: 150              # próg histerezy zwolnienia blokady nacisku (< fsr_threshold)
+  fsr_open_margin_deg: 2.0      # otwarcie powyżej tego marginesu zwalnia blokadę nacisku
