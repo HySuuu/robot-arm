@@ -481,6 +481,7 @@ def run_replay(
 def run_live(
     cfg: AppConfig,
     *,
+    session=None,
     hand="auto",
     profile=None,
     calibrate=None,
@@ -554,6 +555,13 @@ def run_live(
 
     try:
         while True:
+            action = session.command() if session else None
+            if action in ("stop", "quit"):
+                stopped = True
+                if serial_link:
+                    serial_link.send_stop()
+                if action == "quit":
+                    break
             cap, frame, recovered = _read_camera(cap, cv2, eff_cam, cfg, serial_link)
             if recovered:
                 missing = True
@@ -630,6 +638,10 @@ def run_live(
                 angles_txt = f"{proc.packet} | grip={proc.grip_mm:.1f}mm | s={proc.scale:.2f}"
 
 
+                if session and (session.halt.is_set() or session.quit.is_set()):
+                    stopped = True
+                    if serial_link and not serial_link.stopped:
+                        serial_link.send_stop()
                 if (now_mono - last_send) >= send_interval and not stopped:
                     last_send = now_mono
                     if dry_run:
@@ -667,37 +679,56 @@ def run_live(
                 1,
             )
             _draw_serial_hud(frame, cfg, serial_link, dry_run=dry_run, stopped=stopped)
-            cv2.putText(
-                frame,
-                "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | f: precyzja | q: wyjscie",
-                (12, frame.shape[0] - 14),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.42,
-                (180, 180, 180),
-                1,
-            )
+            if session:
+                if (action == "resume" and stopped and raw is not None and not recovered
+                        and not session.halt.is_set() and not session.quit.is_set()):
+                    stopped = _toggle_stop(serial_link, stopped, dry_run=dry_run)
+                state = "Podgląd" if not serial_link else (
+                    "USB" if serial_link.connected else "Rozłączono")
+                if serial_link and serial_link.pwm_fault:
+                    state = "Awaria PWM"
+                session.latest = (frame, last_proc.angles if last_proc else cfg.rest_angles,
+                                  serial_link.last_status if serial_link else None,
+                                  state, stopped, status, fps)
+                key = ord(action) if action in ("r", "f", "i", "1", "2") else -1
+            else:
+                cv2.putText(
+                    frame,
+                    "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | f: precyzja | q: wyjscie",
+                    (12, frame.shape[0] - 14),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.42,
+                    (180, 180, 180),
+                    1,
+                )
 
-            cv2.imshow("podglad", frame)
-            if viz_3d:
-                from host.scene import render
-                cv2.imshow("ramie 3D", render(last_proc.angles if last_proc is not None else cfg.rest_angles, cfg))
-            if viz_2d:
-                viz_angles = last_proc.angles if last_proc is not None else cfg.rest_angles
-                viz_ik = last_proc.ik if last_proc is not None else None
-                viz_grip = last_proc.grip_mm if last_proc is not None else cfg.gripper.w_center
-                arm_img = render_arm_2d_view(viz_angles, cfg, ik=viz_ik, grip_mm=viz_grip)
-                cv2.imshow("ramie 2D", arm_img)
-            key = cv2.waitKey(1) & 0xFF
+                cv2.imshow("podglad", frame)
+                if viz_3d:
+                    from host.scene import render
+                    cv2.imshow("ramie 3D", render(last_proc.angles if last_proc is not None else cfg.rest_angles, cfg))
+                if viz_2d:
+                    viz_angles = last_proc.angles if last_proc is not None else cfg.rest_angles
+                    viz_ik = last_proc.ik if last_proc is not None else None
+                    viz_grip = last_proc.grip_mm if last_proc is not None else cfg.gripper.w_center
+                    arm_img = render_arm_2d_view(viz_angles, cfg, ik=viz_ik, grip_mm=viz_grip)
+                    cv2.imshow("ramie 2D", arm_img)
+                key = cv2.waitKey(1) & 0xFF
             if key == ord("f"):
                 control.toggle()
             elif calibrate and raw is not None and key == ord("1"):
                 corner = raw[0, :2].copy()
+                if session:
+                    session.notice = ""
             elif calibrate and corner is not None and raw is not None and key == ord("2"):
                 try:
                     save_profile(calibrate, [corner, raw[0, :2]])
                 except ValueError as exc:
                     print(exc)
+                    if session:
+                        session.notice = "Zbyt mały zakres. Powtórz kroki 1 i 2."
                 else:
+                    if session:
+                        session.saved = True
                     print(f"Zapisano profil {calibrate}")
                     break
             elif key == ord("r"):
@@ -724,7 +755,8 @@ def run_live(
                 break
     finally:
         cap.release()
-        cv2.destroyAllWindows()
+        if not session:
+            cv2.destroyAllWindows()
         landmarker.close()
         if recording:
             save_recorded_landmarks(recorded_frames, save_path, overwrite=False, times=times, gaps=gaps)

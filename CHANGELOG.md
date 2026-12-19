@@ -2,6 +2,16 @@
 
 ## [Niewydane]
 
+### Studio 3D
+
+Dodano widok serw, platformy i przewodów oraz kamerę śledzącą chwytak.
+
+### Etapy 8–10
+
+- Zakładki symulacji i kamery, osobny wątek komunikacji, profil, filtry, podgląd FSR i POS, STOP oraz ręczne wznowienie.
+- Odtwarzanie z wyborem klatki i tempa, złożenie STL, animacja szczęk, listew i zębatki, obrót oraz zoom.
+- Zasięg teoretyczny końcówki, ostrzeżenia o stole i nakładaniu brył ograniczających. Szczegóły w docs/11_studio.md.
+
 ### Etap 7
 
 - Wybór strony dłoni, odrzucanie skoków, stabilizacja wykrycia i sygnalizacja limitów XY.
