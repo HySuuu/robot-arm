@@ -3,7 +3,7 @@ import pytest
 
 from host.config import load_config
 from host.main import run_replay
-from host.scene import geometry, render
+from host.simulation.scene import geometry, render
 from host.studio import DEMO, sequence
 
 

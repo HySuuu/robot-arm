@@ -73,6 +73,27 @@ tests/                  testy pytest
 models/                 model MediaPipe hand_landmarker.task (pobierany, nie w repo)
 ```
 
+### Architektura programu
+
+Polecenia `python -m host.main` i `python -m host.studio` pozostają punktami wejścia.
+Plik ustawień nadal znajduje się w `host/config.yaml`.
+
+| Pakiet | Odpowiedzialność |
+| --- | --- |
+| `host.config` | Modele ustawień, odczyt YAML i walidacja |
+| `host.vision` | Kamera, śledzenie dłoni, profile i nakładki obrazu |
+| `host.motion` | Mapowanie gestów, filtrowanie i przetwarzanie klatek |
+| `host.ik` | Geometria, rozwiązanie IK, cel wyznaczany z dłoni i widok 2D |
+| `host.serial_link` | Wykrywanie portów, protokół, połączenie i polecenia operatora |
+| `host.runtime` | Sterowanie na żywo, nagrania, odtwarzanie i sesja kamery |
+| `host.simulation` | Model STL, osprzęt, scena 3D, odtwarzanie i pokaz |
+| `host.ui` | Styl Studio oraz panele kamery i pokazu |
+
+Własne skrypty korzystające z przeniesionych modułów wymagają aktualizacji importów.
+Przykładowo `host.mapping` to teraz `host.motion.mapping`, a `host.assembly` to
+`host.simulation.assembly`. Importy z `host.config`, `host.ik` i `host.serial_link`
+używane w projekcie pozostają dostępne.
+
 ## Środowisko (Python)
 
 Python 3.11 lub 3.12. Wszystkie polecenia z głównego katalogu repo.

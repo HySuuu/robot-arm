@@ -6,10 +6,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from host.hardware_view import hardware
 from host.ik import forward_kinematics_from_servos
+from host.simulation.hardware_view import hardware
 
-STL = Path(__file__).resolve().parents[1] / "hardware/stl"
+STL = Path(__file__).resolve().parents[2] / "hardware/stl"
 # Odległość od osi nadgarstka do końca szczęk według GRIP_X + TIP.
 TOOL = 60 + 102
 

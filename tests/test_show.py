@@ -3,9 +3,9 @@ import json
 import numpy as np
 import pytest
 
-from host.assembly import assembly, draw_model
 from host.config import load_config
-from host.show import Stats, block, jenga, read_moves, sample, validate
+from host.simulation.assembly import assembly, draw_model
+from host.simulation.show import Stats, block, jenga, read_moves, sample, validate
 
 
 @pytest.mark.parametrize("width", [25, 75])

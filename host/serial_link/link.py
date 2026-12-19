@@ -1,183 +1,20 @@
-"""Komunikacja szeregowa Laptop (Python) <-> Maker Uno (115200 8N1).
-
-Specyfikacja protokołu: docs/06_software.md
-  Laptop -> Arduino:
-    <a0,a1,a2,a3,a4,a5>   kąty kanałów 0–5 (całkowite, 0–180)
-    <H>                   pozycja spoczynkowa
-    <S> / <R>             stop (ignoruj kąty) / wznów
-    <P>                   odczyt pozycji i nacisku (POS a0,...,a5 F=123)
-  Arduino -> Laptop:
-    READY                 po sekwencyjnym starcie (otwarcie portu resetuje Uno)
-    ERR <opis>            odrzucona ramka
-    POS a0,...,a5 F=123   odpowiedź na <P>
-"""
+"""Cykl życia połączenia, blokady ruchu i obsługa bufora odbiorczego."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-import re
 import time
 from types import TracebackType
-from typing import Any, Protocol, Self
+from typing import Any, Self
 
 from host.config import AppConfig
-
-POS_RE = re.compile(
-    r"^POS\s+(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)(?:\s+F=(\d+))?$"
+from host.serial_link.ports import (
+    SerialPortLike,
+    _default_serial_factory,
+    find_arduino_port,
+    list_serial_ports,
 )
-
-# Typowe VID/PID dla Maker Uno (CH340) i klonów/oryginałów Arduino Uno
-KNOWN_ARDUINO_VIDS: frozenset[int] = frozenset({0x1A86, 0x2341, 0x2A03, 0x0403, 0x10C4})
-ARDUINO_DESC_KEYWORDS: tuple[str, ...] = (
-    "ch340",
-    "ch341",
-    "arduino",
-    "maker uno",
-    "usb-serial",
-    "usb serial",
-)
-
-
-class SerialPortLike(Protocol):
-    """Minimalny interfejs portu szeregowego zgodny z pyserial.Serial (ułatwia mockowanie)."""
-
-    @property
-    def in_waiting(self) -> int: ...
-
-    def write(self, data: bytes) -> int | None: ...
-
-    def read(self, size: int = 1) -> bytes: ...
-
-    def flush(self) -> None: ...
-
-    def close(self) -> None: ...
-
-
-@dataclass(frozen=True)
-class ArmStatus:
-    """Sparsowana odpowiedź na komendę <P>."""
-
-    angles: tuple[int, int, int, int, int, int]
-    fsr: int | None
-    timestamp: float
-
-
-@dataclass(frozen=True)
-class SerialEvent:
-    """Zdarzenie odebrane z Arduino."""
-
-    kind: str  # "ready" | "pos" | "error" | "other"
-    raw: str
-    message: str = ""
-    status: ArmStatus | None = None
-
-
-def parse_response(line: str, *, timestamp: float | None = None) -> SerialEvent | None:
-    """Parsuje pojedynczą linię odebraną z Arduino."""
-    text = line.strip()
-    if not text:
-        return None
-
-    if text == "READY":
-        return SerialEvent(kind="ready", raw=text)
-
-    if text.startswith("ERR"):
-        msg = text[3:].strip()
-        return SerialEvent(kind="error", raw=text, message=msg or "unknown")
-
-    m = POS_RE.match(text)
-    if m is not None:
-        angles = tuple(int(m.group(i)) for i in range(1, 7))
-        fsr = int(m.group(7)) if m.group(7) is not None else None
-        ts = time.monotonic() if timestamp is None else timestamp
-        status = ArmStatus(
-            angles=(angles[0], angles[1], angles[2], angles[3], angles[4], angles[5]),
-            fsr=fsr,
-            timestamp=ts,
-        )
-        return SerialEvent(kind="pos", raw=text, status=status)
-
-    return SerialEvent(kind="other", raw=text, message=text)
-
-
-def _score_port(port_info: Any) -> int:
-    score = 0
-    vid = getattr(port_info, "vid", None)
-    pid = getattr(port_info, "pid", None)
-    desc = str(getattr(port_info, "description", "") or "").lower()
-    hwid = str(getattr(port_info, "hwid", "") or "").lower()
-    device = str(getattr(port_info, "device", "") or "").lower()
-
-    if vid == 0x1A86 and pid == 0x7523:
-        score += 100  # CH340 (Cytron Maker Uno)
-    elif vid in KNOWN_ARDUINO_VIDS:
-        score += 70
-
-    for kw in ARDUINO_DESC_KEYWORDS:
-        if kw in desc or kw in hwid:
-            score += 30
-            break
-
-    if "ttyusb" in device or "ttyacm" in device:
-        score += 15
-    elif device.startswith("com") and device != "com1":
-        score += 5
-    return score
-
-
-def list_serial_ports(ports_provider: Callable[[], Sequence[Any]] | None = None) -> list[str]:
-    """Zwraca listę dostępnych portów szeregowych w formacie czytelnym dla użytkownika."""
-    if ports_provider is None:
-        from serial.tools import list_ports
-
-        ports = list(list_ports.comports())
-    else:
-        ports = list(ports_provider())
-
-    result: list[str] = []
-    for p in ports:
-        dev = str(getattr(p, "device", p))
-        desc = str(getattr(p, "description", "") or "")
-        result.append(f"{dev} ({desc})" if desc else dev)
-    return result
-
-
-def find_arduino_port(ports_provider: Callable[[], Sequence[Any]] | None = None) -> str | None:
-    """Automatycznie wybiera najbardziej prawdopodobny port Maker Uno / Arduino."""
-    if ports_provider is None:
-        from serial.tools import list_ports
-
-        ports = list(list_ports.comports())
-    else:
-        ports = list(ports_provider())
-
-    if not ports:
-        return None
-
-    scored = sorted(
-        ((_score_port(p), str(getattr(p, "device", ""))) for p in ports),
-        key=lambda item: item[0],
-        reverse=True,
-    )
-    best_score, best_device = scored[0]
-    if best_score > 0 and best_device:
-        return best_device
-    if len(ports) == 1 and best_device and not _is_builtin_port(best_device):
-        return best_device
-    return None
-
-
-def _is_builtin_port(device: str) -> bool:
-    """Wbudowane porty płyty głównej (COM1, /dev/ttyS*) nigdy nie są Maker Uno."""
-    dev = device.lower()
-    return dev == "com1" or dev.startswith("/dev/ttys")
-
-
-def _default_serial_factory(port: str, baudrate: int, timeout: float) -> SerialPortLike:
-    import serial
-
-    return serial.Serial(port=port, baudrate=baudrate, timeout=timeout, write_timeout=0.5)
+from host.serial_link.protocol import ArmStatus, SerialEvent, format_frame, parse_response
 
 
 class SerialLink:
@@ -333,9 +170,7 @@ class SerialLink:
         """Czeka na linię ``READY`` po starcie/resecie Maker Uno."""
         if not self.connected or self._ser is None:
             raise RuntimeError("Port szeregowy nie jest otwarty.")
-        deadline = time.monotonic() + (
-            self.ready_timeout if timeout_s is None else float(timeout_s)
-        )
+        deadline = time.monotonic() + (self.ready_timeout if timeout_s is None else float(timeout_s))
         while time.monotonic() < deadline:
             events = self.poll_responses(read_blocking_fallback=True)
             if not self.connected:
@@ -377,19 +212,7 @@ class SerialLink:
     ) -> bool:
         """Przycina 6 kątów do limitów i wysyła ramkę ``<a0,a1,a2,a3,a4,a5>``."""
         eff_limits = self.limits if limits is None else limits
-        if eff_limits is not None:
-            if len(angles) != len(eff_limits):
-                raise ValueError(
-                    f"Liczba kątów ({len(angles)}) różni się od liczby limitów ({len(eff_limits)})."
-                )
-            vals = [
-                int(max(0, min(180, round(max(lo, min(hi, float(a)))))))
-                for a, (lo, hi) in zip(angles, eff_limits)
-            ]
-        else:
-            vals = [int(max(0, min(180, round(float(a))))) for a in angles]
-        packet = "<" + ",".join(str(v) for v in vals) + ">"
-        return self.send_frame(packet)
+        return self.send_frame(format_frame(angles, limits=eff_limits))
 
     def send_home(self) -> bool:
         """Wysyła komendę powrotu do pozycji spoczynkowej ``<H>``."""

@@ -19,7 +19,7 @@ Z katalogu projektu uruchom `python -m host.studio`. Wymagane są Python 3.11 lu
 
 ## Geometria i interpretacja ostrzeżeń
 
-Złożenie wykorzystuje 14 binarnych STL i 15 instancji części, w tym dwa identyczne czopy. Transformacje odwracają orientacje do druku z ramie_robota.scad. Po zmianach w CAD sprawdź stałe w host/assembly.py i host/hardware_view.py.
+Złożenie wykorzystuje 14 binarnych STL i 15 instancji części, w tym dwa identyczne czopy. Transformacje odwracają orientacje do druku z ramie_robota.scad. Po zmianach w CAD sprawdź stałe w host/simulation/assembly.py i host/simulation/hardware_view.py.
 
 ### Osprzęt i chwytak
 

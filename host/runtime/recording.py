@@ -1,4 +1,5 @@
 """Zapis i walidacja nagrań dłoni NPY i NPZ."""
+
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import time
@@ -71,16 +72,20 @@ def save_recorded_landmarks(
 def load_recorded_landmarks(path: str | Path) -> np.ndarray:
     """Wczytuje nagrane punkty dłoni z pliku .npy/.npz o kształcie ``(N, 21, 3)``."""
     in_path = Path(path)
-    return _recording(in_path)[0]
+    return read_recording(in_path)[0]
 
 
 def _check_times(stamps, count):
-    if (stamps.shape != (count,) or not np.isfinite(stamps).all()
-            or stamps[0] < 0 or np.any(np.diff(stamps) < 0)):
+    if (
+        stamps.shape != (count,)
+        or not np.isfinite(stamps).all()
+        or stamps[0] < 0
+        or np.any(np.diff(stamps) < 0)
+    ):
         raise ValueError("Niepoprawne czasy nagrania.")
 
 
-def _recording(in_path):
+def read_recording(in_path):
     try:
         return _read(in_path)
     except (BadZipFile, EOFError, zlib.error) as exc:
@@ -113,3 +118,33 @@ def _read(in_path):
     if gaps is not None and gaps.shape != (len(arr),):
         raise ValueError("Niepoprawna liczba oznaczeń przerw.")
     return arr, stamps, gaps
+
+
+class RecordingBuffer:
+    """Bufor jednej sesji kamery. Każda część ma własną oś czasu."""
+
+    MAX_FRAMES = 9000
+
+    def __init__(self, path: Path, start: float):
+        self.path = path
+        self.start = start
+        self.frames: list[np.ndarray] = []
+        self.times: list[float] = []
+        self.gaps: list[bool] = []
+
+    def append(self, points: np.ndarray, now: float, missing: bool) -> None:
+        if len(self.frames) >= self.MAX_FRAMES:
+            self.save()
+            self.start = now
+        self.frames.append(points.copy())
+        self.times.append(now - self.start)
+        self.gaps.append(missing)
+
+    def save(self) -> Path | None:
+        saved = save_recorded_landmarks(
+            self.frames, self.path, overwrite=False, times=self.times, gaps=self.gaps
+        )
+        self.frames.clear()
+        self.times.clear()
+        self.gaps.clear()
+        return saved

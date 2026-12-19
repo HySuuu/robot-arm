@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Refaktoryzacja po etapach 11–12
+
+- Podział programu na pakiety opisane w README i wydzielenie konfiguracji sterownika Arduino.
+- Wspólny format ramek serw oraz wspólna obsługa przerw w nagraniach dla Studio i CLI.
+- Osobny bufor zapisu nagrań z testami podziału sesji na pliki.
+
 ## Etapy 11–12
 
 - Pokaz TFNiS, dwa chwyty Jengi, sekwencje JSON i statystyki symulacji.

@@ -1,7 +1,7 @@
 import pytest
 
 from host.config import load_config
-from host.filters import AngleFilter, DeadbandFilter, EMAFilter
+from host.motion.filters import AngleFilter, DeadbandFilter, EMAFilter
 
 
 def test_ema_filter_step_response_and_reset():

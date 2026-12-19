@@ -1,8 +1,8 @@
 import numpy as np
 
-from host.assembly import assembly, draw_model
 from host.config import load_config
-from host.hardware_view import hardware
+from host.simulation.assembly import assembly, draw_model
+from host.simulation.hardware_view import hardware
 
 
 def test_accessories():

@@ -4,7 +4,7 @@ import argparse
 import time
 
 from host.config import load_config
-from host.main import resolve_model_path
+from host.runtime.live import resolve_model_path
 from host.serial_link import SerialLink
 from tools.sync_config import sync_config
 

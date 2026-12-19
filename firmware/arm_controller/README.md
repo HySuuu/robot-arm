@@ -5,6 +5,7 @@ Program na Maker Uno sterujący sześcioma serwami przez Motorino (PCA9685) z ob
 ## Pliki
 - `arm_controller.ino` – szkic Arduino (I²C/PCA9685, pin `D7`, sekwencyjny start, pętla główna bez `delay()`).
 - `arm_logic.h` – niezależna od sprzętu logika sterownika (parser ramek, limity, rampa prędkości, watchdog 500 ms, zatrzymanie chwytaka z FSR).
+- `controller_config.h` – parametry sterownika, ich wartości domyślne i przeliczanie kątów na PWM.
 - `config.h` – stałe generowane automatycznie z [host/config.yaml](../../host/config.yaml).
 
 ## Wymagania

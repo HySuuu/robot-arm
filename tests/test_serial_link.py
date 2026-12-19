@@ -318,7 +318,7 @@ def test_reconnect_in_steps(monkeypatch):
     link.connect()
     first.fail_on_write = True
     assert not link.request_status() and not link.ready
-    monkeypatch.setattr("host.serial_link.time.sleep", lambda _: pytest.fail("blokujące oczekiwanie"))
+    monkeypatch.setattr("host.serial_link.link.time.sleep", lambda _: pytest.fail("blokujące oczekiwanie"))
     assert not link.try_reconnect()
     assert not link.send_resume() and not link.send_home()
     second.push_rx(b"REA")
