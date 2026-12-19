@@ -168,6 +168,7 @@ class LivePanel:
         self.app.stream = None
         self.app.trail.clear()
         self.app.tabs.tab(0, state="disabled")
+        self.app.tabs.tab(2, state="disabled")
         self.settings.pack_forget()
         self.start_bar.pack_forget()
         self.info.set("Uruchamianie…")
@@ -215,6 +216,7 @@ class LivePanel:
                 self.app.root.destroy()
                 return
             self.app.tabs.tab(0, state="normal")
+            self.app.tabs.tab(2, state="normal")
             self.corners.pack_forget()
             self.info.set(session.error or "Sesja zakończona")
             if self.calibration and not session.error and session.saved:

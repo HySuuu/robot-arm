@@ -14,6 +14,7 @@ from host.live_panel import LivePanel
 from host.main import LandmarkProcessor
 from host.recording import _recording
 from host.scene import geometry, render
+from host.show_panel import ShowPanel
 
 DEMO = Path(__file__).resolve().parents[1] / "tests/data/przyklad_dlon.npy"
 
@@ -110,7 +111,9 @@ class Studio:
         self.view.bind("<Button-5>", lambda _: self.scale(0.9))
         ttk.Label(left, textvariable=self.warning, wraplength=620, padding=6).pack(fill="x")
         self.live = LivePanel(self, live)
-        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.pause())
+        self.prop = None
+        self.show = ShowPanel(self)
+        self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         ttk.Label(panel, text="Symulacja offline", font=("Arial", 13, "bold")).pack(anchor="w")
         ttk.Label(panel, textvariable=self.status).pack(anchor="w", pady=6)
         for row in [
@@ -160,6 +163,10 @@ class Studio:
         root.bind("<Escape>", lambda _: root.attributes("-fullscreen", False))
         self.draw()
 
+    def tab_changed(self, event):
+        self.pause()
+        self.show.stop()
+
     def change_mode(self):
         self.trail.clear()
         self.draw()
@@ -202,7 +209,9 @@ class Studio:
                     self.equipment.get(),
                     self.wires.get(),
                     self.focus.get(),
+                    prop=self.prop,
                 )
+                self.has_warning = bool(pairs)
                 self.warning.set(
                     "Możliwa kolizja • " + " · ".join(f"{a} / {b}" for a, b in pairs[:3])
                     if pairs

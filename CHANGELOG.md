@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Etapy 11–12
+
+- Pokaz TFNiS, dwa chwyty Jengi, sekwencje JSON i statystyki symulacji.
+- Pakiet Windows z testem uruchomienia w GitHub Actions.
+
+
 ## [Niewydane]
 
 ### Studio 3D

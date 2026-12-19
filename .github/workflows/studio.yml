@@ -1,0 +1,43 @@
+name: Studio Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ['studio-v*']
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt "pyinstaller>=6.12,<7"
+      - run: python -m pytest -q
+      - run: >-
+          python -m PyInstaller --noconfirm --clean --onedir --windowed
+          --name RobotArm --paths .
+          --add-data "host/config.yaml:host"
+          --add-data "hardware/stl:hardware/stl"
+          --add-data "tests/data/przyklad_dlon.npy:tests/data"
+          --collect-all mediapipe tools/studio_entry.py
+      - name: Test EXE i pakowanie
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          Copy-Item docs/12_pokaz.md dist/RobotArm/INSTRUKCJA.md
+          Push-Location dist/RobotArm
+          $p = Start-Process .\RobotArm.exe -ArgumentList '--check' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Test EXE nie przeszedł" }
+          Pop-Location
+          Compress-Archive dist/RobotArm RobotArm-Windows.zip
+          (Get-FileHash RobotArm-Windows.zip).Hash | Set-Content RobotArm-Windows.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-Windows
+          path: |
+            RobotArm-Windows.zip
+            RobotArm-Windows.sha256

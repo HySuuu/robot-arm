@@ -150,7 +150,7 @@ def test_studio_navigation_without_display(monkeypatch):
 
     for key in ["DoubleVar", "BooleanVar", "StringVar"]:
         monkeypatch.setattr(studio.tk, key, Variable)
-    for key in ["Button", "PhotoImage", "Label"]:
+    for key in ["Button", "PhotoImage", "Label", "Listbox"]:
         monkeypatch.setattr(studio.tk, key, Mock())
     for key in [
         "Frame",
@@ -163,6 +163,7 @@ def test_studio_navigation_without_display(monkeypatch):
         "Combobox",
         "Style",
         "Separator",
+        "Entry",
     ]:
         monkeypatch.setattr(studio.ttk, key, Mock())
     root = Mock()
@@ -181,3 +182,15 @@ def test_studio_navigation_without_display(monkeypatch):
     app.reset()
     assert app.progress.get() == 0
     assert app.live.session is None
+    app.tabs.select.return_value = str(app.show.panel)
+    app.show.add()
+    app.show.add()
+    app.show.start()
+    assert app.show.timer is not None
+    app.show.festival()
+    assert app.prop is not None and app.show.repeat
+    app.tabs.select.return_value = "live"
+    app.tab_changed(None)
+    assert app.prop is None and app.show.timer is None
+    app.show.start(75)
+    assert app.show.rows is None

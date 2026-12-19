@@ -1,5 +1,10 @@
 # Ramię robota sterowane gestami
 
+## Etapy 11–12 • [Pokaz TFNiS i wydanie Windows](docs/12_pokaz.md)
+
+Uruchom `python -m host.studio` i wybierz **Pokaz**. Symulacja Jengi, własne sekwencje JSON i statystyki działają offline.
+
+
 Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie również prezentowane podczas wydarzenia **TFNiS 2027**. Biurkowe ramię robota z 5 stopniami swobody i chwytakiem, sterowane w czasie rzeczywistym ruchem dłoni przed kamerą laptopa.
 
 ![Ramię – widok złożenia](docs/img/ramie_calosc.png)
