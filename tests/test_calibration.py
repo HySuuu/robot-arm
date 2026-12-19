@@ -28,3 +28,18 @@ def test_calibration_rejects_bad_range(tmp_path):
     with pytest.raises(ValueError):
         export(DEFAULT_CONFIG_PATH, target, 1, pulses=(2000, 1000))
     assert not target.exists()
+
+
+def test_calibration_windows_encoding(tmp_path, monkeypatch):
+    # Symuluj domyślne kodowanie tekstu na anglojęzycznym Windowsie.
+    original_open = Path.open
+
+    def windows_open(self, mode="r", buffering=-1, encoding=None, *args, **kwargs):
+        if self.suffix == ".yaml" and "b" not in mode and encoding is None:
+            encoding = "cp1252"
+        return original_open(self, mode, buffering, encoding, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", windows_open)
+    target = tmp_path / "proba"
+    export(DEFAULT_CONFIG_PATH, target, 0)
+    assert "po złożeniu" in (target / "config.yaml").read_text(encoding="utf-8")

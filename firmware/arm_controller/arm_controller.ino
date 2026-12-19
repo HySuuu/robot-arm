@@ -25,10 +25,17 @@ Adafruit_PWMServoDriver pwm(arm_cfg::PCA9685_ADDR);
 arm_ctrl::ArmController arm;
 uint16_t lastTicks[arm_cfg::NUM_SERVOS];
 
+void pwmFault() {
+  digitalWrite(arm_cfg::MOTORINO_OE_PIN, HIGH);
+  Serial.println(F("ERR PWM"));
+  // Blokada do resetu. Nie kontynuuj ruchu po częściowym zapisie.
+  for (;;) { delay(100); }
+}
+
 void writeServo(uint8_t ch, float deg) {
   const uint16_t ticks = arm_ctrl::degToPwmTicks(arm.config(), ch, deg);
   if (ticks != lastTicks[ch]) {
-    pwm.setPWM(ch, 0, ticks);
+    if (pwm.setPWM(ch, 0, ticks) != 0) pwmFault();
     lastTicks[ch] = ticks;
   }
 }
@@ -43,12 +50,17 @@ void setup() {
   Serial.begin(arm_cfg::SERIAL_BAUDRATE);
 
   // Motorino: pin D7 włącza wyjścia PCA9685 (stan niski = aktywne)
+  digitalWrite(arm_cfg::MOTORINO_OE_PIN, HIGH);
   pinMode(arm_cfg::MOTORINO_OE_PIN, OUTPUT);
-  digitalWrite(arm_cfg::MOTORINO_OE_PIN, LOW);
 
-  pwm.begin();
+  if (!pwm.begin()) pwmFault();
   pwm.setOscillatorFrequency(25000000);
   pwm.setPWMFreq(50);
+  // Usuń stare impulsy także po resecie samego Uno.
+  for (uint8_t i = 0; i < 16; ++i) {
+    if (pwm.setPWM(i, 0, 4096) != 0) pwmFault();
+  }
+  digitalWrite(arm_cfg::MOTORINO_OE_PIN, LOW);
 
   for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
     lastTicks[i] = 0xFFFF;

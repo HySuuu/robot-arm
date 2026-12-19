@@ -24,7 +24,7 @@ DEFAULT_HEADER_PATH = REPO_ROOT / "firmware" / "arm_controller" / "config.h"
 
 
 def _fmt_floats(values: list[float] | tuple[float, ...]) -> str:
-    return ", ".join(f"{float(v):.1f}f" for v in values)
+    return ", ".join(f"{float(v)!r}f" for v in values)
 
 
 def _fmt_ints(values: list[int] | tuple[int, ...]) -> str:
@@ -67,7 +67,7 @@ def render_config_header(cfg: AppConfig) -> str:
         f"static constexpr int8_t GRIP_DIRECTION = {cfg.gripper.direction};\n"
         f"static constexpr uint16_t FSR_THRESHOLD = {fw.fsr_threshold};\n"
         f"static constexpr uint16_t FSR_RELEASE = {fw.fsr_release};\n"
-        f"static constexpr float FSR_OPEN_MARGIN_DEG = {fw.fsr_open_margin_deg:.1f}f;\n"
+        f"static constexpr float FSR_OPEN_MARGIN_DEG = {float(fw.fsr_open_margin_deg)!r}f;\n"
         "\n"
         f"// Kanały: {joint_names}\n"
         f"static constexpr float MIN_DEG[NUM_SERVOS] = {{{_fmt_floats(min_deg)}}};\n"
@@ -117,12 +117,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     ok = sync_config(args.config, args.out, check_only=args.check)
+    if args.out == DEFAULT_HEADER_PATH:
+        service = REPO_ROOT / "tools" / "servo_setup" / "config.h"
+        ok = sync_config(args.config, service, check_only=args.check) and ok
     if args.check:
         if ok:
             print(f"[OK] {args.out} jest zgodny z {args.config}.")
             return 0
         print(
-            f"[BŁĄD] {args.out} nie jest zsynchronizowany z {args.config}. "
+            f"[BŁĄD] Nagłówek sterownika lub serwisu nie jest zsynchronizowany z {args.config}. "
             "Uruchom: python tools/sync_config.py",
             file=sys.stderr,
         )

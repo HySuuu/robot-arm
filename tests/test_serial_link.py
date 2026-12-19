@@ -294,3 +294,48 @@ def test_diagnostics_does_not_send_home():
     read_fsr(link, 1)
     assert port.tx_lines == ["<P>"]
     assert port.closed
+
+
+@pytest.mark.parametrize("already_stopped", [False, True])
+def test_reset_without_disconnect(already_stopped):
+    port = MockArduinoPort()
+    link = SerialLink(port="COM9", serial_factory=lambda *_: port)
+    link.connect()
+    if already_stopped:
+        link.send_stop()
+    port.push_rx(b"READY\n")
+    link.poll_responses()
+    assert link.stopped and link.interlock and link.ready
+    assert port.tx_lines == ["<S>"] * (1 + already_stopped)
+    assert not link.send_home()
+    assert link.send_resume() and not link.interlock
+
+
+def test_reconnect_in_steps(monkeypatch):
+    first, second = MockArduinoPort(), MockArduinoPort(b"")
+    ports = iter([first, second])
+    link = SerialLink(port="COM9", serial_factory=lambda *_: next(ports))
+    link.connect()
+    first.fail_on_write = True
+    assert not link.request_status() and not link.ready
+    monkeypatch.setattr("host.serial_link.time.sleep", lambda _: pytest.fail("blokujące oczekiwanie"))
+    assert not link.try_reconnect()
+    assert not link.send_resume() and not link.send_home()
+    second.push_rx(b"REA")
+    assert not link.try_reconnect()
+    second.push_rx(b"DY\n")
+    assert link.try_reconnect() and link.stopped and link.interlock
+    assert second.tx_lines == ["<S>"]
+    assert link.send_resume() and link.send_home()
+
+
+def test_pwm_fault_is_latched():
+    port = MockArduinoPort()
+    link = SerialLink(port="COM9", serial_factory=lambda *_: port)
+    link.connect()
+    port.push_rx(b"ERR PWM\n")
+    link.poll_responses()
+    assert link.pwm_fault and not link.ready and link.stopped
+    assert not link.try_reconnect() and not link.send_resume()
+    link.close()
+    assert not port.tx_lines

@@ -350,3 +350,31 @@ def test_replay_rate_limit(tmp_path, monkeypatch):
     run_replay(path, cfg, no_gui=True, dry_run=False, serial_link=link, fps=500)
     assert 2 <= len(sent) < 50
     assert min(np.diff(sent)) >= 1 / cfg.serial.send_hz - 1e-10
+
+
+def test_stop_freezes_replay(tmp_path, monkeypatch):
+    path = tmp_path / "r.npy"
+    save_recorded_landmarks([_make_hand()] * 10, path)
+    _install_fake_cv2(monkeypatch, [ord("s"), *([0] * 20), ord("q")])
+    assert len(run_replay(path, load_config(), fps=30)) == 1
+
+
+def test_bad_archive(tmp_path):
+    path = tmp_path / "bad.npz"
+    path.write_bytes(b"PK\x03\x04broken")
+    with pytest.raises(ValueError, match="Uszkodzone"):
+        run_replay(path, load_config(), no_gui=True)
+
+
+def test_failed_save_preserves_previous_file(tmp_path, monkeypatch):
+    path = tmp_path / "previous.npy"
+    path.write_bytes(b"old")
+
+    def fail(*args):
+        raise OSError("Brak miejsca")
+
+    monkeypatch.setattr(np, "save", fail)
+    with pytest.raises(OSError):
+        save_recorded_landmarks([_make_hand()], path)
+    assert path.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [path]

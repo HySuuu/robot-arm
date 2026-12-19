@@ -16,7 +16,8 @@ def export(source, output, channel, rest=None, pulses=None, direction=None, fsr=
     yaml.preserve_quotes = True
     yaml.indent(mapping=2, sequence=4, offset=2)
     load_config(source)
-    raw = yaml.load(source)
+    with Path(source).open("r", encoding="utf-8") as stream:
+        raw = yaml.load(stream)
     joint = next(j for j in raw["joints"] if j["channel"] == channel)
     fw = raw["firmware"]
     if rest is not None:
@@ -29,12 +30,13 @@ def export(source, output, channel, rest=None, pulses=None, direction=None, fsr=
         fw["fsr_threshold"], fw["fsr_release"] = fsr
     with TemporaryDirectory(dir=output.parent) as tmp:
         candidate = Path(tmp) / "config.yaml"
-        yaml.dump(raw, candidate)
+        with candidate.open("w", encoding="utf-8") as stream:
+            yaml.dump(raw, stream)
         header = Path(tmp) / "config.h"
         sync_config(candidate, header)
-        output.mkdir()
-        candidate.replace(output / candidate.name)
-        header.replace(output / header.name)
+        if output.exists():
+            raise FileExistsError(output)
+        Path(tmp).rename(output)
 
 
 def main():

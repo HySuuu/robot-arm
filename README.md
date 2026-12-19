@@ -4,9 +4,13 @@ Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie równie�
 
 ![Ramię – widok złożenia](docs/img/ramie_calosc.png)
 
-## Etap 3 • prezentacja bez sprzętu
+## Etapy 8–10 • Studio
 
-Po instalacji zależności uruchom z katalogu projektu `python -m host.studio`. Wymagany jest pulpit graficzny i Tkinter (na Ubuntu pakiet python3-tk). Studio działa offline, bez kamery, modelu MediaPipe i połączenia z Arduino.
+Uruchom `python -m host.studio`. Zakładka **Symulator** składa 14 modeli STL, pokazuje zasięg i wyróżnia możliwe kolizje. Zakładka **Kamera i USB** umożliwia podgląd, kalibrację i jawne połączenie z Uno. [Instrukcja, interpretacja POS i ograniczenia detekcji](docs/11_studio.md).
+
+### Prezentacja bez sprzętu
+
+Po instalacji zależności uruchom z katalogu projektu `python -m host.studio`. Wymagany jest pulpit graficzny i Tkinter (na Ubuntu pakiet python3-tk). Symulator działa offline, bez kamery, modelu MediaPipe i połączenia z Arduino.
 
 1. Kliknij **Demo**, aby odtworzyć dołączone 180 klatek. Opcja **Otwórz** wczytuje własne NPY lub NPZ. Nagrania NPZ zachowują odstępy czasowe w granicach wydajności komputera.
 2. Użyj **Start / pauza** lub **Krok**. Zmiana **IK** podczas odtwarzania uruchamia nagranie od początku. **Pętla** powtarza pokaz, **Ślad** pokazuje ostatnie 180 pozycji końcówki.
@@ -19,7 +23,15 @@ python -m host.main --dry-run --replay tests/data/przyklad_dlon.npy --loop --viz
 python -m host.main --dry-run --ik --viz-3d
 ```
 
-Druga komenda wymaga kamery i modelu. Rysunek pokazuje kąty zadane, bez odczytu rzeczywistej pozycji. Przyjęto 90° jako neutralny obrót podstawy i chwytaka. Siatka ma krok 50 mm. Szczegóły szczęk są schematyczne. Model nie wykrywa kolizji ani obciążeń.
+Druga komenda wymaga kamery i modelu. Rysunek pokazuje kąty zadane, bez odczytu rzeczywistej pozycji. Przyjęto 90° jako neutralny obrót podstawy i chwytaka. Siatka ma krok 50 mm. Szczegóły szczęk są schematyczne. Ten schemat CLI nie wykrywa kolizji ani obciążeń. Ostrzeżenia są dostępne w trybie STL w Studio.
+
+## Etap 7 • gesty i kalibracja
+
+Uruchom `python -m host.main --dry-run --hand right`. Klawisz **F** zmienia precyzję ruchu XY. [Kalibracja zakresu ruchu i profile](docs/10_sterowanie.md).
+
+## Zmiany po etapie 3
+
+Po resecie lub odzyskaniu USB sprawdź przestrzeń roboczą i wznów klawiszem **s**. W odtwarzaczu najpierw wyłącz pauzę. Po włączeniu płytki serwa nadal mogą ruszyć przed READY. Przy błędzie PWM wyjścia są wyłączane, co może spowodować opadnięcie ramienia. [Obsługa błędów i nagrań](docs/06_software.md) · [Dopasowanie MG946R](docs/09_serwa.md)
 
 ## Jak to działa
 

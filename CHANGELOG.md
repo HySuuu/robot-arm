@@ -2,6 +2,27 @@
 
 ## [Niewydane]
 
+### Studio 3D
+
+Dodano widok serw, platformy i przewodów oraz kamerę śledzącą chwytak.
+
+### Etapy 8–10
+
+- Zakładki symulacji i kamery, osobny wątek komunikacji, profil, filtry, podgląd FSR i POS, STOP oraz ręczne wznowienie.
+- Odtwarzanie z wyborem klatki i tempa, złożenie STL, animacja szczęk, listew i zębatki, obrót oraz zoom.
+- Zasięg teoretyczny końcówki, ostrzeżenia o stole i nakładaniu brył ograniczających. Szczegóły w docs/11_studio.md.
+
+### Etap 7
+
+- Wybór strony dłoni, odrzucanie skoków, stabilizacja wykrycia i sygnalizacja limitów XY.
+- Kalibracja bez USB, profile JSON i przełączanie precyzji klawiszem F.
+
+### Etapy 4–6
+
+- STOP po resecie i po odzyskaniu połączenia, obsługa błędów PWM, ścisły parser serwisowy i komenda przerwania.
+- Zatrzymanie czasu replay, podział nagrań, ochrona poprzednich plików, osobne moduły kamery, nagrań i nakładek.
+- Testy awarii i symulacja sterownika, Windows w CI. Porównanie MG945 i MG946R w dokumentacji montażu.
+
 ### Poprawione (przegląd kodu 16.12)
 - `pytest` działa z katalogu głównego bez `python -m` (`pyproject.toml`: `pythonpath`, konfiguracja ruff).
 - Test logiki firmware w C++ kompiluje się także na Linuksie i macOS (64-bitowy `unsigned long`).
