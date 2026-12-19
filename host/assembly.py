@@ -174,6 +174,7 @@ def draw_model(
     equipment=True,
     wires=True,
     focus=False,
+    prop=None,
 ):
     parts, tip, width = assembly(angles, cfg)
     pairs = contacts(parts)
@@ -206,6 +207,8 @@ def draw_model(
         cv2.polylines(img, [project(trail)[:, :2].astype(np.int32)], False, (150, 178, 45), 2)
     faces, colors = [], []
     extras = hardware(parts.frames, wires) if equipment else {}
+    if prop is not None:
+        extras = {**extras, "klocek": (prop(tip, parts.frames[2]), (64, 170, 248))}
     for name, tri in list(parts.items()) + [(key, val[0]) for key, val in extras.items()]:
         q = project(tri)
         if focus:
