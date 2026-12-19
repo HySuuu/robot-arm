@@ -2,6 +2,11 @@
 
 ## [Niewydane]
 
+### Etap 7
+
+- Wybór strony dłoni, odrzucanie skoków, stabilizacja wykrycia i sygnalizacja limitów XY.
+- Kalibracja bez USB, profile JSON i przełączanie precyzji klawiszem F.
+
 ### Etapy 4–6
 
 - STOP po resecie i po odzyskaniu połączenia, obsługa błędów PWM, ścisły parser serwisowy i komenda przerwania.

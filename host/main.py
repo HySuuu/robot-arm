@@ -26,6 +26,7 @@ from host.mapping import GripperCmd, RollTracker, map_hand_to_angles
 from host.recording import _recording, save_recorded_landmarks
 from host.recording import load_recorded_landmarks as load_recorded_landmarks
 from host.serial_link import SerialLink
+from host.tracking import HandTracker, WristControl, load_profile, save_profile
 
 MODEL_DOWNLOAD_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
@@ -480,6 +481,10 @@ def run_replay(
 def run_live(
     cfg: AppConfig,
     *,
+    hand="auto",
+    profile=None,
+    calibrate=None,
+    sensitivity=1.0,
     dry_run: bool = False,
     model_path: str | None = None,
     cam_index: int | None = None,
@@ -502,7 +507,7 @@ def run_live(
     opts = mp.tasks.vision.HandLandmarkerOptions(
         base_options=mp.tasks.BaseOptions(model_asset_buffer=eff_model.read_bytes()),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
-        num_hands=1,
+        num_hands=2,
         min_hand_detection_confidence=cfg.mediapipe.min_detection_confidence,
         min_hand_presence_confidence=cfg.mediapipe.min_presence_confidence,
         min_tracking_confidence=cfg.mediapipe.min_tracking_confidence,
@@ -543,6 +548,9 @@ def run_live(
     missing = False
     recording_start = 0.0
     save_path = Path(out_path)
+    tracker = HandTracker(hand, cfg.camera.flip_horizontal, max(0.1, cfg.filter.reset_after_lost_s))
+    control = WristControl(cfg, profile, sensitivity)
+    corner = None
 
     try:
         while True:
@@ -582,14 +590,16 @@ def run_live(
             mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             res = landmarker.detect_for_video(mp_img, ts)
 
-            _draw_active_zone(frame, cfg)
-            status = "BRAK DLONI"
+            height, width = frame.shape[:2]
+            corners = (control.source * [width, height]).astype(int)
+            cv2.rectangle(frame, tuple(corners[0]), tuple(corners[1]), (90, 160, 90), 1)
+            raw = tracker.select(res, now_mono)
+            status = tracker.message
             angles_txt = "-"
-
-            if bool(res.hand_landmarks) != visible:
-                visible = bool(res.hand_landmarks)
+            if (raw is not None) != visible:
+                visible = raw is not None
                 logging.info("Dłoń widoczna: %s", visible)
-            if res.hand_landmarks:
+            if raw is not None:
                 if (
                     last_hand_seen is not None
                     and (now_mono - last_hand_seen) >= cfg.filter.reset_after_lost_s
@@ -597,10 +607,9 @@ def run_live(
                     processor.reset_tracking()
                 last_hand_seen = now_mono
 
-                lm = np.array(
-                    [[p.x, p.y, p.z] for p in res.hand_landmarks[0]],
-                    dtype=np.float32,
-                )
+                lm, limited = control.transform(raw)
+                if limited:
+                    status += " | LIMIT XY"
                 if recording:
                     # Dziel długie sesje, nie przechowuj całego pokazu w RAM.
                     if len(recorded_frames) >= 9000:
@@ -614,12 +623,12 @@ def run_live(
                     gaps.append(missing)
                     missing = False
 
-                _draw_landmarks(frame, lm)
+                _draw_landmarks(frame, raw)
 
                 proc = processor.process(lm)
                 last_proc = proc
                 angles_txt = f"{proc.packet} | grip={proc.grip_mm:.1f}mm | s={proc.scale:.2f}"
-                status = "DLON WYKRYTA"
+
 
                 if (now_mono - last_send) >= send_interval and not stopped:
                     last_send = now_mono
@@ -632,6 +641,10 @@ def run_live(
                 # Gest chwytaka liczy się tylko z KOLEJNYCH klatek z widoczną dłonią
                 processor.gripper.reset_candidate()
 
+            if control.precise:
+                status += " | PRECYZJA"
+            if calibrate:
+                status += " | 1: LEWY GORNY" if corner is None else " | 2: PRAWY DOLNY"
             rec_txt = f" | REC ({len(recorded_frames)})" if recording else ""
             ik_txt = " | IK" if processor.use_ik else ""
             flt_txt = "" if use_filter else " | NO-FILTER"
@@ -656,7 +669,7 @@ def run_live(
             _draw_serial_hud(frame, cfg, serial_link, dry_run=dry_run, stopped=stopped)
             cv2.putText(
                 frame,
-                "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | q/Esc: wyjscie",
+                "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | f: precyzja | q: wyjscie",
                 (12, frame.shape[0] - 14),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.42,
@@ -675,7 +688,19 @@ def run_live(
                 arm_img = render_arm_2d_view(viz_angles, cfg, ik=viz_ik, grip_mm=viz_grip)
                 cv2.imshow("ramie 2D", arm_img)
             key = cv2.waitKey(1) & 0xFF
-            if key == ord("r"):
+            if key == ord("f"):
+                control.toggle()
+            elif calibrate and raw is not None and key == ord("1"):
+                corner = raw[0, :2].copy()
+            elif calibrate and corner is not None and raw is not None and key == ord("2"):
+                try:
+                    save_profile(calibrate, [corner, raw[0, :2]])
+                except ValueError as exc:
+                    print(exc)
+                else:
+                    print(f"Zapisano profil {calibrate}")
+                    break
+            elif key == ord("r"):
                 recording = not recording
                 if recording:
                     recorded_frames.clear()
@@ -789,6 +814,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Zachowaj odstępy czasowe między klatkami w trybie --replay --no-gui",
     )
     parser.add_argument("--log", type=Path, help="Plik dziennika zdarzeń")
+    parser.add_argument("--hand", choices=("auto", "left", "right"), default="auto", help="Strona operatora")
+    parser.add_argument("--sensitivity", type=float, default=1.0, help="Czułość XY od 0.1 do 2")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--profile", type=Path, help="Profil zakresu ruchu XY w JSON")
+    group.add_argument("--calibrate", type=Path, help="Nowy profil JSON, tylko z --dry-run")
     return parser
 
 
@@ -806,6 +836,13 @@ def main(argv: Sequence[str] | None = None) -> None:
 def _main(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if not 0.1 <= args.sensitivity <= 2:
+        parser.error("Czułość poza zakresem 0.1–2.")
+    if args.replay and (args.profile or args.calibrate or args.hand != "auto" or args.sensitivity != 1):
+        parser.error("Opcje śledzenia wymagają kamery.")
+    if args.calibrate and (not args.dry_run or args.calibrate.suffix != ".json" or args.calibrate.exists()):
+        parser.error("Kalibracja wymaga --dry-run oraz nowej ścieżki .json.")
+    profile = load_profile(args.profile) if args.profile else None
     if args.replay_fps is not None:
         _fps(args.replay_fps)
     if not math.isfinite(args.ready_timeout) or args.ready_timeout <= 0:
@@ -871,6 +908,10 @@ def _main(argv: Sequence[str] | None = None) -> None:
                 dry_run=args.dry_run,
                 model_path=args.model,
                 cam_index=args.cam,
+                profile=profile,
+                calibrate=args.calibrate,
+                hand=args.hand,
+                sensitivity=args.sensitivity,
                 out_path=args.out,
                 use_filter=use_filter,
                 use_ik=args.ik,
