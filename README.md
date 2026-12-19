@@ -21,6 +21,10 @@ python -m host.main --dry-run --ik --viz-3d
 
 Druga komenda wymaga kamery i modelu. Rysunek pokazuje kąty zadane, bez odczytu rzeczywistej pozycji. Przyjęto 90° jako neutralny obrót podstawy i chwytaka. Siatka ma krok 50 mm. Szczegóły szczęk są schematyczne. Model nie wykrywa kolizji ani obciążeń.
 
+## Zmiany po etapie 3
+
+Po resecie lub odzyskaniu USB sprawdź przestrzeń roboczą i wznów klawiszem **s**. W odtwarzaczu najpierw wyłącz pauzę. Po włączeniu płytki serwa nadal mogą ruszyć przed READY. Przy błędzie PWM wyjścia są wyłączane, co może spowodować opadnięcie ramienia. [Obsługa błędów i nagrań](docs/06_software.md) · [Dopasowanie MG946R](docs/09_serwa.md)
+
 ## Jak to działa
 
 ```

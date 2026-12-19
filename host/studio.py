@@ -9,7 +9,8 @@ import cv2
 import numpy as np
 
 from host.config import load_config
-from host.main import LandmarkProcessor, _recording
+from host.main import LandmarkProcessor
+from host.recording import _recording
 from host.scene import geometry, render
 
 DEMO = Path(__file__).resolve().parents[1] / "tests/data/przyklad_dlon.npy"
@@ -121,7 +122,10 @@ class Studio:
 
     def restart(self):
         if self.stream is not None:
-            self.start(self.path)
+            play = self.timer is not None
+            self.pause()
+            self.stream = None
+            self.tick(play)
 
     def start(self, path):
         self.pause()
@@ -163,18 +167,24 @@ class Studio:
             self.timer = self.root.after(max(1, round((delay - (monotonic() - started)) * 1000)), self.tick)
 
     def open(self):
+        play = self.timer is not None
         self.pause()
         path = filedialog.askopenfilename(filetypes=[("Nagrania", "*.npy *.npz")])
         if path:
             self.start(Path(path))
+        elif play:
+            self.tick()
 
     def save(self):
         self.pause()
         path = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG", "*.png")])
         if path:
             try:
-                Path(path).write_bytes(cv2.imencode(".png", self.image)[1].tobytes())
-            except OSError as exc:
+                ok, image = cv2.imencode(".png", self.image)
+                if not ok:
+                    raise OSError("Nie udało się zakodować obrazu PNG.")
+                Path(path).write_bytes(image.tobytes())
+            except (OSError, cv2.error) as exc:
                 messagebox.showerror("Zapis", str(exc))
 
 

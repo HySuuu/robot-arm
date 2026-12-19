@@ -79,14 +79,14 @@ Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliż
 | `r` | nagrywanie `.npz` | od początku |
 | `q`, `Esc` | wyjście | wyjście |
 
-Po utracie portu program próbuje połączyć się ponownie co 2 s. Po ponownym połączeniu aktywne żądanie STOP jest wysyłane ponownie po READY. Bez połączenia nie ma potwierdzenia stanu sprzętu. Po resecie płytka wykonuje własną sekwencję rozruchu przed READY.
+Po utracie portu aplikacja okienkowa podejmuje próby połączenia w odstępach co najmniej 2 s. Po odzyskaniu USB lub kolejnym READY na otwartym porcie host wysyła STOP i blokuje ruch do ręcznego wznowienia klawiszem s. W replay najpierw wyłącz pauzę. Tryb bez okna przerywa odtwarzanie przy utracie łączności lub wykrytym resecie. Bez połączenia nie ma potwierdzenia stanu sprzętu. Po resecie płytka wykonuje własną sekwencję rozruchu przed READY.
 
 ### Nagrania i sterowanie
 
 - Domyślny NPZ zawiera `frames` o wymiarach (N, 21, 3), `times` w sekundach i `gaps` oznaczające przerwy przed klatką. Pierwsza widoczna dłoń rozpoczyna odtwarzanie. Odstępy między kolejnymi próbkami obejmują zanik śledzenia. Przerwa przerywa liczenie gestu. Długa przerwa może uruchomić watchdog.
 - NPY przechowuje tylko punkty. Odtwarzanie korzysta z FPS kamery w konfiguracji. Opcja `--replay-fps` narzuca stałe dodatnie tempo w obu formatach.
 - Replay bez okna z aktywnym portem uwzględnia odstępy czasowe. Do symulacji czasu bez urządzenia służy `--realtime`. Wysyłka jest ograniczona przez `serial.send_hz`. Zbyt gęste cele pośrednie mogą zostać pominięte. W pętli historia wyników obejmuje najwyżej jeden przebieg.
-- Spacja w replay wstrzymuje odtwarzanie i wysyła STOP. Klawisz n przesuwa tylko podgląd. Ręczny STOP działa niezależnie od pauzy. Przy zatrzymaniu wyjście nie wysyła H. Koniec nagrania bez pauzy pozostawia powrót watchdogowi, a zwykłe zamknięcie poza STOP wysyła H, co obejmuje chwytak.
+- Spacja w replay wstrzymuje odtwarzanie i wysyła STOP. Klawisz n przesuwa tylko podgląd. Ręczny STOP dodatkowo zatrzymuje automatyczne przesuwanie nagrania. Po wznowieniu odtwarzanie nie nadrabia opuszczonego czasu. Przy zatrzymaniu wyjście nie wysyła H. Koniec nagrania bez pauzy pozostawia powrót watchdogowi, a zwykłe zamknięcie poza STOP wysyła H, co obejmuje chwytak.
 - Po nieudanym odczycie obrazu program ponawia odczyt. Po drugim błędzie żąda STOP i raz otwiera kamerę ponownie. Po odzyskaniu obrazu wznów klawiszem s. Po kolejnym błędzie program kończy pracę. Brak dłoni w poprawnym obrazie nadal obsługuje watchdog.
 
 ## Plan prac
@@ -98,3 +98,10 @@ Po utracie portu program próbuje połączyć się ponownie co 2 s. Po ponownym 
 | 4 | kalibracja na złożonym ramieniu | pełny ruch dłoni bez uderzeń i buczenia |
 | 5 | IK i chwytanie | klocek Jenga przeniesiony 5 razy z rzędu |
 | 6 | oddanie | README, scenariusz pokazu |
+
+## Awarie i nagrania
+
+- Przy błędzie inicjalizacji PCA9685 lub zapisu PWM program wyłącza wyjścia przez OE i zgłasza `ERR PWM`. Ramię może opaść po utracie momentu. Po wykryciu tego błędu host blokuje automatyczne ponowne połączenie. Przed resetem sprawdź układ przy odłączonym zasilaniu serw, następnie uruchom program ponownie.
+- STOP w oknie oznacza żądanie zatrzymania. Protokół nie potwierdza fizycznego położenia. Uruchomienie Uno nadal ustawia pozycję spoczynkową przed READY.
+- Nagranie na żywo dzieli się na pliki po 9000 widocznych klatek (około 5 minut przy 30 FPS). Kolejne części otrzymują osobne nazwy i własny czas początkowy. Nagła utrata procesu może usunąć ostatnią niezapisaną część.
+- Opcja `--loop` wymaga okna. Przerwy w pliku NPZ są zachowywane, w trybie bez okna z USB host sprawdza port w czasie oczekiwania co najwyżej co 50 ms plus czas obsługi.

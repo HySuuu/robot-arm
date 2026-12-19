@@ -2,6 +2,12 @@
 
 ## [Niewydane]
 
+### Etapy 4–6
+
+- STOP po resecie i po odzyskaniu połączenia, obsługa błędów PWM, ścisły parser serwisowy i komenda przerwania.
+- Zatrzymanie czasu replay, podział nagrań, ochrona poprzednich plików, osobne moduły kamery, nagrań i nakładek.
+- Testy awarii i symulacja sterownika, Windows w CI. Porównanie MG945 i MG946R w dokumentacji montażu.
+
 ### Poprawione (przegląd kodu 16.12)
 - `pytest` działa z katalogu głównego bez `python -m` (`pyproject.toml`: `pythonpath`, konfiguracja ruff).
 - Test logiki firmware w C++ kompiluje się także na Linuksie i macOS (64-bitowy `unsigned long`).

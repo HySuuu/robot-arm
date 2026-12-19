@@ -10,3 +10,7 @@ Serial Monitor: 115200, „Nowa linia”.
 | `x` | test wszystkich kanałów |
 | `k a` | kanał k na kąt a (np. `1 100`) |
 | `o` | wyłącz impulsy |
+
+Komendy wpisuj w osobnych liniach z pojedynczą spacją. Przyjmowane są kąty całkowite w limitach kanału. W trakcie ruchu działa tylko komenda `o`, pozostałe pełne linie są pomijane. Wyłączenie impulsów może zwolnić obciążone serwa. Po OFF użyj `m`, aby ponownie rozpocząć centrowanie. Błąd PWM blokuje pracę do resetu.
+
+Szkic używa własnej generowanej kopii config.h. Po zmianie host/config.yaml uruchom z katalogu projektu `python tools/sync_config.py`, a następnie `python tools/sync_config.py --check`. Sprawdzenie obejmuje oba szkice.

@@ -15,7 +15,7 @@
 //  Gniazda mają luz 0,3 mm, otwory w uszach są wydłużone, a wgłębienia
 //  na orczyki mają zapas na żywicę. Mimo to po zakupie przyłóżcie
 //  suwmiarkę do serw i najpierw wydrukujcie PODSTAWA_POKRYWA (szybki
-//  wydruk) – jeśli MG946R (dawniej MG945, ten sam korpus) wchodzi w gniazdo, reszta też będzie pasować.
+//  wydruk) – sprawdź obudowę, kołnierz i oś MG946R według docs/09_serwa.md.
 //
 //  CZĘŚCI DO DRUKU (16 sztuk)
 //    podstawa_dol      1×  skrzynka na elektronikę (Maker Uno + Motorino)
@@ -125,14 +125,14 @@ TOL = 0.3;            // luz na gniazda (zwiększ, jeśli drukarka „puchnie”
 // MG-90S: TowerPro (ten sam rysunek): A 32,5, B 22,8, C 28,4, D 12,4,
 //   E 32,1, F 18,5.
 // Rozstawu otworów MG946R i MG-90S producent nie podaje – otwory są
-// wydłużone (fasolki), więc pasują na wszystkie spotykane rozstawy.
+// wydłużone (fasolki). Potwierdź dopasowanie przed montażem.
 S_L          = 40.9;  // długość korpusu (wymiar odniesienia sprzed zamiany serwa)
 S_W          = 20.5;  // szerokość korpusu (większa: LF-20MG)
 S_SHAFT      = 10.2;  // oś wałka od bliższego końca korpusu (z rysunków)
 S_FLANGE_L   = 54.5;  // długość z uszami
 S_FLANGE_T   = 2.7;   // grubość uszu
 S_EAR_X      = 49.2;  // rozstaw otworów wzdłuż (Power HD 49,0)
-S_EAR_SLOT   = 1.6;   // wydłużenie otworu: pasuje 48,4 … 50,0 mm
+S_EAR_SLOT   = 1.6;   // skok środka jednej fasolki 1,6 mm (±0,8 mm)
 S_EAR_Y      = 10;    // rozstaw otworów w poprzek
 S_EAR_D      = 3.4;   // otwór w uszach pod śrubę M3
 LF_FLANGE    = 26.0;  LF_SPLINE = 39.5;  LF_CASE = 36.5;   // LF-20MG

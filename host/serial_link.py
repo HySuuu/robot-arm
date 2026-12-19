@@ -211,6 +211,9 @@ class SerialLink:
         self.error_count = 0
         self.ever_connected = False
         self.lost_reported = False
+        self.interlock = False
+        self.pwm_fault = False
+        self._pending_until = None
         self._last_reconnect_try = float("-inf")
 
     @classmethod
@@ -264,6 +267,8 @@ class SerialLink:
         """Otwiera port szeregowy i opcjonalnie czeka na komunikat READY z Uno."""
         if self.connected:
             return
+        if self.pwm_fault:
+            raise RuntimeError("Błąd PWM. Sprawdź sprzęt i ponownie uruchom program.")
         self.port_name = self._resolve_port_name()
         self._rx_buf.clear()
         self.ready = False
@@ -284,25 +289,45 @@ class SerialLink:
         self.ever_connected = True
 
     def try_reconnect(self, *, min_interval_s: float = 2.0) -> bool:
-        """Próbuje ponownie połączyć się po utracie portu (nie częściej niż co ``min_interval_s``).
-
-        Zwraca ``True``, gdy połączenie jest aktywne. Błędy nie są propagowane – trafiają
-        do ``last_error``, aby pętla wizji mogła działać dalej.
-        """
+        """Jedna iteracja uzgadniania READY. Wywoływana z pętli obrazu."""
+        if self.pwm_fault:
+            return False
         if self.connected:
             return True
         now = time.monotonic()
-        if (now - self._last_reconnect_try) < min_interval_s:
-            return False
-        self._last_reconnect_try = now
-        self.close(go_home=False)
         try:
-            self.connect(wait_for_ready=True)
+            if self._pending_until is None:
+                if now - self._last_reconnect_try < min_interval_s:
+                    return False
+                self.close(go_home=False)
+                self._last_reconnect_try = now
+                self.interlock = self.stopped = True
+                self.port_name = self._resolve_port_name()
+                self._rx_buf.clear()
+                self._ser = self._serial_factory(self.port_name, self.baudrate, 0.05)
+                self._pending_until = now + self.ready_timeout
+            if now >= self._pending_until:
+                raise TimeoutError("Brak READY po odzyskaniu USB")
+            events = self.poll_responses()
+            if not any(ev.kind == "ready" for ev in events):
+                if self._pending_until is None:
+                    self.close(go_home=False)
+                return False
+            self._pending_until = None
+            self.connected = True
+            if not self.send_stop():
+                raise OSError("Nie udało się ponowić STOP")
+            self.last_error = None
+            return True
         except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
+            self.close(go_home=False)
             self.last_error = f"Ponowne łączenie nieudane: {exc}"
             return False
-        self.last_error = None
-        return True
+
+    def _lost(self):
+        self.ready = self.connected = False
+        self.last_status = self._pending_until = None
+        self.stopped = self.interlock = True
 
     def wait_ready(self, timeout_s: float | None = None) -> None:
         """Czeka na linię ``READY`` po starcie/resecie Maker Uno."""
@@ -313,6 +338,8 @@ class SerialLink:
         )
         while time.monotonic() < deadline:
             events = self.poll_responses(read_blocking_fallback=True)
+            if not self.connected:
+                raise OSError(self.last_error)
             for ev in events:
                 if ev.kind == "ready":
                     self.ready = True
@@ -332,7 +359,7 @@ class SerialLink:
                 raise OSError("Niepełny zapis do portu")
             return True
         except (OSError, ValueError) as exc:  # serial.SerialException dziedziczy po OSError
-            self.connected = False
+            self._lost()
             self.last_error = f"Błąd zapisu serial: {exc}"
             self.error_count += 1
             return False
@@ -378,7 +405,7 @@ class SerialLink:
         """Wysyła komendę wznowienia ``<R>``."""
         ok = self._write_line("<R>")
         if ok:
-            self.stopped = False
+            self.stopped = self.interlock = False
         return ok
 
     def request_status(self) -> bool:
@@ -400,7 +427,7 @@ class SerialLink:
 
     def poll_responses(self, *, read_blocking_fallback: bool = False) -> list[SerialEvent]:
         """Odczytuje wszystkie dostępne linie z bufora portu bez blokowania pętli wizji."""
-        if not self.connected or self._ser is None:
+        if self._ser is None or (not self.connected and self._pending_until is None):
             return []
 
         try:
@@ -412,7 +439,7 @@ class SerialLink:
             else:
                 chunk = b""
         except (OSError, ValueError) as exc:  # serial.SerialException dziedziczy po OSError
-            self.connected = False
+            self._lost()
             self.last_error = f"Błąd odczytu serial: {exc}"
             self.error_count += 1
             return []
@@ -429,10 +456,21 @@ class SerialLink:
             if ev is None:
                 continue
             if ev.kind == "ready":
+                if self.ready:
+                    self.interlock = True
+                    self.last_status = None
+                    if self.connected and not self.send_stop():
+                        break
                 self.ready = True
             elif ev.kind == "pos" and ev.status is not None:
                 self.last_status = ev.status
             elif ev.kind == "error":
+                if ev.raw == "ERR PWM":
+                    self.pwm_fault = True
+                    self._lost()
+                    self.last_error = ev.raw
+                    self.error_count += 1
+                    return [ev]
                 self.last_error = ev.raw
                 self.error_count += 1
             events.append(ev)
@@ -445,6 +483,8 @@ class SerialLink:
 
     def close(self, *, go_home: bool = True) -> None:
         """Bezpiecznie zamyka połączenie (opcjonalnie odsyłając ramię na <H>)."""
+        self.ready = False
+        self._pending_until = self.last_status = None
         if self._ser is None:
             self.connected = False
             return

@@ -32,9 +32,9 @@ def export(source, output, channel, rest=None, pulses=None, direction=None, fsr=
         yaml.dump(raw, candidate)
         header = Path(tmp) / "config.h"
         sync_config(candidate, header)
-        output.mkdir()
-        candidate.replace(output / candidate.name)
-        header.replace(output / header.name)
+        if output.exists():
+            raise FileExistsError(output)
+        Path(tmp).rename(output)
 
 
 def main():
