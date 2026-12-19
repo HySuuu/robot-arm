@@ -19,10 +19,10 @@ Biurkowe ramię robota z 5 stopniami swobody i chwytakiem, sterowane ruchem dło
 ## Konstrukcja
 | Przegub | Ruch | Serwo | Zakres bezpieczny (wstępny) |
 | --- | --- | --- | --- |
-| 0 Podstawa | obrót wokół pionu | MG945 | 0–180° |
+| 0 Podstawa | obrót wokół pionu | MG946R | 0–180° |
 | 1 Bark | podnoszenie ramienia | LF-20MG (20 kg·cm) | 15–150° |
 | 2 Łokieć | zginanie przedramienia | LF-20MG | 0–135° |
-| 3 Nadgarstek | pochylenie | MG945 | 0–180° |
+| 3 Nadgarstek | pochylenie | MG946R | 0–180° |
 | 4 Obrót chwytaka | obrót wokół osi przedramienia | MG-90S | 0–180° |
 | 5 Chwytak | rozwarcie 5–90 mm | MG-90S | 9–171° |
 

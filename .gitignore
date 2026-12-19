@@ -19,3 +19,6 @@ models/*.task
 Thumbs.db
 .vscode/
 .idea/
+*.npz
+*.log
+*.log.[12]

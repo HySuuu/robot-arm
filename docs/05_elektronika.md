@@ -13,10 +13,10 @@ Pełny schemat: [schemat_polaczen.pdf](schemat_polaczen.pdf)
 ## Kanały
 | Kanał | Przegub | Serwo | Przedłużacz |
 | --- | --- | --- | --- |
-| 0 | Podstawa | MG945 | – |
+| 0 | Podstawa | MG946R | – |
 | 1 | Bark | LF-20MG | sprawdzić |
 | 2 | Łokieć | LF-20MG | ok. 30 cm |
-| 3 | Nadgarstek (pochylenie) | MG945 | ok. 40 cm |
+| 3 | Nadgarstek (pochylenie) | MG946R | ok. 40 cm |
 | 4 | Obrót chwytaka | MG-90S | ok. 50 cm |
 | 5 | Chwytak | MG-90S | ok. 50 cm |
 

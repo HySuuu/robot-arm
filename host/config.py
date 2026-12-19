@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
 from typing import Any
 
@@ -282,7 +283,7 @@ def _validate_config(cfg: AppConfig) -> None:
         if not (0.0 <= val <= 1.0):
             raise ValueError(f"mediapipe.{name} musi należeć do [0, 1] (jest {val}).")
 
-    if cfg.serial.baudrate <= 0 or cfg.serial.send_hz <= 0 or cfg.serial.watchdog_ms <= 0:
+    if cfg.serial.baudrate <= 0 or not math.isfinite(cfg.serial.send_hz) or cfg.serial.send_hz <= 0 or cfg.serial.watchdog_ms <= 0:
         raise ValueError("Parametry serial (baudrate, send_hz, watchdog_ms) muszą być dodatnie.")
     if cfg.kinematics.l1_mm <= 0 or cfg.kinematics.l2_mm <= 0:
         raise ValueError("Długości członów kinematics.l1_mm i l2_mm muszą być dodatnie.")

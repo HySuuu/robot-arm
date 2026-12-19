@@ -267,7 +267,7 @@ class SerialLink:
         self.port_name = self._resolve_port_name()
         self._rx_buf.clear()
         self.ready = False
-        self.stopped = False
+        self.last_status = None
         self.last_error = None
         self._ser = self._serial_factory(self.port_name, self.baudrate, 0.05)
         self.connected = True
@@ -278,6 +278,9 @@ class SerialLink:
             except BaseException:
                 self.close(go_home=False)
                 raise
+        if self.stopped and not self.send_stop():
+            self.close(go_home=False)
+            raise OSError("Nie udało się ponowić STOP po połączeniu.")
         self.ever_connected = True
 
     def try_reconnect(self, *, min_interval_s: float = 2.0) -> bool:
@@ -325,7 +328,8 @@ class SerialLink:
             return False
         data = (payload.rstrip("\r\n") + "\n").encode("ascii")
         try:
-            self._ser.write(data)
+            if self._ser.write(data) != len(data):
+                raise OSError("Niepełny zapis do portu")
             return True
         except (OSError, ValueError) as exc:  # serial.SerialException dziedziczy po OSError
             self.connected = False
@@ -362,14 +366,13 @@ class SerialLink:
 
     def send_home(self) -> bool:
         """Wysyła komendę powrotu do pozycji spoczynkowej ``<H>``."""
-        return self._write_line("<H>")
+        return not self.stopped and self._write_line("<H>")
 
     def send_stop(self) -> bool:
         """Wysyła komendę zatrzymania ``<S>`` (zamraża ruch i blokuje wysyłkę kątów)."""
-        ok = self._write_line("<S>")
-        if ok:
-            self.stopped = True
-        return ok
+        # Żądanie pozostaje aktywne także przy przerwanym USB.
+        self.stopped = True
+        return self._write_line("<S>")
 
     def send_resume(self) -> bool:
         """Wysyła komendę wznowienia ``<R>``."""

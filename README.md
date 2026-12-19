@@ -4,6 +4,23 @@ Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie równie�
 
 ![Ramię – widok złożenia](docs/img/ramie_calosc.png)
 
+## Etap 3 • prezentacja bez sprzętu
+
+Po instalacji zależności uruchom z katalogu projektu `python -m host.studio`. Wymagany jest pulpit graficzny i Tkinter (na Ubuntu pakiet python3-tk). Studio działa offline, bez kamery, modelu MediaPipe i połączenia z Arduino.
+
+1. Kliknij **Demo**, aby odtworzyć dołączone 180 klatek. Opcja **Otwórz** wczytuje własne NPY lub NPZ. Nagrania NPZ zachowują odstępy czasowe w granicach wydajności komputera.
+2. Użyj **Start / pauza** lub **Krok**. Zmiana **IK** podczas odtwarzania uruchamia nagranie od początku. **Pętla** powtarza pokaz, **Ślad** pokazuje ostatnie 180 pozycji końcówki.
+3. Przesuń jeden z sześciu suwaków serw, żeby przejść na sterowanie ręczne. Azymut i elewacja zmieniają widok. **Reset** przywraca pozycję spoczynkową. **PNG** zatrzymuje pokaz i zapisuje widok. F11 przełącza pełny ekran, Esc go opuszcza.
+
+Dodatkowe okno 3D w istniejącym programie można włączyć przez `--viz-3d`. Przykłady bez wysyłania poleceń do sprzętu
+
+```bash
+python -m host.main --dry-run --replay tests/data/przyklad_dlon.npy --loop --viz-3d
+python -m host.main --dry-run --ik --viz-3d
+```
+
+Druga komenda wymaga kamery i modelu. Rysunek pokazuje kąty zadane, bez odczytu rzeczywistej pozycji. Przyjęto 90° jako neutralny obrót podstawy i chwytaka. Siatka ma krok 50 mm. Szczegóły szczęk są schematyczne. Model nie wykrywa kolizji ani obciążeń.
+
 ## Jak to działa
 
 ```
@@ -20,7 +37,7 @@ Kamera → Laptop (Python, MediaPipe) ──USB──▶ Maker Uno ──I²C─
 | --- | --- |
 | Stopnie swobody | 5 + chwytak |
 | Długości członów | ramię 140 mm, przedramię 120 mm |
-| Serwa | 2× LF-20MG (bark, łokieć), 2× MG945 (podstawa, nadgarstek), 2× MG-90S (obrót chwytaka, chwytak) |
+| Serwa | 2× LF-20MG (bark, łokieć), 2× MG946R (podstawa, nadgarstek), 2× MG-90S (obrót chwytaka, chwytak) |
 | Chwytak | równoległy, obie szczęki ruchome, 5–90 mm, docisk ok. 7 N |
 | Sterowanie | Maker Uno + Motorino (PCA9685), zasilacz 5 V / 4 A |
 | Materiał | PETG, druk 3D |
@@ -47,7 +64,7 @@ Python 3.11 lub 3.12. Wszystkie polecenia z głównego katalogu repo.
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 Model `hand_landmarker.task` pobierz do `models/` (szczegóły w [models/README.md](models/README.md)).
@@ -61,10 +78,14 @@ pytest                                              # testy (Python + C++ firmwa
 ruff check host tests tools                         # lint (konfiguracja w pyproject.toml)
 ```
 
-`tests/data/przyklad_dlon.npy` to syntetyczne nagranie (generator: `python tools/generate_sample_npy.py`). Własne nagrania zapisują się do `tests/recorded_hand.npy` – istniejący plik nie jest nadpisywany, nowe nagranie dostaje w nazwie datę i godzinę.
+`tests/data/przyklad_dlon.npy` to syntetyczne nagranie (generator: `python tools/generate_sample_npy.py`). Własne nagrania zapisują się do `tests/recorded_hand.npz` – istniejący plik nie jest nadpisywany, nowe nagranie dostaje w nazwie datę i godzinę.
 
-W podglądzie kamery: `s` lub `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tryb bezpośredni/IK, `h` – pozycja spoczynkowa (`<H>`), `p` – status/FSR (`<P>`), `r` – start/stop nagrywania punktów dłoni do `.npy`, `q` / `Esc` – wyjście.
+W podglądzie kamery: `s` lub `Spacja` – stop (`<S>`) / wznów (`<R>`), `i` – przełącz tryb bezpośredni/IK, `h` – pozycja spoczynkowa (`<H>`), `p` – status/FSR (`<P>`), `r` – start/stop nagrywania punktów dłoni do `.npz`, `q` / `Esc` – wyjście.
 W replay: `Spacja` – pauza, `n` – krok o jedną klatkę, `s` – stop / wznów, `r` – od początku; pozostałe klawisze jak wyżej.
+
+Do samego sterowania wystarczy `requirements.txt`. Zestaw wersji sprawdzonych na Linuxie z Pythonem 3.12 zawiera `requirements-lock.txt`. Instaluj w świeżym środowisku. Pakiet `opencv-contrib-python` dostarcza moduł `cv2`.
+
+Przed pokazem uruchom `python -m tools.diagnostics --model`. Szczegóły testów kamery, odczytu FSR i kalibracji opisuje [instrukcja stanowiska](docs/08_stanowisko.md).
 
 ## Dokumentacja
 
@@ -74,6 +95,8 @@ W replay: `Spacja` – pauza, `n` – krok o jedną klatkę, `s` – stop / wzn�
 4. [Montaż](docs/04_montaz.md)
 5. [Elektronika i połączenia](docs/05_elektronika.md)
 6. [Oprogramowanie](docs/06_software.md)
+7. [Kosztorys](docs/07_kosztorys.md)
+8. [Diagnostyka i kalibracja](docs/08_stanowisko.md)
 
 ## Status
 
@@ -81,7 +104,7 @@ W replay: `Spacja` – pauza, `n` – krok o jedną klatkę, `s` – stop / wzn�
 | --- | --- |
 | Projekt mechaniczny (OpenSCAD) | gotowy, sprawdzony pod kątem kolizji |
 | Pliki STL | gotowe |
-| Zakupy | zamówione |
+| Zakupy | do potwierdzenia zamówienie 2× MG946R |
 | Druk | w trakcie |
 | Montaż | – |
 | Firmware | napisany i przetestowany jednostkowo (g++), czeka na test na sprzęcie i kalibrację |

@@ -76,10 +76,18 @@ Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliż
 | `n` | – | krok o klatkę |
 | `i` | tryb bezpośredni / IK | tryb bezpośredni / IK |
 | `h`, `p` | `<H>`, `<P>` | `<H>`, `<P>` |
-| `r` | nagrywanie `.npy` | od początku |
+| `r` | nagrywanie `.npz` | od początku |
 | `q`, `Esc` | wyjście | wyjście |
 
-Po utracie portu program próbuje połączyć się ponownie co 2 s. Replay `--no-gui` z aktywnym portem zawsze zachowuje tempo nagrania.
+Po utracie portu program próbuje połączyć się ponownie co 2 s. Po ponownym połączeniu aktywne żądanie STOP jest wysyłane ponownie po READY. Bez połączenia nie ma potwierdzenia stanu sprzętu. Po resecie płytka wykonuje własną sekwencję rozruchu przed READY.
+
+### Nagrania i sterowanie
+
+- Domyślny NPZ zawiera `frames` o wymiarach (N, 21, 3), `times` w sekundach i `gaps` oznaczające przerwy przed klatką. Pierwsza widoczna dłoń rozpoczyna odtwarzanie. Odstępy między kolejnymi próbkami obejmują zanik śledzenia. Przerwa przerywa liczenie gestu. Długa przerwa może uruchomić watchdog.
+- NPY przechowuje tylko punkty. Odtwarzanie korzysta z FPS kamery w konfiguracji. Opcja `--replay-fps` narzuca stałe dodatnie tempo w obu formatach.
+- Replay bez okna z aktywnym portem uwzględnia odstępy czasowe. Do symulacji czasu bez urządzenia służy `--realtime`. Wysyłka jest ograniczona przez `serial.send_hz`. Zbyt gęste cele pośrednie mogą zostać pominięte. W pętli historia wyników obejmuje najwyżej jeden przebieg.
+- Spacja w replay wstrzymuje odtwarzanie i wysyła STOP. Klawisz n przesuwa tylko podgląd. Ręczny STOP działa niezależnie od pauzy. Przy zatrzymaniu wyjście nie wysyła H. Koniec nagrania bez pauzy pozostawia powrót watchdogowi, a zwykłe zamknięcie poza STOP wysyła H, co obejmuje chwytak.
+- Po nieudanym odczycie obrazu program ponawia odczyt. Po drugim błędzie żąda STOP i raz otwiera kamerę ponownie. Po odzyskaniu obrazu wznów klawiszem s. Po kolejnym błędzie program kończy pracę. Brak dłoni w poprawnym obrazie nadal obsługuje watchdog.
 
 ## Plan prac
 | Etap | Zakres | Test zaliczający |
@@ -89,4 +97,4 @@ Po utracie portu program próbuje połączyć się ponownie co 2 s. Replay `--no
 | 3 | połączenie Python ↔ Arduino | zasłonięcie kamery → powrót do spoczynku po 0,5 s |
 | 4 | kalibracja na złożonym ramieniu | pełny ruch dłoni bez uderzeń i buczenia |
 | 5 | IK i chwytanie | klocek Jenga przeniesiony 5 razy z rzędu |
-| 6 | oddanie | README, film, scenariusz pokazu |
+| 6 | oddanie | README, scenariusz pokazu |

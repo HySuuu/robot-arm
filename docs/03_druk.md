@@ -14,24 +14,22 @@ Pliki: `hardware/stl/`, parametry: `hardware/PARAMETRY_DRUKU.txt`. Źródło: `h
 | Podpory | brak |
 
 ## Części
-| Plik | Szt. | Wypełnienie | Czas | Masa | Uwagi |
-| --- | --- | --- | --- | --- | --- |
-| podstawa_pokrywa | 1 | 40 % | | | drukować pierwszą – test pasowania |
-| podstawa_dol | 1 | 25 % | | | |
-| obrotnica | 1 | 40 % | | | |
-| ramie | 1 | 40 % | | | |
-| przedramie | 1 | 40 % | | | |
-| nadgarstek | 1 | 40 % | | | |
-| chwytak_baza | 1 | 40 % | | | |
-| zebatka | 1 | 100 % | | | |
-| listwa_przednia | 1 | 100 % | | | |
-| listwa_tylna | 1 | 100 % | | | płasko, jak w STL |
-| szczeka_przednia | 1 | 50 % | | | |
-| szczeka_tylna | 1 | 50 % | | | |
-| czop_lozysko | 1 | 100 % | | | |
-| czop | 2 | 100 % | | | |
-
-*Czas i masę uzupełnić ze slicera / po druku.*
+| Plik | Szt. | Wypełnienie | Uwagi |
+| --- | --- | --- | --- |
+| podstawa_pokrywa | 1 | 40 % | drukować pierwszą – test pasowania |
+| podstawa_dol | 1 | 25 % | |
+| obrotnica | 1 | 40 % | |
+| ramie | 1 | 40 % | |
+| przedramie | 1 | 40 % | |
+| nadgarstek | 1 | 40 % | |
+| chwytak_baza | 1 | 40 % | |
+| zebatka | 1 | 100 % | |
+| listwa_przednia | 1 | 100 % | |
+| listwa_tylna | 1 | 100 % | płasko, jak w STL |
+| szczeka_przednia | 1 | 50 % | |
+| szczeka_tylna | 1 | 50 % | |
+| czop_lozysko | 1 | 100 % | |
+| czop | 2 | 100 % | |
 
 ## Obróbka po druku
 1. Kontrola: bez rozwarstwień i pęknięć przy otworach i gniazdach serw.

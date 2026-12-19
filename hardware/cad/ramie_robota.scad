@@ -15,14 +15,14 @@
 //  Gniazda mają luz 0,3 mm, otwory w uszach są wydłużone, a wgłębienia
 //  na orczyki mają zapas na żywicę. Mimo to po zakupie przyłóżcie
 //  suwmiarkę do serw i najpierw wydrukujcie PODSTAWA_POKRYWA (szybki
-//  wydruk) – jeśli MG945 wchodzi w gniazdo, reszta też będzie pasować.
+//  wydruk) – jeśli MG946R (dawniej MG945, ten sam korpus) wchodzi w gniazdo, reszta też będzie pasować.
 //
 //  CZĘŚCI DO DRUKU (16 sztuk)
 //    podstawa_dol      1×  skrzynka na elektronikę (Maker Uno + Motorino)
-//    podstawa_pokrywa  1×  pokrywa z gniazdem serwa podstawy (MG945)
+//    podstawa_pokrywa  1×  pokrywa z gniazdem serwa podstawy (MG946R)
 //    obrotnica         1×  talerz obrotowy z wieżą barku (LF-20MG)
 //    ramie             1×  ramię 140 mm, gniazdo łokcia (LF-20MG)
-//    przedramie        1×  przedramię 120 mm, gniazdo nadgarstka (MG945)
+//    przedramie        1×  przedramię 120 mm, gniazdo nadgarstka (MG946R)
 //    nadgarstek        1×  widełki nadgarstka + gniazdo obrotu (MG-90S)
 //    chwytak_baza      1×  baza chwytaka z prowadnicami obu listew
 //    zebatka           1×  zębnik na orczyku serwa chwytaka
@@ -77,7 +77,7 @@
 //    2. Orczyki dużych serw wklej we wgłębienia (pokrywa obrotnicy, płyty
 //       czynne ramion). Wkręty orczyka: przewierć 2 mm przez otwory
 //       orczyka w płytę i wkręć wkręty z kompletu.
-//    3. MG945 w pokrywę, obrotnicę z orczykiem na wałek, śruba centralna.
+//    3. MG946R w pokrywę, obrotnicę z orczykiem na wałek, śruba centralna.
 //    4. LF-20MG barku wsuń w wieżę od zewnątrz (uszy na zewnętrznej
 //       ścianie, nakrętki w gniazdach od środka).
 //    5. Łożysko 608 wciśnij w płytę bierną ramienia. Nasuń ramię na wieżę
@@ -119,14 +119,14 @@ TOL = 0.3;            // luz na gniazda (zwiększ, jeśli drukarka „puchnie”
 //   katalogowej Power HD HD-1501MG (ta sama obudowa): otwory w uszach
 //   49,0 × 10,0 mm, długość z uszami 54,5 mm, spód uszu 26,0 mm nad
 //   dnem, wierzch wałka 39,5 mm, wierzch założonego orczyka 43,5 mm.
-// MG945: TowerPro (tabela A–F): A 42,7 (wierzch wałka), B 40,9
+// Wymiary odniesienia sprzed zamiany na MG946R, MG945: TowerPro (tabela A–F): A 42,7 (wierzch wałka), B 40,9
 //   (długość), C 37 (wierzch obudowy), D 20 (szerokość), E 54 (z uszami),
 //   F 26,8 (spód uszu nad dnem).
 // MG-90S: TowerPro (ten sam rysunek): A 32,5, B 22,8, C 28,4, D 12,4,
 //   E 32,1, F 18,5.
-// Rozstawu otworów MG945 i MG-90S producent nie podaje – otwory są
+// Rozstawu otworów MG946R i MG-90S producent nie podaje – otwory są
 // wydłużone (fasolki), więc pasują na wszystkie spotykane rozstawy.
-S_L          = 40.9;  // długość korpusu (większa z dwóch: MG945)
+S_L          = 40.9;  // długość korpusu (wymiar odniesienia sprzed zamiany serwa)
 S_W          = 20.5;  // szerokość korpusu (większa: LF-20MG)
 S_SHAFT      = 10.2;  // oś wałka od bliższego końca korpusu (z rysunków)
 S_FLANGE_L   = 54.5;  // długość z uszami
@@ -136,7 +136,7 @@ S_EAR_SLOT   = 1.6;   // wydłużenie otworu: pasuje 48,4 … 50,0 mm
 S_EAR_Y      = 10;    // rozstaw otworów w poprzek
 S_EAR_D      = 3.4;   // otwór w uszach pod śrubę M3
 LF_FLANGE    = 26.0;  LF_SPLINE = 39.5;  LF_CASE = 36.5;   // LF-20MG
-MG_FLANGE    = 26.8;  MG_SPLINE = 42.7;  MG_CASE = 37.0;   // MG945
+MG_FLANGE    = 26.8;  MG_SPLINE = 42.7;  MG_CASE = 37.0;   // geometria odniesienia, sprawdzić MG946R po dostawie
 HT_LF        = 43.5 - LF_FLANGE;          // wierzch orczyka nad spodem uszu (rysunek)
 HT_MG        = MG_SPLINE + 1 - MG_FLANGE; // orczyk ~1 mm ponad wałek
 S_HORN_D     = 24;    // wgłębienie na orczyk okrągły (orczyki 20–24 mm)
@@ -421,7 +421,7 @@ module box() {
             cube([SW_CUT[0], 2*BOX_WALL + 1, SW_CUT[1]], center = true);
             translate([0, 4, 0]) cube([SW_CUT[0] + 8, 4, SW_CUT[1] + 8], center = true);
         }
-        // przykręcenie do blatu / sklejki
+        // przykręcenie do stalowej platformy
         for (p = [[45, 55], [45, -55], [-45, -55], [-20, 55]])
             translate([p[0], p[1], -E]) cylinder(d = 4.5, h = 3 + 2*E);
     }
@@ -443,7 +443,7 @@ module box() {
 module wrist() {
     difference() {
         union() {
-            u_fork(ROLL_X + ROLL_T, HT_MG, bearing = false);   // nadgarstek: MG945
+            u_fork(ROLL_X + ROLL_T, HT_MG, bearing = false);   // nadgarstek: MG946R
             xslab(ROLL_X, ROLL_X + ROLL_T) translate([pP1, -R]) square([pA2f(HT_MG) - pP1, 2*R]);
         }
         xslab(ROLL_X - E, ROLL_X + ROLL_T + E) { micro_window_2d(); micro_ears_2d(); }

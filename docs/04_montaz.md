@@ -1,20 +1,24 @@
 # Montaż
 
 Przed montażem każde serwo ustaw na 90° programem `tools/servo_setup` i nie obracaj wałka ręką.
-Orczyki dużych serw (MG945, LF-20MG) wklejamy żywicą epoksydową we wgłębienia (o 1,5 mm głębsze niż orczyk) i dodatkowo przykręcamy wkrętami orczyka.
+Orczyki dużych serw (MG946R, LF-20MG) wklejamy żywicą epoksydową we wgłębienia (o 1,5 mm głębsze niż orczyk) i dodatkowo przykręcamy wkrętami orczyka.
 
 ## Krok 1 – elektronika w skrzynce
-Skrzynkę przykręć do sklejki (4 otwory Ø4,5 w dnie, wkręty 4×16) **przed** włożeniem płytki – jeden otwór jest pod nią. Maker Uno na 4 dystanse (M3×6), Motorino jako nakładka, wyłącznik wciśnięty w otwór w ściance.
+W modelu `box()` środki otworów względem środka skrzynki mają współrzędne XY w mm (45, 55), (45, −55), (−45, −55) i (−20, 55). Układ jest asymetryczny. Przed wierceniem przyłóż wydruk do podstawy i sprawdź orientację oraz długość śrub z obiema podkładkami i nakrętką.
+
+Przed wklejeniem orczyków przymierz MG946R do pokrywy i przedramienia. Zmierz wysokość kołnierza i położenie wałka. Geometria CAD pozostała bez zmian.
+
+Skrzynkę przykręć do stalowej platformy (4 otwory Ø4,5 w dnie, 4× M4×12 z podkładkami i nakrętkami) **przed** włożeniem płytki – jeden otwór jest pod nią. Maker Uno na 4 dystanse (M3×6), Motorino jako nakładka, wyłącznik wciśnięty w otwór w ściance.
 
 ![Krok 1](img/montaz_krok_1.png)
 
 ## Krok 2 – serwo podstawy w pokrywie
-MG945 od góry w gniazdo, nakrętki M3 w gniazda od spodu, 4× M3×12.
+MG946R od góry w gniazdo, nakrętki M3 w gniazda od spodu, 4× M3×12.
 
 ![Krok 2](img/montaz_krok_2.png)
 
 ## Krok 3 – pokrywa i obrotnica
-Orczyk MG945 wklej w spód obrotnicy. Pokrywa do skrzynki 4× M3×10. Obrotnica na wałek, śruba centralna serwa.
+Orczyk MG946R wklej w spód obrotnicy. Pokrywa do skrzynki 4× M3×10. Obrotnica na wałek, śruba centralna serwa.
 
 ![Krok 3](img/montaz_krok_3.png)
 
@@ -29,7 +33,7 @@ Jak bark: LF-20MG w wieżę ramienia, przedramię, `czop` + M3×25.
 ![Krok 5](img/montaz_krok_5.png)
 
 ## Krok 6 – nadgarstek
-MG945 w wieżę przedramienia, nadgarstek, `czop` + M3×25.
+MG946R w wieżę przedramienia, nadgarstek, `czop` + M3×25.
 
 ![Krok 6](img/montaz_krok_6.png)
 

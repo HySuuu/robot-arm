@@ -141,7 +141,17 @@ def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
     import sys
     import types
 
+    clock = [0.0]
     key_iter = iter(keys)
+
+    def advance(delay):
+        clock[0] += delay
+
+    def wait_key(ms):
+        advance(ms / 1000)
+        return next(key_iter, ord("q"))
+
+    monkeypatch.setattr("host.main.time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
     fake = types.SimpleNamespace(
         rectangle=lambda *a, **k: None,
         line=lambda *a, **k: None,
@@ -152,7 +162,7 @@ def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
         drawMarker=lambda *a, **k: None,
         FONT_HERSHEY_SIMPLEX=0,
         MARKER_CROSS=0,
-        waitKey=lambda _t: next(key_iter, ord("q")),
+        waitKey=wait_key,
     )
     monkeypatch.setitem(sys.modules, "cv2", fake)
 
@@ -219,3 +229,124 @@ def test_bundled_sample_recording_replays():
     grips = {r.grip_mm for r in results}
     # Nagranie zawiera otwartą dłoń i pięść -> chwytak otwiera się i zamyka
     assert grips == {cfg.gripper.open_mm, cfg.gripper.close_mm}
+
+
+@pytest.mark.parametrize("fps", ["0", "-2", "nan", "inf"])
+def test_invalid_rate_before_usb(monkeypatch, fps):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Nie wolno otwierać portu")
+
+    monkeypatch.setattr("host.main.SerialLink.from_config", forbidden)
+    with pytest.raises(SystemExit) as exc:
+        main(["--replay", "test.npy", "--replay-fps", fps])
+    assert exc.value.code != 0
+
+
+def test_timed_recording(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    clock = [0.0]
+    delays = []
+
+    def advance(delay):
+        delays.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr("host.main.time", SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
+    recording = tmp_path / "test.npz"
+    frames = [_make_hand()] * 3
+    save_recorded_landmarks(frames, recording, times=[0, 0.1, 1.6])
+    assert len(run_replay(recording, load_config(), no_gui=True, realtime=True)) == 3
+    assert delays == pytest.approx([0.1, 1.5])
+    with pytest.raises(ValueError):
+        save_recorded_landmarks(frames, recording, times=[0, 2, 1])
+
+
+def test_replay_loop_has_bounded_history(tmp_path, monkeypatch):
+    path = tmp_path / "loop.npy"
+    save_recorded_landmarks([_make_hand()] * 2, path)
+    _install_fake_cv2(monkeypatch, [0] * 30 + [ord("q")])
+    assert len(run_replay(path, load_config(), fps=200, loop=True)) == 2
+
+
+@pytest.mark.parametrize("manual", [False, True])
+def test_pause_does_not_cancel_manual_stop(tmp_path, monkeypatch, manual):
+    from host.serial_link import SerialLink
+
+    path = tmp_path / "r.npy"
+    save_recorded_landmarks([_make_hand()] * 10, path)
+    keys = [ord(" ")] + ([ord("s")] if manual else []) + [ord(" "), ord("q")]
+    _install_fake_cv2(monkeypatch, keys)
+    link = SerialLink(port="COM1")
+    commands = []
+    link.connected = True
+    monkeypatch.setattr(link, "_write_line", lambda cmd: commands.append(cmd) or True)
+    monkeypatch.setattr(link, "poll_responses", list)
+    run_replay(path, load_config(), serial_link=link, dry_run=False)
+    assert commands.count("<S>") == 1
+    assert ("<R>" in commands) == (not manual)
+    assert link.stopped == manual
+
+
+def test_camera_loss_requests_stop():
+    from unittest.mock import Mock
+
+    from host.main import _read_camera
+
+    old, cv2, link = Mock(), Mock(), Mock()
+    old.read.return_value = (False, None)
+    new = cv2.VideoCapture.return_value
+    new.read.return_value = (True, "obraz")
+    assert _read_camera(old, cv2, 0, load_config(), link) == (new, "obraz", True)
+    link.send_stop.assert_called_once()
+    old.release.assert_called_once()
+    new.read.return_value = (False, None)
+    with pytest.raises(RuntimeError):
+        _read_camera(old, cv2, 0, load_config(), link)
+    new.release.assert_called_once()
+
+
+def test_single_camera_error_is_retried():
+    from unittest.mock import Mock
+
+    from host.main import _read_camera
+
+    cap, link = Mock(), Mock()
+    cap.read.side_effect = [(False, None), (True, "obraz")]
+    assert _read_camera(cap, Mock(), 0, load_config(), link) == (cap, "obraz", False)
+    link.send_stop.assert_not_called()
+
+
+def test_gap_breaks_sequence(tmp_path):
+    path = tmp_path / "gap.npz"
+    cfg = load_config()
+    count = cfg.gripper.hold_frames
+    frames = [_make_hand(fingers_open=False)] * count
+    times = [i / 30 for i in range(count)]
+    save_recorded_landmarks(frames, path, times=times)
+    continuous = run_replay(path, cfg, no_gui=True)
+    save_recorded_landmarks(frames, path, times=times, gaps=[False] * (count - 1) + [True])
+    interrupted = run_replay(path, cfg, no_gui=True)
+    assert continuous[-1].grip_mm != interrupted[-1].grip_mm
+
+
+def test_replay_rate_limit(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    path = tmp_path / "fast.npy"
+    save_recorded_landmarks([_make_hand()] * 50, path)
+    cfg = load_config()
+    now = [0.0]
+    sent = []
+
+    def advance(delay):
+        now[0] += delay
+
+    monkeypatch.setattr("host.main.time", SimpleNamespace(monotonic=lambda: now[0], sleep=advance))
+    link = Mock(connected=True, stopped=False)
+    link.poll_responses.return_value = []
+    link.send_frame.side_effect = lambda _: sent.append(now[0]) or True
+    run_replay(path, cfg, no_gui=True, dry_run=False, serial_link=link, fps=500)
+    assert 2 <= len(sent) < 50
+    assert min(np.diff(sent)) >= 1 / cfg.serial.send_hz - 1e-10

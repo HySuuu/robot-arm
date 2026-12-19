@@ -19,6 +19,17 @@
 - `servo_setup`: samo `t` bez numeru kanału nie testuje po cichu kanału 0.
 - Stałe chwytaka w `mapping.py` brane z `GripperConfig` (jedno źródło wartości).
 
+### Zmienione (19.12.2026)
+- Serwa podstawy i nadgarstka: MG945 (wycofane) → TowerPro MG946R, wymiary mocowania do sprawdzenia po dostawie.
+- Kosztorys `docs/07_kosztorys.md`: ceny z 19.12, FSR w kosztorysie, bez drobnicy; suma 590,82 zł.
+- BOM i montaż: stalowa platforma i śruby M4 zamiast sklejki i wkrętów.
+- BOM i druk: usunięte informacje o zużyciu filamentu, czasie i masie wydruków.
+- Plan prac: zaktualizowano wymagania dotyczące oddania projektu.
+- Testy replay: symulowany zegar zastąpił oczekiwanie zależne od szybkości komputera.
+- STOP pozostaje aktywny po ponownym połączeniu. Pauza w replay i awaria kamery wstrzymują wysyłanie celów.
+- Nagrania NPZ przechowują czasy klatek i przerwy w śledzeniu. Replay obsługuje także NPY, sprawdza FPS i ogranicza historię w pętli.
+- Dodano dziennik zdarzeń, diagnostykę, eksport ustawień kalibracji, testy regresji i automatyczną kompilację obu szkiców.
+
 ### Dodane (16.12)
 - Konfiguracja YAML, filtry EMA i martwa strefa, tryb replay `.npy` (PR #1).
 - Firmware `arm_controller` (parser ramek, limity, rampa, watchdog, FSR), komunikacja szeregowa, IK 2D z podglądem, generator `config.h` (PR #2).

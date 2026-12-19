@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8,<10
+ruff>=0.9,<1
+ruamel.yaml>=0.18,<0.20

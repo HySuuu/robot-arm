@@ -267,3 +267,30 @@ def test_replay_streams_frames_into_serial_link(tmp_path: Path):
     angle_lines = [line for line in mock_port.tx_lines if line not in ("<P>", "<H>")]
     assert angle_lines == [r.packet for r in results]
     assert mock_port.tx_lines[-1] == "<H>"
+
+
+@pytest.mark.parametrize("disconnect", [True, False])
+def test_stop_survives_reconnect_and_close(disconnect):
+    first, second = MockArduinoPort(), MockArduinoPort()
+    ports = iter([first, second])
+    link = SerialLink(port="COM9", serial_factory=lambda *_: next(ports))
+    link.connect()
+    first.fail_on_write = disconnect
+    assert link.send_stop() is not disconnect
+    assert link.stopped
+    link.close()
+    link.connect()
+    assert link.stopped and not link.send_home()
+    assert not link.send_frame("<90,75,110,90,90,90>")
+    link.close()
+    assert second.tx_lines == ["<S>"]
+
+
+def test_diagnostics_does_not_send_home():
+    from tools.diagnostics import read_fsr
+
+    port = MockArduinoPort()
+    link = SerialLink(port="COM1", serial_factory=lambda *_: port)
+    read_fsr(link, 1)
+    assert port.tx_lines == ["<P>"]
+    assert port.closed
