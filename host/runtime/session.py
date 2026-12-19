@@ -3,7 +3,7 @@
 from queue import Empty, SimpleQueue
 from threading import Event, Thread
 
-from host.main import resolve_model_path, run_live
+from host.runtime.live import resolve_model_path, run_live
 from host.serial_link import SerialLink
 
 

@@ -6,9 +6,9 @@ import math
 
 import numpy as np
 
-from host.assembly import TOOL, rotation
-from host.hardware_view import cube
 from host.ik import solve_ik_2d
+from host.simulation.assembly import TOOL, rotation
+from host.simulation.hardware_view import cube
 
 
 def validate(rows, cfg):

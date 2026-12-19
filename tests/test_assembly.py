@@ -4,9 +4,9 @@ from unittest.mock import Mock, call
 import numpy as np
 import pytest
 
-from host.assembly import TOOL, assembly, contacts, draw_model, mesh, overlap, reach, rotation
 from host.config import load_config
-from host.session import Session
+from host.runtime.session import Session
+from host.simulation.assembly import TOOL, assembly, contacts, draw_model, mesh, overlap, reach, rotation
 
 CFG = load_config()
 
@@ -58,7 +58,7 @@ def test_cloud_and_render():
 
 
 def test_corrupt_mesh(monkeypatch, tmp_path):
-    monkeypatch.setattr("host.assembly.STL", tmp_path)
+    monkeypatch.setattr("host.simulation.assembly.STL", tmp_path)
     (tmp_path / "broken.stl").write_bytes(b"bad")
     with pytest.raises(ValueError):
         mesh("broken")
@@ -79,9 +79,9 @@ def test_worker(monkeypatch, port):
     link = Mock(connected=True)
     init = Mock(return_value=link)
     live = Mock(side_effect=RuntimeError("brak obrazu"))
-    monkeypatch.setattr("host.session.resolve_model_path", Mock())
-    monkeypatch.setattr("host.session.SerialLink.from_config", init)
-    monkeypatch.setattr("host.session.run_live", live)
+    monkeypatch.setattr("host.runtime.session.resolve_model_path", Mock())
+    monkeypatch.setattr("host.runtime.session.SerialLink.from_config", init)
+    monkeypatch.setattr("host.runtime.session.run_live", live)
     s = Session()
     s.start(CFG, port)
     s.thread.join(2)

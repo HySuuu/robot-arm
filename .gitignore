@@ -1,4 +1,4 @@
-    # Python / środowisko
+# Python / środowisko
 .venv/
 venv/
 __pycache__/
@@ -13,6 +13,8 @@ models/*.task
 # wyjątek: przykładowe (syntetyczne) nagranie do --replay i testów
 !tests/data/*.npy
 .ruff_cache/
+build/
+dist/
 
 # System / edytory
 .DS_Store

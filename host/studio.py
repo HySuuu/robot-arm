@@ -8,58 +8,21 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 import numpy as np
 
-from host.assembly import assembly, draw_model
 from host.config import load_config
-from host.live_panel import LivePanel
-from host.main import LandmarkProcessor
-from host.recording import _recording
-from host.scene import geometry, render
-from host.show_panel import ShowPanel
+from host.simulation.assembly import assembly, draw_model
+from host.simulation.playback import sequence
+from host.simulation.scene import geometry, render
+from host.ui.live_panel import LivePanel
+from host.ui.show_panel import ShowPanel
+from host.ui.theme import configure_theme
 
 DEMO = Path(__file__).resolve().parents[1] / "tests/data/przyklad_dlon.npy"
-
-
-def sequence(path, cfg, ik):
-    frames, times, gaps = _recording(path)
-    processor = LandmarkProcessor(cfg, use_ik=ik)
-    if times is None:
-        times = np.arange(len(frames)) / cfg.camera.fps
-    for i, frame in enumerate(frames):
-        if gaps is not None and gaps[i]:
-            processor.gripper.reset_candidate()
-        if i and times[i] - times[i - 1] >= cfg.filter.reset_after_lost_s:
-            processor.reset_tracking()
-        delay = times[i + 1] - times[i] if i + 1 < len(times) else 1 / cfg.camera.fps
-        yield processor.process(frame).angles, delay, i + 1, len(frames)
 
 
 class Studio:
     def __init__(self, root):
         self.root = root
-        style = ttk.Style(root)
-        if "clam" in style.theme_names():
-            style.theme_use("clam")
-        root.configure(background="#101923")
-        style.configure(
-            ".",
-            background="#182636",
-            foreground="#ebf2fa",
-            fieldbackground="#22354a",
-            troughcolor="#0f1923",
-            bordercolor="#31445a",
-            lightcolor="#31445a",
-            darkcolor="#31445a",
-        )
-        style.configure("TNotebook.Tab", padding=(12, 7))
-        style.configure("TButton", padding=(6, 5))
-        style.configure("Horizontal.TProgressbar", background="#39cf99")
-        style.map("TNotebook.Tab", background=[("selected", "#185f56"), ("active", "#31445a")])
-        style.map("TButton", background=[("active", "#265277")])
-        style.map("TCheckbutton", background=[("active", "#24425b")])
-        style.map(
-            "TCombobox", fieldbackground=[("readonly", "#22354a")], foreground=[("readonly", "#ebf2fa")]
-        )
-        style.configure("TScale", background="#4dd8a9")
+        configure_theme(root)
         self.cfg = load_config()
         self.path = DEMO
         self.timer = None
@@ -78,6 +41,10 @@ class Studio:
         self.speed = tk.DoubleVar(value=1)
         self.progress = tk.DoubleVar()
         self.warning = tk.StringVar()
+        self._build_window(root)
+        self.draw()
+
+    def _build_window(self, root):
         root.title("Robot Arm   /   Studio")
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(side="right", fill="y", padx=8, pady=8)
@@ -115,6 +82,11 @@ class Studio:
         self.show = ShowPanel(self)
         self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         ttk.Label(panel, text="Symulacja offline", font=("Arial", 13, "bold")).pack(anchor="w")
+        self._build_controls(panel)
+        root.bind("<F11>", lambda _: root.attributes("-fullscreen", not root.attributes("-fullscreen")))
+        root.bind("<Escape>", lambda _: root.attributes("-fullscreen", False))
+
+    def _build_controls(self, panel):
         ttk.Label(panel, textvariable=self.status).pack(anchor="w", pady=6)
         for row in [
             [("Demo", lambda: self.start(DEMO)), ("Otwórz…", self.open), ("Reset", self.reset)],
@@ -159,9 +131,6 @@ class Studio:
             ttk.Scale(panel, variable=var, from_=lo, to=hi, command=lambda _, idx=i: self.slide(idx)).pack(
                 fill="x", pady=(0, 5)
             )
-        root.bind("<F11>", lambda _: root.attributes("-fullscreen", not root.attributes("-fullscreen")))
-        root.bind("<Escape>", lambda _: root.attributes("-fullscreen", False))
-        self.draw()
 
     def tab_changed(self, event):
         self.pause()

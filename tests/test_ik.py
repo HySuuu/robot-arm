@@ -15,7 +15,7 @@ from host.ik import (
     solve_ik_2d,
 )
 from host.main import main, run_replay, save_recorded_landmarks
-from host.mapping import GripperCmd
+from host.motion.mapping import GripperCmd
 
 
 def _make_hand(

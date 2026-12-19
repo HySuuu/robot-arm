@@ -151,7 +151,7 @@ def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
         advance(ms / 1000)
         return next(key_iter, ord("q"))
 
-    monkeypatch.setattr("host.main.time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
+    monkeypatch.setattr("host.runtime.replay.time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
     fake = types.SimpleNamespace(
         rectangle=lambda *a, **k: None,
         line=lambda *a, **k: None,
@@ -252,7 +252,7 @@ def test_timed_recording(tmp_path, monkeypatch):
         delays.append(delay)
         clock[0] += delay
 
-    monkeypatch.setattr("host.main.time", SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
+    monkeypatch.setattr("host.runtime.replay.time", SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
     recording = tmp_path / "test.npz"
     frames = [_make_hand()] * 3
     save_recorded_landmarks(frames, recording, times=[0, 0.1, 1.6])
@@ -291,7 +291,7 @@ def test_pause_does_not_cancel_manual_stop(tmp_path, monkeypatch, manual):
 def test_camera_loss_requests_stop():
     from unittest.mock import Mock
 
-    from host.main import _read_camera
+    from host.vision.camera import _read_camera
 
     old, cv2, link = Mock(), Mock(), Mock()
     old.read.return_value = (False, None)
@@ -309,7 +309,7 @@ def test_camera_loss_requests_stop():
 def test_single_camera_error_is_retried():
     from unittest.mock import Mock
 
-    from host.main import _read_camera
+    from host.vision.camera import _read_camera
 
     cap, link = Mock(), Mock()
     cap.read.side_effect = [(False, None), (True, "obraz")]
@@ -343,7 +343,7 @@ def test_replay_rate_limit(tmp_path, monkeypatch):
     def advance(delay):
         now[0] += delay
 
-    monkeypatch.setattr("host.main.time", SimpleNamespace(monotonic=lambda: now[0], sleep=advance))
+    monkeypatch.setattr("host.runtime.replay.time", SimpleNamespace(monotonic=lambda: now[0], sleep=advance))
     link = Mock(connected=True, stopped=False)
     link.poll_responses.return_value = []
     link.send_frame.side_effect = lambda _: sent.append(now[0]) or True

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from host.config import GripperConfig, load_config
-from host.mapping import (
+from host.motion.mapping import (
     GripperCmd,
     RollTracker,
     fingers_up,

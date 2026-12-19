@@ -4,7 +4,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from host.show import Stats, block, jenga, read_moves, sample, validate
+from host.simulation.show import Stats, block, jenga, read_moves, sample, validate
 
 
 class ShowPanel:

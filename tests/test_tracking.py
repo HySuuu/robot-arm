@@ -5,7 +5,7 @@ import pytest
 
 from host.config import load_config
 from host.main import main
-from host.tracking import HandTracker, WristControl, load_profile, save_profile
+from host.vision.tracking import HandTracker, WristControl, load_profile, save_profile
 
 
 def hands(*names, x=0.5, score=0.98):

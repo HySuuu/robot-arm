@@ -9,9 +9,9 @@ from tkinter import filedialog, messagebox, ttk
 
 import cv2
 
+from host.runtime.session import Session
 from host.serial_link import list_serial_ports
-from host.session import Session
-from host.tracking import load_profile
+from host.vision.tracking import load_profile
 
 
 class LivePanel:
