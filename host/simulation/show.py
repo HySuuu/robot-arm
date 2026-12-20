@@ -7,8 +7,6 @@ import math
 import numpy as np
 
 from host.ik import solve_tip_2d
-from host.simulation.assembly import rotation
-from host.simulation.hardware_view import cube
 
 
 def validate(rows, cfg):
@@ -87,13 +85,12 @@ def jenga(cfg, reverse=False, width=25):
     )
 
 
-def block(phase, angles, rows, width, tip, axes):
-    # Po zamknięciu klocek podąża za szczękami aż do rozpoczęcia otwierania.
-    holding = 3 <= phase <= 5
-    base = angles[0] if holding else rows[0 if phase < 3 else -1][1]
-    frame = rotation(2, base - 90)
-    center = tip - 6.5 * axes[:, 0] if holding else frame @ [150, 0, 7.5]
-    return (cube() * [100 - width, width, 15]) @ frame.T + center
+def release_early(rows):
+    """Próba Jengi z otwarciem po podniesieniu, w trakcie obrotu podstawy."""
+    result = [row.copy() for row in rows]
+    for row in result[4:]:
+        row[-1] = rows[0][-1]
+    return result
 
 
 @dataclass

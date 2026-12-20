@@ -4,7 +4,10 @@ from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from host.simulation.show import Stats, block, jenga, plan, read_moves, sample, validate
+from host.simulation.assembly import assembly, contacts
+from host.simulation.collision import checkpoints
+from host.simulation.physics import Material, Transfer
+from host.simulation.show import Stats, jenga, plan, read_moves, release_early, sample, validate
 
 
 class ShowPanel:
@@ -28,6 +31,10 @@ class ShowPanel:
         ttk.Label(panel, text="TFNiS  /  Symulacja offline", font=("Arial", 14, "bold")).pack()
         buttons([("Pokaz TFNiS", self.festival), ("Zatrzymaj", self.stop)])
         buttons([("Boki 25 mm", lambda: self.start(25)), ("Czoła 75 mm", lambda: self.start(75))])
+        self.trial = ttk.Combobox(panel, state="readonly", width=33,
+                                  values=("Zwykły chwyt", "Słaby chwyt", "Upuść podczas przenoszenia"))
+        self.trial.current(0)
+        self.trial.pack()
         ttk.Separator(panel).pack(fill="x", pady=8)
         ttk.Label(
             panel, text="Ustaw suwaki w zakładce Symulator,\npotem dodaj pozycję tutaj. Czas w s."
@@ -38,6 +45,7 @@ class ShowPanel:
         self.listbox = tk.Listbox(panel, height=6, bg="#101923", fg="white", exportselection=False)
         self.listbox.pack(fill="x")
         buttons([("Wczytaj JSON", lambda: self.file(False)), ("Zapisz JSON", lambda: self.file(True))])
+        buttons([("Sprawdź trasę JSON", self.inspect)])
         self.info = tk.StringVar(value="Gotowy • bez połączenia USB")
         ttk.Label(panel, textvariable=self.info, wraplength=310, padding=6).pack()
         buttons([("Wyzeruj statystyki", self.clear)])
@@ -86,6 +94,35 @@ class ShowPanel:
         except (ValueError, OSError, RecursionError) as exc:
             messagebox.showerror("Sekwencja", str(exc))
 
+    def inspect(self):
+        self.stop()
+        try:
+            rows = plan(self.moves, self.app.cfg)
+        except ValueError as exc:
+            return messagebox.showerror("Kontrola trasy", str(exc))
+        points = enumerate(checkpoints(rows), 1)
+
+        def batch():
+            self.timer = None
+            try:
+                for _ in range(5):
+                    point = next(points, None)
+                    if point is None:
+                        self.info.set("Bez ostrzeżeń w próbkach co maks. 3° • kontrola orientacyjna")
+                        return
+                    count, (time, angles) = point
+                    pairs = contacts(assembly(angles, self.app.cfg)[0])
+                    if pairs:
+                        self.info.set(f"Ryzyko przy {time:.2f} s • " + " / ".join(pairs[0]))
+                        return
+            except (OSError, ValueError) as exc:
+                self.info.set(str(exc))
+                return
+            self.info.set(f"Sprawdzono {count} pozycji")
+            self.timer = self.app.root.after(5, batch)
+
+        batch()
+
     def stop(self):
         if self.timer is not None:
             self.app.root.after_cancel(self.timer)
@@ -111,11 +148,18 @@ class ShowPanel:
         app.stream = None
         try:
             requested = jenga(app.cfg, reverse, width) if width else self.moves
+            trial = self.trial.current() if width and not repeat else 0
+            if trial == 2:
+                requested = release_early(requested)
             self.rows = plan(requested, app.cfg)
             self.total = sum(row[0] for row in self.rows[1:])
             self.adjusted = sum(b[0] > a[0] for a, b in zip(requested, self.rows))
         except ValueError as exc:
             return messagebox.showerror("Pokaz", str(exc))
+        self.transfer = None
+        if width:
+            material = Material(normal_n=0.1) if trial == 1 else Material()
+            self.transfer = Transfer(self.rows, app.cfg, width, material)
         self.width = width
         self.repeat = repeat
         self.reverse = reverse
@@ -141,7 +185,7 @@ class ShowPanel:
         for var, x in zip(app.values, angles):
             var.set(x)
         if self.width:
-            app.prop = lambda tip, axes: block(phase, angles, self.rows, self.width, tip, axes)
+            app.prop = self.transfer.view(self.elapsed, angles)
         app.record()
         app.draw()
         if not app.stl.get():
@@ -155,6 +199,14 @@ class ShowPanel:
         done = phase == len(self.rows)
         s.runs += int(done)
         title = f"Jenga {self.width} mm" if self.width else "Sekwencja"
+        if self.width:
+            result = app.prop.status
+            if done:
+                success = app.prop.placed(self.rows[-1][1])
+                result = "Odłożono" if success else f"Nieudana próba • {result}"
+                if not success:
+                    self.repeat = False
+            title += f" • {result}"
         if self.adjusted:
             title += f" • Wydłużono {self.adjusted} • Plan {self.total:.2f} s"
         state = "Koniec" if done else f"Ruch {phase}/{len(self.rows) - 1}"

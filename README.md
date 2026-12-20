@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Etapy 15–16 • Kolizje i chwyt Jengi
+
+W zakładce **Pokaz** wybierz zwykły chwyt, słaby chwyt albo upuszczenie i uruchom próbę 25 lub 75 mm. Przycisk **Sprawdź trasę JSON** wyszukuje możliwe kolizje w sekwencji użytkownika. [Zasady i ograniczenia symulacji](docs/12_pokaz.md).
+
 ## Etapy 13–14 • Geometria i planowanie ruchu
 
 Końcówka chwytaka jest oddalona od osi nadgarstka o 162 mm. Własne konfiguracje z wartością 95 mm wymagają aktualizacji dla dołączonych STL. Zakładka [Pokaz](docs/12_pokaz.md) dopasowuje czas każdego ruchu do limitów wszystkich osi.
