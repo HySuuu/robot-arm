@@ -29,7 +29,7 @@ Złożenie wykorzystuje 14 binarnych STL i 15 instancji części, w tym dwa iden
 
 Osprzęt jest poglądowy. Nie uczestniczy w wykrywaniu kolizji ani w obliczeniach kinematyki. Model pomija obciążenia i luzy.
 
-W SCAD od osi nadgarstka do mocowania chwytaka jest 60 mm, a do czoła szczęk kolejne 102 mm. XYZ w STL oznacza środek między końcami szczęk przy długości narzędzia 162 mm. Schemat i podgląd 2D zachowują 95 mm z YAML. Nie używaj ich zamiennie do pomiarów. Sterowanie IK nadal wyznacza nadgarstek.
+W SCAD od osi nadgarstka do mocowania chwytaka jest 60 mm, a do czoła szczęk kolejne 102 mm. XYZ w STL oznacza środek między końcami szczęk przy długości narzędzia 162 mm. Schemat, podgląd 2D i STL korzystają z tej samej długości. W starszej konfiguracji zmień kinematics.l_tool_mm z 95 na 162 przed pokazem. Inna długość wyłącza dołączone STL. Sterowanie gestami zachowuje cel nadgarstka. Pokaz Jengi używa solve_tip_2d, który przelicza cel szczęk i pochylenie na cel nadgarstka.
 
 Czerwone części wskazują możliwą kolizję. Stół jest płaszczyzną Z = 0. Dla par z nieprzyległych zespołów wykonywany jest test osiowo wyrównanych prostopadłościanów, następnie test 15 osi rozdzielających dla prostopadłościanów obróconych z częściami. Nie ma dokładnych przecięć trójkątów, testu sąsiednich zespołów ani ruchu między klatkami. Możliwe są pominięcia i fałszywe alarmy. Ostrzeżenie nie blokuje transmisji i nie potwierdza bezpieczeństwa ruchu.
 

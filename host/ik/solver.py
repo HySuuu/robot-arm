@@ -159,3 +159,16 @@ def solve_ik_2d(
         within_limits=within_limits,
         pose=pose,
     )
+
+
+def solve_tip_2d(r_mm: float, z_mm: float, *, desired_pitch_deg: float, cfg: AppConfig) -> IKResult:
+    """Cel w środku między końcami szczęk. Wynik IK opisuje nadgarstek."""
+    if not all(map(math.isfinite, (r_mm, z_mm, desired_pitch_deg))):
+        raise ValueError("Cel i kąt muszą być skończone.")
+    pitch = math.radians(desired_pitch_deg)
+    length = cfg.kinematics.l_tool_mm
+    wrist_r = r_mm - length * math.cos(pitch)
+    if wrist_r < -1e-8:
+        raise ValueError("Cel wymaga nadgarstka za osią podstawy.")
+    return solve_ik_2d(max(0, wrist_r), z_mm - length * math.sin(pitch),
+                       desired_pitch_deg=desired_pitch_deg, cfg=cfg)

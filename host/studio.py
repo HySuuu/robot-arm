@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from host.config import load_config
-from host.simulation.assembly import assembly, draw_model
+from host.simulation.assembly import draw_model
 from host.simulation.playback import sequence
 from host.simulation.scene import geometry, render
 from host.ui.live_panel import LivePanel
@@ -214,7 +214,7 @@ class Studio:
 
     def record(self):
         angles = [v.get() for v in self.values[:6]]
-        tip = assembly(angles, self.cfg)[1] if self.stl.get() else geometry(angles, self.cfg)[0][-1]
+        tip = geometry(angles, self.cfg)[0][-1]
         self.trail = (self.trail + [tip])[-180:]
 
     def reset(self):

@@ -28,8 +28,8 @@ def render_arm_2d_view(
 
     canvas = np.full((height, width, 3), 24, dtype=np.uint8)
 
-    # Skala: r w [-60 .. 380] mm, z w [-25 .. 340] mm
-    scale_px = min((width - 60) / 420.0, (height - 70) / 365.0)
+    radius = k.l1_mm + k.l2_mm + k.l_tool_mm
+    scale_px = min((width - 80) / radius, (height - 65) / (radius + k.z_base_mm))
     origin_x = 65
     origin_y = height - 45
 

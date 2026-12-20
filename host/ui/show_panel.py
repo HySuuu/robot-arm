@@ -4,7 +4,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from host.simulation.show import Stats, block, jenga, read_moves, sample, validate
+from host.simulation.show import Stats, block, jenga, plan, read_moves, sample, validate
 
 
 class ShowPanel:
@@ -110,7 +110,10 @@ class ShowPanel:
         app.pause()
         app.stream = None
         try:
-            self.rows = jenga(app.cfg, reverse, width) if width else validate(self.moves, app.cfg)
+            requested = jenga(app.cfg, reverse, width) if width else self.moves
+            self.rows = plan(requested, app.cfg)
+            self.total = sum(row[0] for row in self.rows[1:])
+            self.adjusted = sum(b[0] > a[0] for a, b in zip(requested, self.rows))
         except ValueError as exc:
             return messagebox.showerror("Pokaz", str(exc))
         self.width = width
@@ -131,10 +134,10 @@ class ShowPanel:
             self.stop()
             return
         now = monotonic()
-        delta = min(0.2, now - self.last)
+        delta = min(0.2, now - self.last, self.total - self.elapsed)
         self.last = now
         self.elapsed += delta
-        phase, angles = sample(self.rows, self.elapsed)
+        phase, angles = sample(self.rows, self.elapsed if self.elapsed < self.total else float("inf"))
         for var, x in zip(app.values, angles):
             var.set(x)
         if self.width:
@@ -152,6 +155,8 @@ class ShowPanel:
         done = phase == len(self.rows)
         s.runs += int(done)
         title = f"Jenga {self.width} mm" if self.width else "Sekwencja"
+        if self.adjusted:
+            title += f" • Wydłużono {self.adjusted} • Plan {self.total:.2f} s"
         state = "Koniec" if done else f"Ruch {phase}/{len(self.rows) - 1}"
         self.info.set(
             f"{title}  •  {state}\nUkończone przebiegi: {s.runs}\nCzas symulacji: {s.seconds:.1f} s\nDroga końcówki: {s.distance:.0f} mm\nKlatki z ostrzeżeniem: {s.warnings}"

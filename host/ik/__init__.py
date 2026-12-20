@@ -6,4 +6,5 @@ from host.ik.geometry import geom_to_servo as geom_to_servo
 from host.ik.geometry import servo_to_geom as servo_to_geom
 from host.ik.gestures import map_hand_to_angles_ik as map_hand_to_angles_ik
 from host.ik.solver import solve_ik_2d as solve_ik_2d
+from host.ik.solver import solve_tip_2d as solve_tip_2d
 from host.ik.view import render_arm_2d_view as render_arm_2d_view
