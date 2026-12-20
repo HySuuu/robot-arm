@@ -12,6 +12,7 @@ from host.config import load_config
 from host.simulation.assembly import draw_model
 from host.simulation.playback import sequence
 from host.simulation.scene import geometry, render
+from host.ui.festival import Festival
 from host.ui.live_panel import LivePanel
 from host.ui.show_panel import ShowPanel
 from host.ui.telemetry import Diagnostics
@@ -99,6 +100,7 @@ class Studio:
         self.scene = ScenePanel(self)
         self.program = ProgramPanel(self)
         self.data = Diagnostics(self)
+        self.festival = Festival(self)
         self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         ttk.Label(panel, text="Symulacja offline", font=("Arial", 13, "bold")).pack(anchor="w")
         self._build_controls(panel)
@@ -160,6 +162,15 @@ class Studio:
         self.light = not self.light
         configure_theme(self.root, self.light)
 
+    def start_festival(self):
+        if self.live.session is not None:
+            return
+        self.tabs.select(self.festival.panel)
+        self.zoom = 1.48
+        self.orient(14, 28)
+        self.festival.loop.set(True)
+        self.root.after_idle(self.festival.demo)
+
     def stop_all(self):
         if self.live.session is not None:
             self.live.stop()
@@ -167,11 +178,13 @@ class Studio:
         self.pause()
         self.show.stop()
         self.program.stop()
+        self.festival.stop()
 
     def tab_changed(self, event):
         self.pause()
         self.show.stop()
         self.program.stop()
+        self.festival.stop()
         if self.tabs.select() == str(self.program.panel):
             self.program.refresh()
         if self.tabs.select() == str(self.data.panel):
@@ -373,6 +386,10 @@ class Studio:
 
 
 if __name__ == "__main__":
+    import sys
+
     window = tk.Tk()
     app = Studio(window)
+    if "--festival" in sys.argv:
+        app.start_festival()
     window.mainloop()

@@ -84,6 +84,8 @@ class LivePanel:
             ttk.Button(self.corners, text=label, command=lambda k=key: self.send(k)).pack(
                 side="left", expand=True, fill="x"
             )
+        self.extended = tk.BooleanVar(value=False)
+        ttk.Checkbutton(self.settings, text="Gesty TFNiS • tylko podgląd", variable=self.extended).grid(row=7, column=0, columnspan=3)
         self.start_bar = ttk.Frame(panel)
         self.start_bar.pack(fill="x", pady=5)
         for label, hardware in [("Podgląd", False), ("Połącz z Uno", True)]:
@@ -168,12 +170,13 @@ class LivePanel:
         self.app.stream = None
         self.app.trail.clear()
         self.app.tabs.tab(0, state="disabled")
-        for idx in (2, 3, 4):
+        for idx in (2, 3, 4, 6):
             self.app.tabs.tab(idx, state="disabled")
         self.settings.pack_forget()
         self.start_bar.pack_forget()
         self.info.set("Uruchamianie…")
         self.session = Session()
+        self.session.gestures = self.extended.get() and not hardware and calibration is None
         self.session.start(
             cfg,
             port,
@@ -211,13 +214,21 @@ class LivePanel:
 
     def poll(self):
         session = self.session
+        while not session.waypoints.empty():
+            angles = session.waypoints.get()
+            if len(self.app.show.moves) < 200:
+                self.app.show.moves.append([1.5, *angles])
+                self.app.show.refresh()
+                session.notice = f"Zapisano punkt {len(self.app.show.moves)}"
+            else:
+                session.notice = "Limit 200 punktów"
         if not session.thread.is_alive():
             self.session = None
             if self.closing:
                 self.app.root.destroy()
                 return
             self.app.tabs.tab(0, state="normal")
-            for idx in (2, 3, 4):
+            for idx in (2, 3, 4, 6):
                 self.app.tabs.tab(idx, state="normal")
             self.corners.pack_forget()
             self.info.set(session.error or "Sesja zakończona")

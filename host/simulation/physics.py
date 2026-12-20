@@ -38,6 +38,9 @@ class Brick:
         self.held = self.dropped = self.lifted = self.slipped = False
         self.previous_gap = None
         self.offset = None
+        self.support = None
+        self.released = False
+        self.floor = 7.5
 
     def __call__(self, tip, axes):
         return (cube() * self.size) @ self.axes.T + self.center
@@ -55,7 +58,7 @@ class Brick:
     def status(self):
         if self.held:
             return "Chwyt"
-        if self.center[2] > 7.5:
+        if self.center[2] > self.floor:
             return "Spada"
         if self.slipped:
             return "Poślizg"
@@ -65,9 +68,9 @@ class Brick:
         points, ends, _ = geometry(angles, cfg)
         tip = points[-1]
         gap = np.linalg.norm(ends[1] - ends[0])
-        frame = rotation(2, angles[0] - 90)
+        frame = rotation(2, angles[0] - angles[4])
         vertical = tip[2] - points[-2, 2] <= -0.999 * cfg.kinematics.l_tool_mm
-        aligned = abs(angles[4] - 90) < 1 and vertical
+        aligned = vertical
         half = self.size[1] / 2
         closing = self.previous_gap is not None and gap < self.previous_gap - 1e-8
         self.previous_gap = gap
@@ -97,17 +100,27 @@ class Brick:
                 self.lifted |= bool(target[2] > 12.5)
                 return
             self.held = False
+            self.released = opened
             self.slipped |= not opened
-            self.dropped |= bool(self.center[2] > 8)
-        if self.center[2] > 7.5:
+        floor = 7.5
+        if self.support and self.lifted:
+            target = self.support
+            if math.hypot(self.center[0]-target.x, self.center[1]-target.y) < 1:
+                floor += target.z
+        self.floor = floor
+        self.dropped |= bool(self.center[2] > floor + 0.5)
+        if self.center[2] > floor + 1e-8:
             flight = min(dt, (self.velocity[2] + math.sqrt(
-                self.velocity[2] ** 2 + 2 * G * (self.center[2] - 7.5))) / G)
+                self.velocity[2] ** 2 + 2 * G * (self.center[2] - floor))) / G)
             self.center += self.velocity * flight
             self.center[2] -= G * flight**2 / 2
             self.velocity[2] -= G * flight
-            if flight < dt or self.center[2] <= 7.5 + 1e-8:
-                self.center[2] = 7.5
+            if flight < dt or self.center[2] <= floor + 1e-8:
+                self.center[2] = floor
                 self.velocity.fill(0)
+        else:
+            self.center[2] = floor
+            self.velocity.fill(0)
 
 
 class Transfer:
@@ -131,7 +144,7 @@ class Transfer:
 
         brick = copy(self.advance(elapsed))
         if brick.held:
-            frame = rotation(2, angles[0] - 90)
+            frame = rotation(2, angles[0] - angles[4])
             brick.center = geometry(angles, self.cfg)[0][-1] + frame @ brick.offset
             brick.axes = frame @ brick.relative
         return brick

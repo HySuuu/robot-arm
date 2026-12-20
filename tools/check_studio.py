@@ -51,6 +51,12 @@ def main():
         assert app.data.history.rows
         app.theme()
         app.theme()
+        app.tabs.select(6)
+        root.update()
+        app.festival.demo()
+        assert app.festival.timer is not None and app.prop is not None
+        app.stop_all()
+        assert app.festival.timer is None and app.prop is None
         app.tabs.select(0)
         app.reset()
         root.update()
