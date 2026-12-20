@@ -52,12 +52,12 @@ def pose(cfg, block, height, gap, seconds):
 def route(cfg, source, target, previous=None):
     rows = [
         pose(cfg, source, 60, 87, 2.4),
-        pose(cfg, source, 1, 87, 1.3),
-        pose(cfg, source, 1, 75, 0.7),
+        pose(cfg, source, 3, 87, 1.3),
+        pose(cfg, source, 3, 75, 0.7),
         pose(cfg, source, 60, 75, 1.3),
         pose(cfg, target, 60, 75, 2.6),
-        pose(cfg, target, target.z + 17, 75, 1.3),
-        pose(cfg, target, target.z + 17, 87, 0.7),
+        pose(cfg, target, target.z + 19, 75, 1.3),
+        pose(cfg, target, target.z + 19, 87, 0.7),
         pose(cfg, target, 60, 87, 1.3),
     ]
     if previous is not None:

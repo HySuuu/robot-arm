@@ -26,7 +26,7 @@ def test_stl_assembly():
 def test_jaw_spacing(roll, grip):
     angles = [90, 90, 90, 90, roll, grip]
     parts, tip, width = assembly(angles, CFG)
-    np.testing.assert_allclose(tip, [120 + TOOL, 0, 249], atol=1e-5)
+    np.testing.assert_allclose(tip, [120 + TOOL, 0, 249.15], atol=1e-5)
     axis = rotation(0, roll - 90)[:, 1]
     front = parts["szczeka_przednia"].reshape(-1, 3)
     rear = parts["szczeka_tylna"].reshape(-1, 3)
@@ -51,7 +51,7 @@ def test_table_and_base():
 def test_cloud_and_render():
     xyz = reach(CFG.kinematics, tuple(tuple(pair) for pair in CFG.joint_limits[:4]))
     assert len(xyz) > 10000 and np.all(xyz[:, 2] >= 0)
-    assert np.max(np.linalg.norm(xyz - [0, 0, 109], axis=1)) <= 422.001
+    assert np.max(np.linalg.norm(xyz - [0, 0, 109.15], axis=1)) <= 422.001
     plain, _ = draw_model(CFG.rest_angles, CFG)
     cloud, _ = draw_model(CFG.rest_angles, CFG, cloud=True)
     assert cloud.shape == (640, 860, 3) and np.count_nonzero(plain != cloud) > 1000

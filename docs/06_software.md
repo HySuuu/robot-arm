@@ -105,3 +105,10 @@ Po utracie portu aplikacja okienkowa podejmuje próby połączenia w odstępach 
 - STOP w oknie oznacza żądanie zatrzymania. Protokół nie potwierdza fizycznego położenia. Uruchomienie Uno nadal ustawia pozycję spoczynkową przed READY.
 - Nagranie na żywo dzieli się na pliki po 9000 widocznych klatek (około 5 minut przy 30 FPS). Kolejne części otrzymują osobne nazwy i własny czas początkowy. Nagła utrata procesu może usunąć ostatnią niezapisaną część.
 - Opcja `--loop` wymaga okna. Przerwy w pliku NPZ są zachowywane, w trybie bez okna z USB host sprawdza port w czasie oczekiwania co najwyżej co 50 ms plus czas obsługi.
+
+## Rozszerzenie Q od etapu 26
+
+Po aktualizacji firmware ustawienie `serial.precise_angles: true` włącza ramki
+`<Q5500,6649,10480,3831,9000,14252>`. Sześć nieujemnych liczb całkowitych
+0–18000 oznacza setne stopnia. Sterownik obsługuje równolegle stary format.
+Odpowiedź POS nadal podaje całe stopnie. [Procedura i ograniczenia](15_prototyp.md).

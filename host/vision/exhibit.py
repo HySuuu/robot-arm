@@ -95,4 +95,4 @@ def pinch_preview(proc, raw, cfg):
     gap = g.w_min + (g.w_max - g.w_min) * float(np.clip((span - 0.1) / 1.1, 0, 1))
     angles = list(proc.angles)
     angles[5] = cfg.joints[5].clamp(gripper_mm_to_deg(gap, gripper_cfg=g))
-    return replace(proc, angles=angles, grip_mm=gap, packet=format_frame(angles, limits=cfg.joint_limits))
+    return replace(proc, angles=angles, grip_mm=gap, packet=format_frame(angles, limits=cfg.joint_limits, precise=cfg.serial.precise_angles))

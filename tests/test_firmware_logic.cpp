@@ -342,6 +342,21 @@ void testFsrDisabledWhenThresholdZero() {
 }  // namespace
 
 int main() {
+  {
+    ArmController arm;
+    arm.begin(0);
+    feedString(arm, "<Q5500,6649,10480,3831,9000,14252>", 10);
+    assert(near(arm.targetDeg(1), 66.49f, 0.001f));
+    assert(near(arm.targetDeg(5), 142.52f, 0.001f));
+    assert(feedString(arm, "<Q0,0,0,0,0,999999>", 20).hasMessage);
+    assert(near(arm.targetDeg(0), 55));
+    feedString(arm, "<S>", 30);
+    const float frozen = arm.targetDeg(0);
+    feedString(arm, "<Q18000,18000,18000,18000,18000,18000>", 40);
+    assert(arm.targetDeg(0) == frozen);
+    feedString(arm, "<R><Q18000,18000,18000,18000,18000,18000>", 50);
+    assert(arm.targetDeg(1) == 150);
+  }
   testPwmConversion();
   testInitialStateAndPositionQuery();
   testFrameValidationAndErrorHandling();

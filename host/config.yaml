@@ -84,13 +84,14 @@ serial:
   port: null
   baudrate: 115200
   send_hz: 30.0
+  precise_angles: false  # true dopiero po aktualizacji firmware (ramki Q)
   watchdog_ms: 500
 
 kinematics:
   l1_mm: 140.0
   l2_mm: 120.0
   z_shoulder_mm: 30.0
-  z_base_mm: 109.0      # wysokość osi barku nad stołem (BOX_H + LID_T + TT_Z + TT_T + Z_S z CAD)
+  z_base_mm: 109.15      # wysokość osi barku nad stołem (BOX_H + LID_T + TT_Z + TT_T + Z_S z CAD)
   l_tool_mm: 162.0      # GRIP_X + TIP w CAD
   simulation_ramp_s: 0.3  # założenie symulacji, a_max = v_max / czas
   r_range_mm: [110.0, 245.0]  # zakres wysięgu nadgarstka w trybie IK

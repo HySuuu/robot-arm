@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+import math
 import re
 import time
 
@@ -72,14 +73,18 @@ def parse_response(line: str, *, timestamp: float | None = None) -> SerialEvent 
 def format_frame(
     angles: Sequence[float],
     limits: Sequence[tuple[float, float]] | None = None,
+    *,
+    precise: bool = False,
 ) -> str:
-    """Formatuje 6 kątów jako ramkę ``<a0,a1,a2,a3,a4,a5>`` z przycięciem do limitów."""
-    if limits is not None:
-        if len(angles) != len(limits):
-            raise ValueError(f"Liczba kątów ({len(angles)}) różni się od liczby limitów ({len(limits)}).")
-        clamped = [
-            int(max(0, min(180, round(max(lo, min(hi, float(a))))))) for a, (lo, hi) in zip(angles, limits)
-        ]
-    else:
-        clamped = [int(max(0, min(180, round(float(a))))) for a in angles]
-    return "<" + ",".join(str(x) for x in clamped) + ">"
+    """Q oznacza setne stopnia. Starsze sterowniki używają całych stopni."""
+    if len(angles) != 6 or (limits is not None and len(limits) != 6):
+        raise ValueError("Oczekiwano sześciu osi.")
+    scale = 100 if precise else 1
+    fields = []
+    for i, angle in enumerate(angles):
+        lo, hi = limits[i] if limits is not None else (0, 180)
+        value = float(angle)
+        if not math.isfinite(value) or not 0 <= lo <= hi <= 180:
+            raise ValueError("Niepoprawny kąt lub zakres osi.")
+        fields.append(str(round(max(lo, min(hi, value)) * scale)))
+    return ("<Q" if precise else "<") + ",".join(fields) + ">"

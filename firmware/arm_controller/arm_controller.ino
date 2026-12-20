@@ -7,6 +7,7 @@
 //
 // Protokół (115200 8N1):
 //   <a0,a1,a2,a3,a4,a5>  – kąty kanałów 0–5 (całkowite 0–180, przycinane do limitów)
+//   <Q9000,7500,11000,9000,9000,9000> – setne stopnia (0..18000)
 //   <H>                  – płynny powrót do pozycji spoczynkowej (z chwytakiem)
 //   watchdog 500 ms      – powrót do spoczynku bez ruchu chwytaka (nie upuszcza klocka)
 //   <S> / <R>            – stop (zamroź i ignoruj kąty) / wznów

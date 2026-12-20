@@ -329,10 +329,12 @@ class ArmController {
       return;
     }
 
-    // Parsowanie dokładnie 6 całkowitych kątów: a0,a1,a2,a3,a4,a5 (0..180)
+    // Q: setne stopnia. Obie wersje używają tych samych limitów, STOP i FSR.
+    const bool precise = len > 0 && buf[0] == 'Q';
+    const int maximum = precise ? 18000 : 180;
     int parsed[arm_cfg::NUM_SERVOS];
     uint8_t fieldIdx = 0;
-    uint8_t pos = 0;
+    uint8_t pos = precise ? 1 : 0;
 
     while (pos < len) {
       if (fieldIdx >= arm_cfg::NUM_SERVOS) {
@@ -358,16 +360,13 @@ class ArmController {
 
       int val = 0;
       while (pos < len && buf[pos] >= '0' && buf[pos] <= '9') {
-        val = val * 10 + (buf[pos] - '0');
-        if (val > 1000) {
-          val = 1000;
+        const int digit = buf[pos] - '0';
+        if (val > (maximum - digit) / 10) {  // przed mnożeniem na AVR (int16)
+          setMsg_(resp, "ERR range");
+          return;
         }
+        val = val * 10 + digit;
         ++pos;
-      }
-
-      if (val > 180) {
-        setMsg_(resp, "ERR range");
-        return;
       }
 
       parsed[fieldIdx++] = val;
@@ -400,7 +399,7 @@ class ArmController {
     watchdogTriggered_ = false;
     for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
       const float clamped =
-          clampFloat(static_cast<float>(parsed[i]), cfg_.minDeg[i], cfg_.maxDeg[i]);
+          clampFloat(parsed[i] / (precise ? 100.0f : 1.0f), cfg_.minDeg[i], cfg_.maxDeg[i]);
       if (i == arm_cfg::GRIP_CHANNEL) {
         applyGripTarget_(clamped);
       } else {
