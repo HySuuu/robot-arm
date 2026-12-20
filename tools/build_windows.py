@@ -40,6 +40,7 @@ def main():
         raise SystemExit("Wymagany Windows i 64-bitowy Python.")
 
     def run(*args):
+        print(">>> python", *args, flush=True)
         subprocess.run([sys.executable, *args], cwd=ROOT, check=True)
 
     run("-m", "pip", "check")

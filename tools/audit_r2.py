@@ -61,6 +61,6 @@ def audit():
 
 if __name__ == "__main__":
     errors = list(audit())
-    print(f"Moduły Python • {len(modules())}, problemy • {len(errors)}")
+    print(f"Python modules: {len(modules())}, issues: {len(errors)}")
     if errors:
         raise SystemExit("\n".join(errors))
