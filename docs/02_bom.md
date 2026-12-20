@@ -30,7 +30,6 @@ Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys
 | Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe | ok. 1,5 m | przedłużki serw (kanały 3–5) |
 | Przewód 0,5 mm² (czerwony, czarny) | ok. 0,5 m | zasilanie serw przez wyłącznik |
 | Rezystor 10 kΩ | 1 | dzielnik FSR, A0 |
-| Zestaw śrub M3 (12, 25, 10, 6 mm) z nakrętkami | 1 | uszy serw, czopy, szczęki, pokrywa, Maker Uno |
 | Platforma: płaskownik 340 × 340 mm na 4 profilach 20 × 20 mm | 1 | podstawa (spawana) |
 | Opaski zaciskowe, guma/taśma antypoślizgowa | – | przewody, szczęki |
 
@@ -51,3 +50,9 @@ Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys
 | szczeka_tylna | 1 |
 | czop_lozysko | 1 |
 | czop | 2 |
+
+## Kontrola kompletacji po etapie 31
+
+[Lista do odhaczania](kompletacja.csv) zawiera też wkręty do uszu dwóch MG-90S.
+Zestaw M3 może pokryć pozycje z tabeli. Nie doliczaj go ponownie.
+[Kontrola długości i mocowań](16_odbior.md) poprzedza montaż.

@@ -1,0 +1,43 @@
+﻿Grupa;Pozycja;Potrzeba;Jednostka;Odebrano;Uwagi / kwota z BOM
+Zakupy;Serwo PowerHD LF-20MG, 20 kg·cm (bark, łokieć);2;szt.;;199,80 zł
+Zakupy;Serwo TowerPro MG946R, metalowa przekładnia (podstawa, nadgarstek);2;szt.;;138,00 zł
+Zakupy;Serwo MG-90S, metalowa przekładnia (obrót chwytaka, chwytak + zapas);3;szt.;;68,70 zł
+Zakupy;Sterownik serw Joy-IT Motorino ARD-Moto3 (PCA9685);1;szt.;;79,00 zł
+Zakupy;Cytron Maker Uno (zgodny z Arduino Uno);1;szt.;;37,90 zł
+Zakupy;Zasilacz impulsowy 5 V / 4 A, wtyk 5,5/2,1;1;szt.;;34,90 zł
+Zakupy;Wyłącznik IRS-201-1A;1;szt.;;2,90 zł
+Zakupy;Czujnik nacisku FSR Ø7,6 mm, 2 g–1,5 kg, długie wyprowadzenia (DNG-28671);1;szt.;;20,00 zł
+Zakupy;Łożysko 608-2RS 8×22×7;1;szt.;;9,62 zł
+Osprzęt;Kabel micro-USB z transmisją danych;1;;;do Maker Uno
+Osprzęt;Żywica epoksydowa 2-składnikowa;1;;;orczyki dużych serw
+Osprzęt;Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe;ok. 1,5 m;;;przedłużki serw (kanały 3–5)
+Osprzęt;Przewód 0,5 mm² (czerwony, czarny);ok. 0,5 m;;;zasilanie serw przez wyłącznik
+Osprzęt;Rezystor 10 kΩ;1;;;dzielnik FSR, A0
+Osprzęt;Platforma: płaskownik 340 × 340 mm na 4 profilach 20 × 20 mm;1;;;podstawa (spawana)
+Osprzęt;Opaski zaciskowe, guma/taśma antypoślizgowa;–;;;przewody, szczęki
+Druk;podstawa_dol.stl;1;szt.;;
+Druk;podstawa_pokrywa.stl;1;szt.;;
+Druk;obrotnica.stl;1;szt.;;
+Druk;ramie.stl;1;szt.;;
+Druk;przedramie.stl;1;szt.;;
+Druk;nadgarstek.stl;1;szt.;;
+Druk;chwytak_baza.stl;1;szt.;;
+Druk;zebatka.stl;1;szt.;;
+Druk;listwa_przednia.stl;1;szt.;;
+Druk;listwa_tylna.stl;1;szt.;;
+Druk;szczeka_przednia.stl;1;szt.;;
+Druk;szczeka_tylna.stl;1;szt.;;
+Druk;czop_lozysko.stl;1;szt.;;
+Druk;czop.stl;2;szt.;;
+Montaż;M3×6;4;szt.;;Uno
+Montaż;M3×10;8;szt.;;4 pokrywa + 4 szczęki
+Montaż;M3×12;16;szt.;;4 duże serwa
+Montaż;M3×25;3;szt.;;czopy
+Montaż;Nakrętka M3;19;szt.;;16 + 3
+Montaż;M4×12;4;szt.;;potwierdź długość
+Montaż;Nakrętka M4;4;szt.;;platforma
+Montaż;Podkładka M4;8;szt.;;po 2 na śrubę
+Montaż;Wkręt uszu MG-90S;4;szt.;;sprawdź zestawy
+Montaż;Orczyk ze śrubą centralną;6;szt.;;4 duże i 2 małe
+Montaż;Wkręt orczyka zębnika;2;szt.;;sprawdź zestaw
+Montaż;Wkręty dużych orczyków;wg orczyków;szt.;;ustal przed klejeniem

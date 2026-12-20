@@ -11,6 +11,7 @@ import cv2
 
 from host.runtime.session import Session
 from host.serial_link import list_serial_ports
+from host.ui.servo_panel import open_panel
 from host.vision.tracking import load_profile
 
 
@@ -86,6 +87,7 @@ class LivePanel:
             )
         self.extended = tk.BooleanVar(value=False)
         ttk.Checkbutton(self.settings, text="Gesty TFNiS • tylko podgląd", variable=self.extended).grid(row=7, column=0, columnspan=3)
+        ttk.Button(self.settings, text="Kalibracja serw…", command=lambda: open_panel(self)).grid(row=8,column=0,columnspan=3,sticky="ew")
         self.start_bar = ttk.Frame(panel)
         self.start_bar.pack(fill="x", pady=5)
         for label, hardware in [("Podgląd", False), ("Połącz z Uno", True)]:

@@ -4,6 +4,7 @@ import tkinter as tk
 from types import SimpleNamespace
 
 from host.studio import Studio
+from host.ui.servo_panel import open_panel
 
 
 def main():
@@ -14,6 +15,10 @@ def main():
         app = Studio(root)
         root.update()
         assert app.stl.get() and app.image.shape == (640, 860, 3)
+        profile = open_panel(app.live)
+        root.update()
+        assert profile.winfo_exists()
+        profile.destroy()
         app.step()
         assert 0 < app.progress.get() < 1
         app.seek(SimpleNamespace(x=50, widget=SimpleNamespace(winfo_width=lambda: 100)))
