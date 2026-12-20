@@ -39,6 +39,8 @@ class Brick:
         self.previous_gap = None
         self.offset = None
         self.support = None
+        self.restitution = 0.0
+        self.impacts = 0
         self.released = False
         self.floor = 7.5
 
@@ -105,11 +107,13 @@ class Brick:
         floor = 7.5
         if self.support and self.lifted:
             target = self.support
-            if math.hypot(self.center[0]-target.x, self.center[1]-target.y) < 1:
+            if callable(target):
+                floor += target(self.center, self.axes)
+            elif math.hypot(self.center[0]-target.x, self.center[1]-target.y) < 1:
                 floor += target.z
         self.floor = floor
         self.dropped |= bool(self.center[2] > floor + 0.5)
-        if self.center[2] > floor + 1e-8:
+        if self.center[2] > floor + 1e-8 or self.velocity[2] > 0:
             flight = min(dt, (self.velocity[2] + math.sqrt(
                 self.velocity[2] ** 2 + 2 * G * (self.center[2] - floor))) / G)
             self.center += self.velocity * flight
@@ -117,7 +121,11 @@ class Brick:
             self.velocity[2] -= G * flight
             if flight < dt or self.center[2] <= floor + 1e-8:
                 self.center[2] = floor
+                rebound = -self.velocity[2] * self.restitution
+                self.impacts += 1
                 self.velocity.fill(0)
+                if rebound > G * dt / 2:
+                    self.velocity[2] = rebound
         else:
             self.center[2] = floor
             self.velocity.fill(0)

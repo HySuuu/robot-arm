@@ -23,7 +23,7 @@ def main():
         target = slot(i)
         if np.abs(target.obstacle().mesh()[:, :, :2]).max() > 170:
             raise RuntimeError("Poza płytą")
-        lift = Lift(cfg, feeder(), target, previous)
+        lift = Lift(cfg, feeder(), target, previous, placed.copy())
         for t, _ in checkpoints(lift.rows):
             angles, brick = lift.frame(t)
             parts = assembly(angles, cfg)[0]
@@ -33,6 +33,10 @@ def main():
             count += 1
         if not lift.success():
             raise RuntimeError(f"Nieudana próba {i+1}")
+        reserve = lift.stability(placed)
+        if reserve <= 0:
+            raise RuntimeError(f"Niestabilna warstwa przy klocku {i+1}")
+        print(f"Klocek {i+1}, margines {reserve:.2f} mm, kontakty z podłożem {lift.sim.brick.impacts}")
         seconds += lift.duration
         previous = lift.rows[-1]
         placed.append(target.obstacle())

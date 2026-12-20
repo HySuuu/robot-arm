@@ -9,6 +9,7 @@ from host.ik import solve_tip_2d
 from host.simulation.assembly import rotation
 from host.simulation.physics import Transfer
 from host.simulation.show import plan, sample
+from host.simulation.stability import contact, margin
 from host.simulation.workbench import Obstacle
 
 
@@ -66,7 +67,7 @@ def route(cfg, source, target, previous=None):
 
 
 class Lift:
-    def __init__(self, cfg, source, target, previous=None):
+    def __init__(self, cfg, source, target, previous=None, placed=None):
         self.target = target
         self.rows = route(cfg, source, target, previous)
         self.duration = sum(row[0] for row in self.rows[1:])
@@ -74,12 +75,28 @@ class Lift:
         brick = self.sim.brick
         brick.center = np.array([source.x, source.y, 7.5])
         brick.axes = rotation(2, source.yaw - 90)
-        brick.support = target
+        if placed is None:
+            brick.support = target
+        else:
+
+            def floor(center, axes):
+                yaw = math.degrees(math.atan2(axes[1, 1], axes[0, 1]))
+                block = Block(*center[:2], yaw)
+                return max((b.z + 15 for b in placed if contact(block, b) is not None), default=0)
+
+            brick.support = floor
+        brick.restitution = 0.2
 
     def frame(self, elapsed):
         t = min(self.duration, elapsed)
         angles = sample(self.rows, t)[1]
         return angles, self.sim.view(t, angles)
+
+    def stability(self, placed):
+        b = self.sim.brick
+        yaw = math.degrees(math.atan2(b.axes[1, 1], b.axes[0, 1]))
+        landed = Block(*b.center[:2], yaw, self.target.z)
+        return margin([*placed, landed])
 
     def success(self):
         brick = self.sim.brick
@@ -88,6 +105,8 @@ class Lift:
             brick.lifted
             and brick.released
             and not brick.held
+            and brick.impacts > 0
+            and not brick.velocity.any()
             and np.linalg.norm(brick.center - [t.x, t.y, t.z + 7.5]) < 0.5
             and abs(brick.axes[:, 1] @ rotation(2, t.yaw)[:, 0]) > 0.999
         )

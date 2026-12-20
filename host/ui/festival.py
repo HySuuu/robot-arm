@@ -152,7 +152,7 @@ class Festival:
 
     def begin(self, previous):
         i = len(self.placed)
-        self.lift = Lift(self.app.cfg, self.sources[i], slot(i), previous)
+        self.lift = Lift(self.app.cfg, self.sources[i], slot(i), previous, self.placed.copy())
         self.app.objects = self.placed.copy()
         if not self.demo_mode:
             self.app.objects.extend(b.obstacle() for b in self.sources[i + 1 :])
@@ -188,12 +188,16 @@ class Festival:
             self.timer = app.root.after(25, self.tick)
         elif not self.lift.success():
             self.info.set("Próba nieudana. Sprawdź położenie klocka." + suffix)
+        elif self.lift.stability(self.placed) <= 0:
+            self.warned = True
+            self.info.set("Przerwano • niestabilna warstwa lub nakładanie klocków")
         else:
+            reserve = self.lift.stability(self.placed)
             self.placed.append(slot(i).obstacle())
             if len(self.placed) < len(self.sources):
                 self.timer = app.root.after(150, lambda: self.begin(self.lift.rows[-1]))
             else:
-                self.info.set(f"Ułożono {len(self.placed)} • symulacja" + suffix)
+                self.info.set(f"Ułożono {len(self.placed)} • podparcie {reserve:.1f} mm" + suffix)
                 if self.demo_mode and self.loop.get() and not self.warned:
                     self.timer = app.root.after(2200, self.demo)
 

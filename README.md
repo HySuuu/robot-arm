@@ -171,3 +171,8 @@ Historia zmian: [CHANGELOG.md](CHANGELOG.md).
 
 [Kontrola wydruków, protokół Q, testy ruchu i obciążenia](docs/15_prototyp.md).
 Domyślnie obowiązuje dotychczasowy protokół. Demonstracja wieży pozostaje offline.
+
+## Etapy 29–32
+
+Zacznij od [odbioru prototypu](docs/16_odbior.md) oraz [karty kompletacji](docs/kompletacja.csv).
+Kalibracja serw w zakładce USB tworzy osobny profil bez sterowania sprzętem.

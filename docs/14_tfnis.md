@@ -50,6 +50,6 @@ Po czwartym kliknięciu Studio prostuje obraz i numeruje wyniki. Sprawdź listę
 
 **Ułóż wykryte** symuluje przenoszenie od 1 do 9 rozpoznanych klocków w kolejności rosnącego Y. Umieszczaj obiekty w zasięgu, z dala od podstawy i docelowej wieży przy X ≈ 115 mm, Y ≈ 115 mm. Niewykonalna pozycja kończy planowanie z komunikatem. Program ostrzega o kolizjach w widocznych klatkach. Nie wyszukuje objazdów.
 
-Demo używa wirtualnego podajnika. Chwyt za czoła, obrót osi chwytaka i ruch końcówki są obliczane dla kolejnych pozycji. Aby szczęki ominęły sąsiednie klocki, symulacja zwalnia klocek 16 mm nad miejscem odkładania. Model zakłada płaskie podparcie w celu i zatrzymanie bez odbicia. Nie rozwiązuje dynamiki przewracania całej wieży. Wynik pokazuje realizację planu w modelu. Nie potwierdza stabilności fizycznej konstrukcji.
+Demo używa wirtualnego podajnika. Chwyt za czoła, obrót osi chwytaka i ruch końcówki są obliczane dla kolejnych pozycji. Aby szczęki ominęły sąsiednie klocki, symulacja zwalnia klocek 16 mm nad miejscem odkładania. Model oblicza podparcie z rzutów ułożonych klocków i symuluje pionowe odbicie. Po odłożeniu sprawdza margines stabilności zgodnie z dokumentem 16. Nie rozwiązuje dynamiki przewracania całej wieży. Wynik pokazuje realizację planu w modelu. Nie potwierdza stabilności fizycznej konstrukcji.
 
 Automatyczne układanie jest wyłącznie symulacją. Program nie przesyła tej trajektorii do Arduino. Fizyczne próby wymagają osobnego sprawdzenia według instrukcji stanowiska.
