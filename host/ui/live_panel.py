@@ -168,7 +168,8 @@ class LivePanel:
         self.app.stream = None
         self.app.trail.clear()
         self.app.tabs.tab(0, state="disabled")
-        self.app.tabs.tab(2, state="disabled")
+        for idx in (2, 3, 4):
+            self.app.tabs.tab(idx, state="disabled")
         self.settings.pack_forget()
         self.start_bar.pack_forget()
         self.info.set("Uruchamianie…")
@@ -216,7 +217,8 @@ class LivePanel:
                 self.app.root.destroy()
                 return
             self.app.tabs.tab(0, state="normal")
-            self.app.tabs.tab(2, state="normal")
+            for idx in (2, 3, 4):
+                self.app.tabs.tab(idx, state="normal")
             self.corners.pack_forget()
             self.info.set(session.error or "Sesja zakończona")
             if self.calibration and not session.error and session.saved:
@@ -229,6 +231,9 @@ class LivePanel:
             self.settings.pack(fill="x", before=self.stop_button)
             self.start_bar.pack(fill="x", pady=5, before=self.stop_button)
             self.app.status.set("Koniec sesji")
+            self.app.data.history.events.append(session.error or "Koniec sesji")
+            self.app.summary.set("OFFLINE • Koniec sesji")
+            self.app.data.refresh()
             return
         self.app.root.after(40, self.poll)
         sample = session.latest
@@ -260,3 +265,7 @@ class LivePanel:
         )
         self.app.record()
         self.app.draw()
+        self.app.data.history.add(angles, state, self.app.warning.get() if self.app.has_warning else "",
+                                  stopped, fps, status)
+        if self.app.tabs.select() == str(self.app.data.panel):
+            self.app.data.refresh()

@@ -8,7 +8,7 @@ Z katalogu projektu uruchom `python -m host.studio`. Wymagane są Python 3.11 lu
 2. Sześć suwaków porusza wyłącznie modelem. Przeciąganie myszą obraca widok. Kółko lub przyciski − i + zmieniają powiększenie STL. Przycisk widoku domyślnego przywraca kamerę. Opcja STL przełącza między złożeniem i schematem. PNG zapisuje aktualny widok modelu.
 3. **Zasięg** włącza chmurę próbek środka końca szczęk powyżej płaszczyzny stołu. Włącz też **Ślad**, aby porównać ostatnie 180 pozycji z zasięgiem. Próbki uwzględniają limity przegubów, lecz nie odrzucają kolizji własnych. Nie stanowią mapy dopuszczalnych trajektorii.
 
-## Kamera i USB
+## USB • kamera i sterowanie
 
 - Zacznij od **Podglądu**. Wymaga [modelu MediaPipe](../models/README.md) i kamery. Tryb ten nie otwiera portu. Wybierz indeks kamery, stronę dłoni, czułość, współczynnik EMA i martwą strefę. Studio zapamiętuje te pola w pliku ~/.robot-arm-studio.json. Port zawsze wybierasz ręcznie.
 - **Kalibruj** uruchamia kamerę bez USB. Wybierz nową nazwę JSON. Po stabilnym wykryciu dłoni ustaw nadgarstek w lewym górnym rogu i użyj przycisku 1, potem w prawym dolnym i użyj 2. Po zapisie Studio wybiera nowy profil. Przycisk profilu wczytuje także pliki z [etapu 7](10_sterowanie.md).

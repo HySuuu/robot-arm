@@ -167,6 +167,16 @@ def split_depth(triangles, palette, step):
     return np.concatenate([x for x, _ in batches]), np.concatenate([y for _, y in batches])
 
 
+def risks(parts, items, brick=None):
+    pairs = contacts(parts)
+    for i, obj in enumerate(items, 1):
+        name = f"SC{i}"
+        pairs.extend(box_contacts(parts, obj.box, name))
+        if brick is not None and overlap(brick, obj.box):
+            pairs.append(("klocek", name))
+    return pairs
+
+
 def draw_model(
     angles,
     cfg,
@@ -179,9 +189,10 @@ def draw_model(
     wires=True,
     focus=False,
     prop=None,
+    objects=(),
 ):
     parts, tip, width = assembly(angles, cfg)
-    pairs = contacts(parts)
+    pairs = risks(parts, objects, getattr(prop, "box", None))
     if hasattr(prop, "box"):
         pairs.extend(box_contacts(parts, prop.box, "klocek", pads=True))
     danger = {p for pair in pairs for p in pair}
@@ -213,6 +224,8 @@ def draw_model(
         cv2.polylines(img, [project(trail)[:, :2].astype(np.int32)], False, (150, 178, 45), 2)
     faces, colors = [], []
     extras = hardware(parts.frames, wires) if equipment else {}
+    for i, obj in enumerate(objects, 1):
+        extras[f"SC{i}"] = (obj.mesh(), (218, 154, 82))
     if prop is not None:
         extras = {**extras, "klocek": (prop(tip, parts.frames[2]), (64, 170, 248))}
     for name, tri in list(parts.items()) + [(key, val[0]) for key, val in extras.items()]:

@@ -4,7 +4,7 @@ from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from host.simulation.assembly import assembly, contacts
+from host.simulation.assembly import assembly, risks
 from host.simulation.collision import checkpoints
 from host.simulation.physics import Material, Transfer
 from host.simulation.show import Stats, jenga, plan, read_moves, release_early, sample, validate
@@ -111,7 +111,7 @@ class ShowPanel:
                         self.info.set("Bez ostrzeżeń w próbkach co maks. 3° • kontrola orientacyjna")
                         return
                     count, (time, angles) = point
-                    pairs = contacts(assembly(angles, self.app.cfg)[0])
+                    pairs = risks(assembly(angles, self.app.cfg)[0], self.app.objects)
                     if pairs:
                         self.info.set(f"Ryzyko przy {time:.2f} s • " + " / ".join(pairs[0]))
                         return

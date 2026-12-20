@@ -150,7 +150,7 @@ def test_studio_navigation_without_display(monkeypatch):
 
     for key in ["DoubleVar", "BooleanVar", "StringVar"]:
         monkeypatch.setattr(studio.tk, key, Variable)
-    for key in ["Button", "PhotoImage", "Label", "Listbox"]:
+    for key in ["Button", "PhotoImage", "Label", "Listbox", "Canvas"]:
         monkeypatch.setattr(studio.tk, key, Mock())
     for key in [
         "Frame",
@@ -167,6 +167,7 @@ def test_studio_navigation_without_display(monkeypatch):
     ]:
         monkeypatch.setattr(studio.ttk, key, Mock())
     root = Mock()
+    root.winfo_screenheight.return_value = 768
     root.winfo_screenwidth.return_value = 1366
     studio.ttk.Style.return_value.theme_names.return_value = []
     app = studio.Studio(root)

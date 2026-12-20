@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Etapy 17–20 • Studio
+
+[Instrukcja Studio](docs/13_studio.md) obejmuje nowy pasek STOP i widoki, edytor przeszkód, programowanie sekwencji offline, import gestów i diagnostykę CSV/JSON.
+
 ## Etapy 15–16 • Kolizje i chwyt Jengi
 
 W zakładce **Pokaz** wybierz zwykły chwyt, słaby chwyt albo upuszczenie i uruchom próbę 25 lub 75 mm. Przycisk **Sprawdź trasę JSON** wyszukuje możliwe kolizje w sekwencji użytkownika. [Zasady i ograniczenia symulacji](docs/12_pokaz.md).
@@ -19,7 +23,7 @@ Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie równie�
 
 ## Etapy 8–10 • Studio
 
-Uruchom `python -m host.studio`. Zakładka **Symulator** składa 14 modeli STL, pokazuje zasięg i wyróżnia możliwe kolizje. Zakładka **Kamera i USB** umożliwia podgląd, kalibrację i jawne połączenie z Uno. [Instrukcja, interpretacja POS i ograniczenia detekcji](docs/11_studio.md).
+Uruchom `python -m host.studio`. Zakładka **Symulator** składa 14 modeli STL, pokazuje zasięg i wyróżnia możliwe kolizje. Zakładka **USB** umożliwia podgląd, kalibrację i jawne połączenie z Uno. [Instrukcja, interpretacja POS i ograniczenia detekcji](docs/11_studio.md).
 
 ### Prezentacja bez sprzętu
 
