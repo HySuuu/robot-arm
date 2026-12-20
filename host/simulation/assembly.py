@@ -8,6 +8,7 @@ import numpy as np
 
 from host.config.models import MOUNT_MM, TOOL_MM
 from host.ik import forward_kinematics_from_servos
+from host.simulation.collision import box_contacts
 from host.simulation.hardware_view import hardware
 
 STL = Path(__file__).resolve().parents[2] / "hardware/stl"
@@ -181,6 +182,8 @@ def draw_model(
 ):
     parts, tip, width = assembly(angles, cfg)
     pairs = contacts(parts)
+    if hasattr(prop, "box"):
+        pairs.extend(box_contacts(parts, prop.box, "klocek", pads=True))
     danger = {p for pair in pairs for p in pair}
     a, e = np.radians([azimuth, elevation])
     x = np.array([np.cos(a), np.sin(a), 0])

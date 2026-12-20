@@ -5,7 +5,8 @@ import pytest
 
 from host.config import load_config
 from host.simulation.assembly import assembly, draw_model
-from host.simulation.show import Stats, block, jenga, read_moves, sample, validate
+from host.simulation.physics import Transfer
+from host.simulation.show import Stats, jenga, read_moves, sample, validate
 
 
 @pytest.mark.parametrize("width", [25, 75])
@@ -14,10 +15,12 @@ def test_transfer(width, reverse):
     cfg = load_config()
     rows = jenga(cfg, reverse, width)
     centers = []
+    simulation = Transfer(rows, cfg, width)
     for phase, row in enumerate(rows):
         angles = row[1:]
         parts, tip, gap = assembly(angles, cfg)
-        brick = block(phase + 1, angles, rows, width, tip, parts.frames[2])
+        state = simulation.advance(sum(r[0] for r in rows[1:phase + 1]))
+        brick = state(tip, parts.frames[2])
         centers.append(brick.mean((0, 1)))
         assert brick[:, :, 2].min() >= -1e-6
         if phase in (2, 3, 4, 5):
@@ -25,6 +28,7 @@ def test_transfer(width, reverse):
         if phase == 3:
             image, _ = draw_model(angles, cfg, prop=lambda t, a, b=brick: b)
             assert image.shape == (640, 860, 3)
+    assert state.placed(rows[-1][1])
     assert np.allclose(centers[0], centers[2])
     assert np.allclose(centers[5], centers[-1])
     assert centers[0][1] * centers[-1][1] < 0

@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Etapy 15–16 • Kolizje i chwyt Jengi
+
+W zakładce **Pokaz** wybierz zwykły chwyt, słaby chwyt albo upuszczenie i uruchom próbę 25 lub 75 mm. Przycisk **Sprawdź trasę JSON** wyszukuje możliwe kolizje w sekwencji użytkownika. [Zasady i ograniczenia symulacji](docs/12_pokaz.md).
+
 ## Etapy 13–14
 
 - Wspólna długość narzędzia 162 mm w widokach i obliczeniach. Cel końcówki w pokazie Jengi.
