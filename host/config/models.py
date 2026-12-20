@@ -80,6 +80,7 @@ class SerialConfig:
     baudrate: int = 115200
     send_hz: float = 30.0
     watchdog_ms: int = 500
+    precise_angles: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,7 @@ class KinematicsConfig:
     l1_mm: float = 140.0
     l2_mm: float = 120.0
     z_shoulder_mm: float = 30.0
-    z_base_mm: float = 109.0
+    z_base_mm: float = 109.15
     l_tool_mm: float = TOOL_MM
     r_range_mm: tuple[float, float] = (110.0, 245.0)
     z_range_mm: tuple[float, float] = (40.0, 240.0)

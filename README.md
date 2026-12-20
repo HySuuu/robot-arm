@@ -166,3 +166,8 @@ Przed pokazem uruchom `python -m tools.diagnostics --model`. Szczegóły testów
 | Pokaz z Jengą | – |
 
 Historia zmian: [CHANGELOG.md](CHANGELOG.md).
+
+## Etapy 25–28
+
+[Kontrola wydruków, protokół Q, testy ruchu i obciążenia](docs/15_prototyp.md).
+Domyślnie obowiązuje dotychczasowy protokół. Demonstracja wieży pozostaje offline.

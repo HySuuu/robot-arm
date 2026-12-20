@@ -94,7 +94,7 @@ class LandmarkProcessor:
             angles = self.angle_filter.update(raw_angles)
         else:
             angles = self.cfg.clamp_angles(raw_angles)
-        packet = format_frame(angles, limits=self.cfg.joint_limits)
+        packet = format_frame(angles, limits=self.cfg.joint_limits, precise=self.cfg.serial.precise_angles)
         return ProcessResult(
             raw_angles=raw_angles,
             angles=angles,

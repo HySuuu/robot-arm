@@ -162,6 +162,7 @@ def _parse_serial(raw: dict[str, Any]) -> SerialConfig:
     s_def = SerialConfig()
     port_val = raw_s.get("port", s_def.port)
     return SerialConfig(
+        precise_angles=_as_bool(raw_s.get("precise_angles", False), "serial.precise_angles"),
         port=None if port_val is None else str(port_val),
         baudrate=_as_int(raw_s.get("baudrate", s_def.baudrate), "serial.baudrate"),
         send_hz=float(raw_s.get("send_hz", s_def.send_hz)),

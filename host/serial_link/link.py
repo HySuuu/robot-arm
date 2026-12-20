@@ -25,11 +25,13 @@ class SerialLink:
         port: str | None = None,
         baudrate: int = 115200,
         *,
+        precise: bool = False,
         ready_timeout: float = 5.0,
         limits: Sequence[tuple[float, float]] | None = None,
         serial_factory: Callable[[str, int, float], SerialPortLike] | None = None,
         ports_provider: Callable[[], Sequence[Any]] | None = None,
     ) -> None:
+        self.precise = precise
         self.requested_port = port
         self.port_name: str | None = None
         self.baudrate = int(baudrate)
@@ -71,6 +73,7 @@ class SerialLink:
             baudrate=eff_baud,
             ready_timeout=ready_timeout,
             limits=cfg.joint_limits,
+            precise=cfg.serial.precise_angles,
             serial_factory=serial_factory,
             ports_provider=ports_provider,
         )
@@ -212,7 +215,7 @@ class SerialLink:
     ) -> bool:
         """Przycina 6 kątów do limitów i wysyła ramkę ``<a0,a1,a2,a3,a4,a5>``."""
         eff_limits = self.limits if limits is None else limits
-        return self.send_frame(format_frame(angles, limits=eff_limits))
+        return self.send_frame(format_frame(angles, limits=eff_limits, precise=self.precise))
 
     def send_home(self) -> bool:
         """Wysyła komendę powrotu do pozycji spoczynkowej ``<H>``."""
