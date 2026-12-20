@@ -22,3 +22,11 @@ JSON zawiera 2–200 wierszy w formacie [sekundy, podstawa, bark, łokieć, nadg
 ## Wydanie Windows
 
 GitHub Actions → Studio Windows uruchamia się po pushu na main, po tagu studio-v* lub ręcznie. Pobierz artefakt Studio-Windows po przejściu testu RobotArm.exe --check. Porównaj wynik Get-FileHash RobotArm-Windows.zip z plikiem .sha256. Przed pokazem sprawdź rozpakowaną paczkę na docelowym laptopie. Model hand_landmarker.task nie jest dołączony. Dla kamery dodaj go do models w katalogu roboczym zgodnie z models/README.md w źródłach.
+
+## Limity ruchu w pokazie offline
+
+Przy starcie Studio planuje każdy odcinek od spoczynku do spoczynku. Dla każdej osi oblicza minimalny czas z profilu 3t² − 2t³. Dla zmiany kąta D (wartość bezwzględna) czas musi wynosić co najmniej 1,5 D / V oraz √(6 D / A). Wszystkie osie kończą odcinek jednocześnie. Program zachowuje dłuższy czas użytkownika. Przy korekcie pokazuje liczbę wydłużonych odcinków i czas całego planu. Zapis JSON zachowuje czasy użytkownika.
+
+V pochodzi z firmware.max_speed_deg_s. A = V / kinematics.simulation_ramp_s. Domyślne 0,3 s to założenie symulacji, które wymaga pomiaru na sprzęcie. Przykładowo obrót podstawy 55° → 125° zadany w 0,1 s zajmie około 1,025 s przy V = 120°/s i A = 400°/s².
+
+Plan dotyczy zakładki Pokaz. Pierwsza pozycja jest ustawiana od razu. Suwaki, odtwarzanie nagrań dłoni, sterowanie USB i firmware zachowują dotychczasowe działanie. Limity nie potwierdzają braku kolizji ani osiągów mechaniki pod obciążeniem.

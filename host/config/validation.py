@@ -68,6 +68,10 @@ def validate_config(cfg: AppConfig) -> None:
     if cfg.kinematics.l1_mm <= 0 or cfg.kinematics.l2_mm <= 0:
         raise ValueError("Długości członów kinematics.l1_mm i l2_mm muszą być dodatnie.")
     k = cfg.kinematics
+    if not all(map(math.isfinite, (k.l1_mm, k.l2_mm, k.l_tool_mm, k.z_base_mm))):
+        raise ValueError("Wymiary ramienia muszą być skończone.")
+    if not 0.01 <= k.simulation_ramp_s <= 60:
+        raise ValueError("kinematics.simulation_ramp_s musi należeć do zakresu 0,01–60 s.")
     if k.l_tool_mm < 0 or k.z_base_mm < 0:
         raise ValueError("kinematics.l_tool_mm i z_base_mm nie mogą być ujemne.")
     if k.r_range_mm[0] <= 0 or k.r_range_mm[0] >= k.r_range_mm[1]:
@@ -80,7 +84,7 @@ def validate_config(cfg: AppConfig) -> None:
     fw = cfg.firmware
     if fw.startup_delay_ms < 0 or fw.loop_dt_ms <= 0:
         raise ValueError("firmware.startup_delay_ms >= 0 i firmware.loop_dt_ms > 0 są wymagane.")
-    if len(fw.max_speed_deg_s) != NUM_JOINTS or any(s <= 0 for s in fw.max_speed_deg_s):
+    if len(fw.max_speed_deg_s) != NUM_JOINTS or any(not math.isfinite(s) or s <= 0 for s in fw.max_speed_deg_s):
         raise ValueError(f"firmware.max_speed_deg_s musi mieć {NUM_JOINTS} dodatnich wartości.")
     if len(fw.pulse_min_us) != NUM_JOINTS or len(fw.pulse_max_us) != NUM_JOINTS:
         raise ValueError(f"firmware.pulse_min_us i pulse_max_us muszą mieć po {NUM_JOINTS} wartości.")

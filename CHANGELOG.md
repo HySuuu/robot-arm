@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Etapy 13–14
+
+- Wspólna długość narzędzia 162 mm w widokach i obliczeniach. Cel końcówki w pokazie Jengi.
+- Synchronizacja sześciu osi w pokazie offline z ograniczeniem prędkości i przyspieszenia.
+- Ślad końcówki obliczany bez ponownego montażu siatek STL.
+
 ## Refaktoryzacja po etapach 11–12
 
 - Podział programu na pakiety opisane w README i wydzielenie konfiguracji sterownika Arduino.

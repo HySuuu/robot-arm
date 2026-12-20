@@ -177,6 +177,7 @@ def _parse_kinematics(raw: dict[str, Any]) -> KinematicsConfig:
         l2_mm=float(raw_k.get("l2_mm", k_def.l2_mm)),
         z_shoulder_mm=float(raw_k.get("z_shoulder_mm", k_def.z_shoulder_mm)),
         z_base_mm=float(raw_k.get("z_base_mm", k_def.z_base_mm)),
+        simulation_ramp_s=float(raw_k.get("simulation_ramp_s", k_def.simulation_ramp_s)),
         l_tool_mm=float(raw_k.get("l_tool_mm", k_def.l_tool_mm)),
         r_range_mm=_parse_pair(raw_k.get("r_range_mm", k_def.r_range_mm), "kinematics.r_range_mm"),
         z_range_mm=_parse_pair(raw_k.get("z_range_mm", k_def.z_range_mm), "kinematics.z_range_mm"),

@@ -6,12 +6,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from host.config.models import MOUNT_MM, TOOL_MM
 from host.ik import forward_kinematics_from_servos
 from host.simulation.hardware_view import hardware
 
 STL = Path(__file__).resolve().parents[2] / "hardware/stl"
 # Odległość od osi nadgarstka do końca szczęk według GRIP_X + TIP.
-TOOL = 60 + 102
+TOOL = TOOL_MM
 
 
 def rotation(axis, angle):
@@ -61,6 +62,8 @@ def overlap(first, second):
 
 
 def assembly(angles, cfg):
+    if cfg.kinematics.l_tool_mm != TOOL_MM:
+        raise ValueError("Dołączone STL wymagają kinematics.l_tool_mm = 162 mm.")
     pose = forward_kinematics_from_servos(angles, cfg.kinematics)
     base = rotation(2, angles[0] - 90)
     g = cfg.gripper
@@ -89,7 +92,7 @@ def assembly(angles, cfg):
         add(name, origin, axes, [0, 0, -17])
         add("czop_lozysko" if i == 0 else "czop", origin, axes, [0, -40.8, 0], rotation(0, -90), f"czop{i}")
     gripper = axes @ rotation(0, angles[4] - 90)
-    mount = origin + gripper[:, 0] * 60
+    mount = origin + gripper[:, 0] * MOUNT_MM
     add("chwytak_baza", mount, gripper, [0, 0, -7])
     add("zebatka", mount, gripper, [32, 0, 9], rotation(2, -np.degrees(shift / 15)))
     add("listwa_przednia", mount, gripper, [0, -shift, 21], rotation(0, 180))
@@ -97,7 +100,7 @@ def assembly(angles, cfg):
     for sign, suffix in [(-1, "przednia"), (1, "tylna")]:
         add("szczeka_" + suffix, mount, gripper, [0, sign * (shift + 10.5), 0], rotation(0, sign * 90))
     parts.frames = base, links, gripper, gripper @ rotation(2, -np.degrees(shift / 15))
-    return parts, mount + gripper[:, 0] * 102, width
+    return parts, origin + gripper[:, 0] * cfg.kinematics.l_tool_mm, width
 
 
 def contacts(parts):
@@ -140,8 +143,8 @@ def reach(cfg_kin, limits):
     a = np.radians((a - k.shoulder_zero_deg) / k.shoulder_sign)
     b = a + np.radians((b - k.elbow_zero_deg) / k.elbow_sign)
     c = b + np.radians((c - k.wrist_zero_deg) / k.wrist_sign)
-    r = k.l1_mm * np.cos(a) + k.l2_mm * np.cos(b) + TOOL * np.cos(c)
-    z = k.z_base_mm + k.l1_mm * np.sin(a) + k.l2_mm * np.sin(b) + TOOL * np.sin(c)
+    r = k.l1_mm * np.cos(a) + k.l2_mm * np.cos(b) + k.l_tool_mm * np.cos(c)
+    z = k.z_base_mm + k.l1_mm * np.sin(a) + k.l2_mm * np.sin(b) + k.l_tool_mm * np.sin(c)
     return np.stack((r * np.cos(yaw), r * np.sin(yaw), z), axis=-1)[z >= 0]
 
 

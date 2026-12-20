@@ -4,6 +4,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from host.config.models import MOUNT_MM
+
 STEEL = (132, 115, 98)
 DARK = (63, 49, 39)
 SILVER = (229, 222, 209)
@@ -161,7 +163,7 @@ def hardware(frames, wires=True):
     roll = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0]])
     wrist, axes = links[2]
     exits.append(drive(4, wrist + 48 * axes[:, 0], axes @ roll, "MG90S", grip @ roll))
-    mount = wrist + 60 * axes[:, 0]
+    mount = wrist + MOUNT_MM * axes[:, 0]
     exits.append(drive(5, mount + grip @ [32, 0, -3], grip, "MG90S", gear))
     if wires:
         shoulder, arm = links[0]

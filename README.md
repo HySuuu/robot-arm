@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Etapy 13–14 • Geometria i planowanie ruchu
+
+Końcówka chwytaka jest oddalona od osi nadgarstka o 162 mm. Własne konfiguracje z wartością 95 mm wymagają aktualizacji dla dołączonych STL. Zakładka [Pokaz](docs/12_pokaz.md) dopasowuje czas każdego ruchu do limitów wszystkich osi.
+
 ## Etapy 11–12 • [Pokaz TFNiS i wydanie Windows](docs/12_pokaz.md)
 
 Uruchom `python -m host.studio` i wybierz **Pokaz**. Symulacja Jengi, własne sekwencje JSON i statystyki działają offline.
