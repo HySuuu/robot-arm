@@ -29,6 +29,7 @@ jobs:
         timeout-minutes: 5
         run: |
           Copy-Item docs/12_pokaz.md dist/RobotArm/INSTRUKCJA.md
+          Copy-Item docs/13_studio.md dist/RobotArm/STUDIO.md
           Push-Location dist/RobotArm
           $p = Start-Process .\RobotArm.exe -ArgumentList '--check' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Test EXE nie przeszedł" }

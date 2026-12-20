@@ -14,7 +14,9 @@ from host.simulation.playback import sequence
 from host.simulation.scene import geometry, render
 from host.ui.live_panel import LivePanel
 from host.ui.show_panel import ShowPanel
+from host.ui.telemetry import Diagnostics
 from host.ui.theme import configure_theme
+from host.ui.workbench import ProgramPanel, ScenePanel
 
 DEMO = Path(__file__).resolve().parents[1] / "tests/data/przyklad_dlon.npy"
 
@@ -41,17 +43,27 @@ class Studio:
         self.speed = tk.DoubleVar(value=1)
         self.progress = tk.DoubleVar()
         self.warning = tk.StringVar()
+        self.objects = []
+        self.light = False
+        self.summary = tk.StringVar()
         self._build_window(root)
         self.draw()
 
     def _build_window(self, root):
         root.title("Robot Arm   /   Studio")
+        header = ttk.Frame(root, padding=(12, 6))
+        header.pack(fill="x")
+        ttk.Label(header, text="ROBOT ARM   /   STUDIO", style="Heading.TLabel").pack(side="left")
+        tk.Button(header, text="  STOP  ", command=self.stop_all, bg="#b82537", fg="white",
+                  font=("Arial", 11, "bold")).pack(side="right")
+        ttk.Button(header, text="Motyw", command=self.theme).pack(side="right", padx=8)
+        ttk.Label(header, textvariable=self.summary).pack(side="left", padx=14)
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(side="right", fill="y", padx=8, pady=8)
         panel = ttk.Frame(self.tabs, padding=10)
         live = ttk.Frame(self.tabs, padding=10)
         self.tabs.add(panel, text="Symulator")
-        self.tabs.add(live, text="Kamera i USB")
+        self.tabs.add(live, text="USB")
         left = ttk.Frame(root)
         left.pack(side="left", expand=True, fill="both")
         bar = ttk.Frame(left, padding=8)
@@ -69,6 +81,10 @@ class Studio:
             ("Zbliżenie chwytaka", self.focus),
         ]:
             ttk.Checkbutton(options, text=text, variable=var, command=self.draw).pack(side="left", padx=4)
+        views = ttk.Frame(left, padding=(8, 0, 8, 3))
+        views.pack(fill="x")
+        for label, az, el in [("Z góry", 0, 85), ("Przód", 0, 0), ("Bok", 90, 0), ("Izometria", -45, 35)]:
+            ttk.Button(views, text=label, width=9, command=lambda a=az, e=el: self.orient(a,e)).pack(side="left")
         self.view = tk.Label(left, bd=0, bg="#0f151e")
         self.view.pack(expand=True, fill="both")
         self.view.bind("<ButtonPress-1>", self.press)
@@ -80,6 +96,9 @@ class Studio:
         self.live = LivePanel(self, live)
         self.prop = None
         self.show = ShowPanel(self)
+        self.scene = ScenePanel(self)
+        self.program = ProgramPanel(self)
+        self.data = Diagnostics(self)
         self.tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
         ttk.Label(panel, text="Symulacja offline", font=("Arial", 13, "bold")).pack(anchor="w")
         self._build_controls(panel)
@@ -132,9 +151,31 @@ class Studio:
                 fill="x", pady=(0, 5)
             )
 
+    def orient(self, az, el):
+        self.values[6].set(az)
+        self.values[7].set(el)
+        self.draw()
+
+    def theme(self):
+        self.light = not self.light
+        configure_theme(self.root, self.light)
+
+    def stop_all(self):
+        if self.live.session is not None:
+            self.live.stop()
+            return
+        self.pause()
+        self.show.stop()
+        self.program.stop()
+
     def tab_changed(self, event):
         self.pause()
         self.show.stop()
+        self.program.stop()
+        if self.tabs.select() == str(self.program.panel):
+            self.program.refresh()
+        if self.tabs.select() == str(self.data.panel):
+            self.data.refresh()
 
     def change_mode(self):
         self.trail.clear()
@@ -163,6 +204,7 @@ class Studio:
 
     def draw(self):
         vals = [v.get() for v in self.values]
+        self.has_warning = False
         for (name, label), v in zip(self.labels, vals):
             label.configure(text=f"{name.capitalize()}     {v:.1f}°")
         trail = self.trail if self.trace.get() else []
@@ -179,6 +221,7 @@ class Studio:
                     self.wires.get(),
                     self.focus.get(),
                     prop=self.prop,
+                    objects=self.objects,
                 )
                 self.has_warning = bool(pairs)
                 self.warning.set(
@@ -194,7 +237,13 @@ class Studio:
         else:
             self.warning.set("Schemat  •  Zasięg, zoom i ostrzeżenia dostępne w trybie STL")
             self.image = render(vals[:6], self.cfg, *vals[6:], trail)
-        width = min(860, max(320, self.root.winfo_screenwidth() - 420))
+        x, y, z = geometry(vals[:6], self.cfg)[0][-1]
+        mode = "LIVE" if self.live.session else "OFFLINE"
+        self.summary.set(f"{mode}    X {x:.0f}    Y {y:.0f}    Z {z:.0f} mm    •    Scena {len(self.objects)}")
+        if not self.live.session:
+            self.data.history.add(vals[:6], "Symulacja", self.warning.get() if self.has_warning else "")
+        width = min(860, max(320, self.root.winfo_screenwidth() - 500),
+                    max(320, int((self.root.winfo_screenheight() - 215) * 860 / 640)))
         preview = cv2.resize(self.image, (width, round(width * 640 / 860)), interpolation=cv2.INTER_AREA)
         self.photo = tk.PhotoImage(data=cv2.imencode(".ppm", preview)[1].tobytes(), format="PPM")
         self.view.configure(image=self.photo)
