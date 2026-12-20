@@ -1,5 +1,7 @@
 # Opis projektu
 
+> **R2** · Model Jenga ma ogniwa 200 i 180 mm. Od osi nadgarstka do środka końców szczęk jest 178,85 mm. Pokaz fizyczny wymaga odbioru prototypu. Wariant adaptacyjny służy do podglądu.
+
 ## Cel
 Biurkowe ramię robota z 5 stopniami swobody i chwytakiem, sterowane ruchem dłoni przed kamerą laptopa. Na pokazie ramię układa klocki Jenga (15 × 25 × 75 mm), chwytając je za boki (rozwarcie 25 mm) albo za czoła (75 mm).
 

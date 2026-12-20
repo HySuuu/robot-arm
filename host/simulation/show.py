@@ -48,6 +48,11 @@ def plan(rows, cfg):
     return result
 
 
+def motion_duration(rows):
+    """Pierwszy wiersz ustawia start bez upływu czasu."""
+    return math.fsum(row[0] for row in rows[1:])
+
+
 def sample(rows, elapsed):
     for i, row in enumerate(rows[1:], 1):
         if elapsed < row[0]:

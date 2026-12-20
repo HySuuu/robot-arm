@@ -93,9 +93,16 @@ def test_restore_scene_and_guard():
     p.app = app = Mock()
     p.timer = p.original = None
     p.panel = app.tabs.select.return_value = "festival"
+    p.layers = Mock()
+    p.layers.get.return_value = 3
+    p.tempo = Mock()
+    p.tempo.get.return_value = 1
+    p.pause_btn, p.progress = Mock(), Mock()
+    p.choices = [Mock() for _ in range(3)]
     p.loop = Mock()
     p.loop.get.return_value = False
     p.info = Mock()
+    p.info.get.return_value = "Klocek 1"
     app.cfg = CFG
     app.has_warning = False
     app.values = [Mock() for _ in range(6)]
@@ -108,3 +115,20 @@ def test_restore_scene_and_guard():
     p.stop()
     assert app.objects is original and app.prop is None
     app.root.after_cancel.assert_called_once()
+    p.play()
+    assert p.waiting and not p.order and p.timer is None
+    p.choose(1)
+    assert p.target == 1 and not p.waiting
+    p.pause()
+    assert p.paused and p.timer is None
+    p.pause()
+    assert not p.paused and p.timer is not None
+    p.elapsed = p.lift.duration
+    p.tick()
+    assert p.order == [1] and p.waiting
+    p.choose(1)
+    assert p.waiting
+    p.choose(2)
+    assert not p.waiting and p.target == 2
+    p.stop()
+    assert not p.waiting and p.original is None and app.objects is original

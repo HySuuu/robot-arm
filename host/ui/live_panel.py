@@ -171,9 +171,7 @@ class LivePanel:
         self.app.pause()
         self.app.stream = None
         self.app.trail.clear()
-        self.app.tabs.tab(0, state="disabled")
-        for idx in (2, 3, 4, 6):
-            self.app.tabs.tab(idx, state="disabled")
+        self.app.set_live_navigation(True)
         self.settings.pack_forget()
         self.start_bar.pack_forget()
         self.info.set("Uruchamianie…")
@@ -229,9 +227,7 @@ class LivePanel:
             if self.closing:
                 self.app.root.destroy()
                 return
-            self.app.tabs.tab(0, state="normal")
-            for idx in (2, 3, 4, 6):
-                self.app.tabs.tab(idx, state="normal")
+            self.app.set_live_navigation(False)
             self.corners.pack_forget()
             self.info.set(session.error or "Sesja zakończona")
             if self.calibration and not session.error and session.saved:

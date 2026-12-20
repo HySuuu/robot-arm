@@ -18,8 +18,8 @@ def test_default_config_matches_spec():
     ]
     assert cfg.rest_angles == [90.0, 75.0, 110.0, 90.0, 90.0, 90.0]
     assert cfg.gripper.direction in (-1, 1)
-    assert cfg.kinematics.l1_mm == pytest.approx(140.0)
-    assert cfg.kinematics.l2_mm == pytest.approx(120.0)
+    assert cfg.kinematics.l1_mm == pytest.approx(200.0)
+    assert cfg.kinematics.l2_mm == pytest.approx(180.0)
 
 
 def test_partial_custom_yaml_preserves_defaults(tmp_path: Path):

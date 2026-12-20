@@ -1,5 +1,7 @@
 # Studio na TFNiS
 
+> **R2** · Po zmianie ogniw wygeneruj trasę ponownie. [Instalacja Windows](23_windows.md) opisuje oba warianty uruchomienia.
+
 Rozpakuj cały RobotArm-Windows.zip do folderu użytkownika. Uruchom RobotArm.exe z zachowanym folderem _internal. Ze źródeł użyj `python -m host.studio`. Pokaz działa bez kamery, modelu MediaPipe i Arduino.
 
 ## Pokaz dla publiczności

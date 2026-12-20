@@ -1,5 +1,7 @@
 # MG945 i MG946R w podstawie i nadgarstku
 
+> **R2** · Sprawdź też przejście przewodów przy gnieździe nadgarstka, położenie blokady i luz na adapterze. Osobno zapisz wyniki dla każdej wersji chwytaka.
+
 | Model TowerPro | Długość | Szerokość | Wysokość katalogowa |
 | --- | ---: | ---: | ---: |
 | [MG945](https://towerpro.com.tw/product/mg945/) | 40,7 mm | 19,7 mm | 42,9 mm |

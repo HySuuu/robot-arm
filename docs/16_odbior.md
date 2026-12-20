@@ -1,5 +1,7 @@
 # Odbiór prototypu • etapy 29–32
 
+> **R2** · Dla Jengi sprawdź 19 nazw STL i 20 instancji w modelu. Pięć części adaptacyjnych i dwie ramki są osobno oznaczone w arkuszu.
+
 ## 1. Kompletacja
 
 Otwórz kompletacja.csv w arkuszu z separatorem średnikowym. Zapisz liczbę
@@ -8,7 +10,7 @@ daje 590,82 zł, z wysyłką 605,82 zł. Nie obejmują wydruków i wszystkich dr
 
 | Kontrola | Wynik porównania BOM, instrukcji i ramie_robota.scad |
 |---|---|
-| Druk | 14 nazw STL, 15 sztuk. Dwa zwykłe czopy, jeden do łożyska 608-2RS w barku. |
+| Druk | 19 nazw STL, 20 sztuk dla Jengi. Dwa zwykłe czopy, jeden do łożyska 608-2RS w barku. |
 | Serwa | 6 osi, 7 kupowanych serw z zapasowym MG-90S. Cztery duże serwa mają po cztery mocowania, dwa małe po dwa otwory pilotowe Ø1,8 mm. |
 | M3 | 31 śrub i 19 nakrętek. M3×10 podziel na cztery do pokrywy i po dwie na każdą szczękę. Nie doliczaj zestawu zbiorczego. |
 | Czopy | Długość czopa w CAD to 2 + 9,5 + 0,3 + 3,5 = 15,3 mm. Ze ścianą 6 mm daje 21,3 mm. Przy M3×25 sprawdź wystawanie ok. 3,7 mm za ścianę przy osadzonej nakrętce i luz do osprzętu. |
@@ -42,7 +44,7 @@ ani odkształceń. Demonstracja pozostaje offline.
 ## 4. Kontrola paczki
 
 W katalogu głównym użyj Pythona 3.11 lub 3.12. ZIP zawiera źródła, dokumentację,
-CAD, STL, firmware i testy. Dołączony plik SHA256SUMS obejmuje pozostałe pliki.
+CAD, STL, firmware i testy. Sumę ZIP wydania Windows opisuje [instrukcja](23_windows.md).
 Budowanie EXE opisuje przepływ Studio Windows. Plik modelu kamery pobiera się
 oddzielnie według models/README.md. Test wieży nie wymaga kamery.
 

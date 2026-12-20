@@ -1,5 +1,7 @@
 # Montaż
 
+> **R2** · Ilustracje przedstawiają wcześniejszy prototyp. Przymierz wsporniki A i B przy obrotnicy oraz mechanizm kompensacji. Zweryfikuj rozstaw osi 200 i 180 mm. Położenie zaczepów opisuje [model R2](17_R2.md).
+
 Przed montażem każde serwo ustaw na 90° programem `tools/servo_setup` i nie obracaj wałka ręką.
 Orczyki dużych serw (MG946R, LF-20MG) wklejamy żywicą epoksydową we wgłębienia (o 1,5 mm głębsze niż orczyk) i dodatkowo przykręcamy wkrętami orczyka.
 
@@ -38,7 +40,7 @@ MG946R w wieżę przedramienia, nadgarstek, `czop` + M3×25.
 ![Krok 6](img/montaz_krok_6.png)
 
 ## Krok 7 – obrót chwytaka
-MG-90S w płytę nadgarstka. Orczyk w tylną ścianę bazy chwytaka, baza na wałek, śruba centralna przez otwór Ø6 w prowadnicy – **przed** krokiem 8.
+W R2 sprawdź na sucho kolejność nadgarstek → gniazdo i pokrętło blokady → adapter Jengi → baza chwytaka. Zmierz odległość od osi do bazy (76,85 mm) oraz do końca szczęk (178,85 mm). Zweryfikuj dostęp do orczyka MG-90S i śruby przed osadzeniem listew.
 
 ![Krok 7](img/montaz_krok_7.png)
 

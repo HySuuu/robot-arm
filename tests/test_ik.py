@@ -109,8 +109,8 @@ def test_ik_elbow_up_is_higher_than_elbow_down():
         joints=tuple(joints),
         kinematics=replace(base.kinematics, elbow_zero_deg=90.0),
     )
-    up = solve_ik_2d(200.0, 220.0, cfg=cfg, elbow_up=True)
-    down = solve_ik_2d(200.0, 220.0, cfg=cfg, elbow_up=False)
+    up = solve_ik_2d(265.0, 315.0, cfg=cfg, elbow_up=True)
+    down = solve_ik_2d(265.0, 315.0, cfg=cfg, elbow_up=False)
     assert up.reachable and down.reachable
     assert up.pose.elbow[1] > down.pose.elbow[1]
 
@@ -168,7 +168,7 @@ def test_replay_and_cli_work_in_ik_mode(tmp_path: Path, capsys: pytest.CaptureFi
 def test_ik_out_of_limits_keeps_wrist_close_to_target():
     cfg = load_config()
     # Punkt w strefie roboczej, ale wymagający barku poniżej limitu 15°
-    res = solve_ik_2d(245.0, 40.0, cfg=cfg)
+    res = solve_ik_2d(340.0, 40.0, cfg=cfg)
     assert res.within_limits is False
     err = math.hypot(res.pose.wrist[0] - res.clamped_r_mm, res.pose.wrist[1] - res.clamped_z_mm)
     # Wcześniej (niezależne przycinanie serw) błąd wynosił ok. 87 mm

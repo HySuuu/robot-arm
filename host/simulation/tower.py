@@ -8,7 +8,7 @@ import numpy as np
 from host.ik import solve_tip_2d
 from host.simulation.assembly import rotation
 from host.simulation.physics import Transfer
-from host.simulation.show import plan, sample
+from host.simulation.show import motion_duration, plan, sample
 from host.simulation.stability import contact, margin
 from host.simulation.workbench import Obstacle
 
@@ -70,7 +70,7 @@ class Lift:
     def __init__(self, cfg, source, target, previous=None, placed=None):
         self.target = target
         self.rows = route(cfg, source, target, previous)
-        self.duration = sum(row[0] for row in self.rows[1:])
+        self.duration = motion_duration(self.rows)
         self.sim = Transfer(self.rows, cfg, 75)
         brick = self.sim.brick
         brick.center = np.array([source.x, source.y, 7.5])

@@ -21,8 +21,8 @@
 //    podstawa_dol      1×  skrzynka na elektronikę (Maker Uno + Motorino)
 //    podstawa_pokrywa  1×  pokrywa z gniazdem serwa podstawy (MG946R)
 //    obrotnica         1×  talerz obrotowy z wieżą barku (LF-20MG)
-//    ramie             1×  ramię 140 mm, gniazdo łokcia (LF-20MG)
-//    przedramie        1×  przedramię 120 mm, gniazdo nadgarstka (MG946R)
+//    ramie             1×  ramię 200 mm, gniazdo łokcia (LF-20MG)
+//    przedramie        1×  przedramię 180 mm, gniazdo nadgarstka (MG946R)
 //    nadgarstek        1×  widełki nadgarstka + gniazdo obrotu (MG-90S)
 //    chwytak_baza      1×  baza chwytaka z prowadnicami obu listew
 //    zebatka           1×  zębnik na orczyku serwa chwytaka
@@ -190,8 +190,8 @@ function pA2f(ht) = pA1f(ht) + PLATE_A;
 pP2 = wB1 - SPACER;                       // płyta bierna: −38,5 … −29
 pP1 = pP2 - PLATE_P;
 
-L1 = 140;          // bark → łokieć
-L2 = 120;          // łokieć → nadgarstek
+L1 = 200;          // bark → łokieć
+L2 = 180;          // łokieć → nadgarstek
 Z_S = 30;          // oś barku nad obrotnicą
 TT_D = 110; TT_T = 9;                       // 4,5 mm materiału nad orczykiem podstawy
 
@@ -632,7 +632,7 @@ module mg_dummy() std_dummy(MG_FLANGE, MG_CASE, MG_SPLINE, HT_MG);
 module std_in_joint(lf) translate([0, YA, 0]) rotate([-90, 0, 0]) { if (lf) lf_dummy(); else mg_dummy(); }
 
 // położenie chwytaka względem płyty serwa obrotu (orczyk w połowie zapasu)
-GRIP_X = ROLL_X + ROLL_T + M_HORN_TOP - M_HORN_TH - 0.5;
+GRIP_X = 76.85; // R2 z adapterem Jenga
 
 // =====================================================================
 //  Złożenie
@@ -647,11 +647,11 @@ module assembly() {
             translate([0, 0, TT_T + Z_S]) {
                 if (POKAZ_SERWA) std_in_joint(true);
                 rotate([0, -K_BARK, 0]) {
-                    color("DarkOrange") link(L1);
+                    color("DarkOrange") translate([0,0,-17]) import("../stl/ramie.stl");
                     translate([L1, 0, 0]) {
                         if (POKAZ_SERWA) std_in_joint(true);
                         rotate([0, -K_LOKIEC, 0]) {
-                            color("Orange") link(L2);
+                            color("Orange") translate([0,0,-17]) import("../stl/przedramie.stl");
                             translate([L2, 0, 0]) {
                                 if (POKAZ_SERWA) std_in_joint(false);
                                 rotate([0, -K_NADGARSTEK, 0]) {
@@ -676,8 +676,8 @@ if      (CZESC == "zlozenie")         assembly();
 else if (CZESC == "podstawa_dol")     box();
 else if (CZESC == "podstawa_pokrywa") lid();
 else if (CZESC == "obrotnica")        turntable();
-else if (CZESC == "ramie")            translate([0, 0, R]) link(L1);
-else if (CZESC == "przedramie")       translate([0, 0, R]) link(L2);
+else if (CZESC == "ramie")            import("../stl/ramie.stl");
+else if (CZESC == "przedramie")       import("../stl/przedramie.stl");
 else if (CZESC == "nadgarstek")       translate([0, 0, R]) wrist();
 else if (CZESC == "chwytak_baza")     translate([0, 0, 7]) gripper_base();
 else if (CZESC == "zebatka")          translate([0, 0, PIN_HUB]) pinion();

@@ -1,5 +1,7 @@
 # Diagnostyka i kalibracja stanowiska
 
+> **R2** · Rozpocznij od `python -m tools.audit_r2` i kontroli opisanych w [odbiorze](16_odbior.md). W protokole zapisz profil chwytaka i faktyczne odległości między osiami.
+
 Polecenia wykonuj w katalogu głównym po instalacji requirements-dev.txt. Przed pierwszym testem ruchu sprawdź mocowanie, dostęp do wyłącznika zasilania serw oraz wolną przestrzeń. Otwarcie portu USB może zresetować płytkę i rozpocząć ruch serw przed READY. Programowy STOP wymaga działającej komunikacji.
 
 ## 1. Kontrola bez ruchu

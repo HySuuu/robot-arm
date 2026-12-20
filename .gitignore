@@ -24,3 +24,7 @@ Thumbs.db
 *.npz
 *.log
 *.log.[12]
+
+.venv-studio/
+RobotArm-Windows.zip
+RobotArm-Windows.sha256

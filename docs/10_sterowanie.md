@@ -1,5 +1,7 @@
 # Etap 7 | Sterowanie kamerą
 
+> **R2** · Domyślny zakres promienia nadgarstka wynosi 160–310 mm, wysokości 40–240 mm. Po zmianie geometrii powtórz kalibrację i sprawdź przebieg w podglądzie.
+
 Najpierw uruchom podgląd bez USB. Wymagany jest model opisany w models/README.md. Pozycję dłoni oceniaj na obrazie w oknie.
 
 ```bash

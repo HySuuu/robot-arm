@@ -1,16 +1,11 @@
 """Punkt wejścia pakietu Windows."""
 import sys
-import tkinter as tk
 
-from host.studio import Studio
-from tools.check_studio import main
+from host.studio import main
+from tools.check_studio import main as check
 
 if __name__ == "__main__":
     if "--check" in sys.argv:
-        main()
+        check()
     else:
-        root = tk.Tk()
-        app = Studio(root)
-        if "--festival" in sys.argv:
-            app.start_festival()
-        root.mainloop()
+        main()

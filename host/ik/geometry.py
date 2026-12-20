@@ -2,8 +2,8 @@
 
 Geometria zgodna ze złożeniem w hardware/cad/ramie_robota.scad:
 - oś barku na wysokości ``z_base_mm`` (~109 mm nad stołem),
-- ramię ``L1 = 140 mm``, kąt ``theta1`` = elewacja od poziomu w górę (+Z),
-- przedramię ``L2 = 120 mm``, kąt ``theta2`` = zgięcie względem przedłużenia ramienia
+- ramię ``L1 = 200 mm``, kąt ``theta1`` = elewacja od poziomu w górę (+Z),
+- przedramię ``L2 = 180 mm``, kąt ``theta2`` = zgięcie względem przedłużenia ramienia
   (układ elbow-up: ``theta2 <= 0``),
 - nadgarstek ``theta3``: łączny kąt pochylenia chwytaka ``phi = theta1 + theta2 + theta3``.
   Aby utrzymać chwytak poziomo (``phi = 0°``): ``theta3 = -(theta1 + theta2)``.

@@ -13,7 +13,7 @@ from host.simulation.show import jenga, plan, sample
 @pytest.mark.parametrize("pitch", [-90, -80, -70])
 def test_tip_target(pitch):
     cfg = load_config()
-    assert cfg.kinematics.l_tool_mm == 162
+    assert cfg.kinematics.l_tool_mm == 178.85
     ik = solve_tip_2d(180, 35, desired_pitch_deg=pitch, cfg=cfg)
     assert ik.reachable and ik.within_limits
     assert ik.pose.tip == pytest.approx((180, 35))
@@ -28,7 +28,7 @@ def test_tip_target(pitch):
 def test_old_geometry():
     cfg = load_config()
     cfg = replace(cfg, kinematics=replace(cfg.kinematics, l_tool_mm=95))
-    with pytest.raises(ValueError, match="162"):
+    with pytest.raises(ValueError, match="178.85"):
         assembly(cfg.rest_angles, cfg)
 
 

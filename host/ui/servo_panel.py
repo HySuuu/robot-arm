@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from host.config import DEFAULT_CONFIG_PATH
-from tools.calibration import export
+from host.config.calibration import export
 
 
 def open_panel(live):

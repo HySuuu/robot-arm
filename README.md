@@ -1,5 +1,31 @@
 # Ramię robota sterowane gestami
 
+## Studio R2 • wydanie źródłowe 60
+
+Na Windows z Pythonem 3.12 x64 otwórz **STUDIO.cmd**. Na innych systemach po instalacji zależności wykonaj `python -m host.studio`. Zacznij bez podłączania sprzętu.
+
+[Instalacja i budowa EXE](docs/23_windows.md) · [Audyt architektury](docs/22_audyt.md) · [Trasy wielopunktowe 53–56](docs/21_cel_xyz.md)
+
+## [Etapy 49–52 • sterowanie punktem i kontrola trasy](docs/21_cel_xyz.md)
+
+Uruchom `python -m host.studio`, wybierz **Cel XYZ → Sprawdź → Symuluj**. Nowy widok działa offline.
+
+## [Etapy 45–48 • Sortowanie w Studio](docs/20_sortowanie.md)
+
+Uruchom `python -m host.studio`, wybierz **Sortuj → Demo → Kolor** albo **Kształt**. Symulacja działa bez kamery i USB.
+
+## [Etapy 41–44 • Oś czasu, nauka i Jenga](docs/19_program_tfnis.md)
+
+Uruchom `python -m host.studio`. Nowe funkcje korzystają z symulatora offline.
+
+## [Etapy 37–40 • Studio R2](docs/18_studio_r2.md)
+
+W Studio wybierz **R2 • Chwytaki i rozruch**. Podgląd adaptacyjny jest dostępny offline.
+
+## [Etapy 33–36 • R2 i kontrola offline](docs/17_R2.md)
+
+Konfiguracja dla ogniw 200/180 mm i Jengi z adapterem. Nie odtwarzaj starych trajektorii na sprzęcie. Kosztorys bazowy nie uwzględnia wszystkich zmian R2.
+
 ## Etapy 21–24 • Pokaz TFNiS
 
 Uruchom `python -m host.studio --festival` albo TFNIS.cmd w pakiecie Windows. [Instrukcja pokazu](docs/14_tfnis.md) opisuje dodatkowe gesty w podglądzie, pomiar klocków na zdjęciu i symulację układania trzech warstw Jengi bez sterowania sprzętem.
@@ -14,7 +40,7 @@ W zakładce **Pokaz** wybierz zwykły chwyt, słaby chwyt albo upuszczenie i uru
 
 ## Etapy 13–14 • Geometria i planowanie ruchu
 
-Końcówka chwytaka jest oddalona od osi nadgarstka o 162 mm. Własne konfiguracje z wartością 95 mm wymagają aktualizacji dla dołączonych STL. Zakładka [Pokaz](docs/12_pokaz.md) dopasowuje czas każdego ruchu do limitów wszystkich osi.
+Końcówka chwytaka jest oddalona od osi nadgarstka o 178,85 mm. Własne konfiguracje z wartością 95 mm wymagają aktualizacji dla dołączonych STL. Zakładka [Pokaz](docs/12_pokaz.md) dopasowuje czas każdego ruchu do limitów wszystkich osi.
 
 ## Etapy 11–12 • [Pokaz TFNiS i wydanie Windows](docs/12_pokaz.md)
 
@@ -27,7 +53,7 @@ Projekt na zajęcia **Projektowanie i produkcja** (UMK). Ramię będzie równie�
 
 ## Etapy 8–10 • Studio
 
-Uruchom `python -m host.studio`. Zakładka **Symulator** składa 14 modeli STL, pokazuje zasięg i wyróżnia możliwe kolizje. Zakładka **USB** umożliwia podgląd, kalibrację i jawne połączenie z Uno. [Instrukcja, interpretacja POS i ograniczenia detekcji](docs/11_studio.md).
+Uruchom `python -m host.studio`. Zakładka **Symulator** składa 19 modeli STL, pokazuje zasięg i wyróżnia możliwe kolizje. Zakładka **USB** umożliwia podgląd, kalibrację i jawne połączenie z Uno. [Instrukcja, interpretacja POS i ograniczenia detekcji](docs/11_studio.md).
 
 ### Prezentacja bez sprzętu
 
@@ -69,7 +95,7 @@ Kamera → Laptop (Python, MediaPipe) ──USB──▶ Maker Uno ──I²C─
 | Parametr | Wartość |
 | --- | --- |
 | Stopnie swobody | 5 + chwytak |
-| Długości członów | ramię 140 mm, przedramię 120 mm |
+| Długości członów | ramię 200 mm, przedramię 180 mm |
 | Serwa | 2× LF-20MG (bark, łokieć), 2× MG946R (podstawa, nadgarstek), 2× MG-90S (obrót chwytaka, chwytak) |
 | Chwytak | równoległy, obie szczęki ruchome, 5–90 mm, docisk ok. 7 N |
 | Sterowanie | Maker Uno + Motorino (PCA9685), zasilacz 5 V / 4 A |
@@ -151,12 +177,27 @@ Przed pokazem uruchom `python -m tools.diagnostics --model`. Szczegóły testów
 6. [Oprogramowanie](docs/06_software.md)
 7. [Kosztorys](docs/07_kosztorys.md)
 8. [Diagnostyka i kalibracja](docs/08_stanowisko.md)
+9. [MG945 i MG946R w podstawie i nadgarstku](docs/09_serwa.md)
+10. [Etap 7 | Sterowanie kamerą](docs/10_sterowanie.md)
+11. [Studio • etapy 8–10](docs/11_studio.md)
+12. [Studio na TFNiS](docs/12_pokaz.md)
+13. [Studio • etapy 17–20](docs/13_studio.md)
+14. [TFNiS • pokaz wieży Jenga](docs/14_tfnis.md)
+15. [Robot-arm • odbiór prototypu po etapie 28](docs/15_prototyp.md)
+16. [Odbiór prototypu • etapy 29–32](docs/16_odbior.md)
+17. [Robot-arm R2 • etapy 33–36](docs/17_R2.md)
+18. [Studio R2 • etapy 37–40](docs/18_studio_r2.md)
+19. [Studio • etapy 41–44](docs/19_program_tfnis.md)
+20. [Studio R2 • sortowanie offline](docs/20_sortowanie.md)
+21. [Studio R2 • cel XYZ i kontrola trasy](docs/21_cel_xyz.md)
+22. [Audyt architektury R2 • etapy 57–58](docs/22_audyt.md)
+23. [Studio R2 na Windows • etap 60](docs/23_windows.md)
 
 ## Status
 
 | Obszar | Stan |
 | --- | --- |
-| Projekt mechaniczny (OpenSCAD) | gotowy, sprawdzony pod kątem kolizji |
+| Projekt mechaniczny (OpenSCAD) | R2 w symulacji, przymiarka i odbiór fizyczny pozostają otwarte |
 | Pliki STL | gotowe |
 | Zakupy | do potwierdzenia zamówienie 2× MG946R |
 | Druk | w trakcie |

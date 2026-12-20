@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+import sys
 import time
 
 from host.config import AppConfig
@@ -26,8 +27,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def resolve_model_path(model_path: str | Path) -> Path:
-    """Znajduje plik modelu względem bieżącego katalogu lub katalogu głównego repozytorium."""
+    """Znajduje plik modelu przy EXE, w katalogu roboczym lub w katalogu projektu."""
     candidate = Path(model_path)
+    if getattr(sys, "frozen", False) and not candidate.is_absolute():
+        installed = Path(sys.executable).parent / candidate
+        if installed.is_file():
+            return installed.resolve()
     if candidate.is_file():
         return candidate.resolve()
     if not candidate.is_absolute():

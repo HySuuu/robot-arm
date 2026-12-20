@@ -6,8 +6,9 @@ from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from host.simulation.show import sample
+from host.simulation.show import motion_duration, sample
 from host.simulation.workbench import SHAPES, Obstacle, compile_moves, instruction, read_scene, scene_json
+from host.ui.timeline import timeline
 
 
 def section(app, name, title):
@@ -139,7 +140,7 @@ class ProgramPanel:
         self.listbox.pack(fill="x")
         buttons(p, ("W górę", lambda: self.move(-1)), ("W dół", lambda: self.move(1)), ("Krok", self.step))
         buttons(p, ("Wczytaj", lambda: self.file(False)), ("Zapisz", lambda: self.file(True)))
-        buttons(p, ("Import gestów NPY / NPZ", self.import_motion))
+        buttons(p, ("Import gestów", self.import_motion), ("Oś czasu", lambda: timeline(self)))
         self.guard = tk.BooleanVar(value=True)
         ttk.Checkbutton(p, text="Zatrzymaj przy ostrzeżeniu STL", variable=self.guard).pack(anchor="w")
         buttons(p, ("Uruchom", self.run), ("Zatrzymaj", self.stop))
@@ -250,7 +251,7 @@ class ProgramPanel:
         self.app.stl.set(True)
         self.app.trail.clear()
         self.elapsed = 0
-        self.total = math.fsum(r[0] for r in self.plan[1:])
+        self.total = motion_duration(self.plan)
         self.last = monotonic()
         self.tick()
 

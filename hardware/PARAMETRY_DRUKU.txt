@@ -1,3 +1,4 @@
+R2 • Ustawienia startowe dla części bazowych. Sprawdź każdy model w slicerze.
 PARAMETRY DRUKU – RAMIĘ ROBOTA
 
 Materiał: PETG
@@ -26,3 +27,11 @@ szczeka_przednia.stl     1     50 %
 szczeka_tylna.stl        1     50 %
 czop_lozysko.stl         1    100 %
 czop.stl                 2    100 %
+
+Jenga R2, po 1 sztuce, ustawienia do prób:
+wspornik_A.stl
+wspornik_B.stl
+gniazdo_nadgarstka.stl
+pokretlo_blokady.stl
+adapter_Jenga.stl
+Opcje i ramki opisano w docs/kompletacja.csv.

@@ -1,4 +1,8 @@
 # Historia zmian
+## Etapy 57–60 • Studio R2
+
+[Audyt](docs/22_audyt.md), wspólny czas trajektorii i start Studio, przeniesienie statyki oraz kalibracji do hosta, dokumentacja 26 STL, [uruchomienie i budowa na Windows](docs/23_windows.md).
+
 
 ## Etapy 21–24 • Pokaz TFNiS
 

@@ -1,5 +1,7 @@
 # Kosztorys
 
+> **R2** · Kwoty są historyczne. Brakuje wyceny sprężyn, pręta, elementów złącza i dodatkowych wydruków. Wariant adaptacyjny wymaga osobnego kosztorysu.
+
 Ceny sprawdzone 19.12.2026. Kosztorys obejmuje części kupowane; drobnica (śruby, przewody, żywica) jest w [02_bom.md](02_bom.md).
 
 | Pozycja | Ilość | Cena jedn. | Razem | Sklep | Uwagi |

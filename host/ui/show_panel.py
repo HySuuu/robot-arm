@@ -7,7 +7,16 @@ from tkinter import filedialog, messagebox, ttk
 from host.simulation.assembly import assembly, risks
 from host.simulation.collision import checkpoints
 from host.simulation.physics import Material, Transfer
-from host.simulation.show import Stats, jenga, plan, read_moves, release_early, sample, validate
+from host.simulation.show import (
+    Stats,
+    jenga,
+    motion_duration,
+    plan,
+    read_moves,
+    release_early,
+    sample,
+    validate,
+)
 
 
 class ShowPanel:
@@ -152,7 +161,7 @@ class ShowPanel:
             if trial == 2:
                 requested = release_early(requested)
             self.rows = plan(requested, app.cfg)
-            self.total = sum(row[0] for row in self.rows[1:])
+            self.total = motion_duration(self.rows)
             self.adjusted = sum(b[0] > a[0] for a, b in zip(requested, self.rows))
         except ValueError as exc:
             return messagebox.showerror("Pokaz", str(exc))

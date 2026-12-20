@@ -1,5 +1,7 @@
 # Oprogramowanie
 
+> **R2** · Gesty wyznaczają pozycję nadgarstka. Cel XYZ wyznacza środek między końcami szczęk Jengi. Konfigurację z pliku host/config.yaml porównasz z oboma nagłówkami przez `python tools/sync_config.py --check`.
+
 ## Architektura
 ```
 Kamera ─▶ Laptop (Python)                 ─USB─▶  Maker Uno           ─I²C─▶ Motorino ─PWM─▶ 6 serw
@@ -64,7 +66,7 @@ Znak „±” ustalić po złożeniu. Zamykanie zadaje 5 mm; firmware zatrzymuje
 | Chwytak | otwarta dłoń = otwórz (90 mm), pięść = zamknij – szczęki zatrzymuje czujnik nacisku |
 
 ## Kinematyka odwrotna (etap 2, `--ik`, klawisz `i`)
-Wielkość dłoni → wysięg nadgarstka `r`, wysokość dłoni → wysokość `z` (zakresy `kinematics.r_range_mm`, `z_range_mm`), L1 = 14 cm, L2 = 12 cm, chwytak domyślnie poziomo (`--no-level` – pochylenie z dłoni).
+Wielkość dłoni → wysięg nadgarstka `r`, wysokość dłoni → wysokość `z` (zakresy `kinematics.r_range_mm`, `z_range_mm`), L1 = 200 mm, L2 = 180 mm, chwytak domyślnie poziomo (`--no-level` – pochylenie z dłoni).
 Konwencja serw: `bark = θ1` (elewacja), `łokieć = −θ2` (zgięcie), `nadgarstek = 90° + θ3`; zera i znaki (`*_zero_deg`, `*_sign`) do potwierdzenia przy kalibracji.
 Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliższy osiągalny punkt nadgarstka (a nie przycinanie każdego serwa osobno), a podgląd `--viz-2d` oznacza cel na pomarańczowo.
 

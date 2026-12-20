@@ -34,3 +34,6 @@ def configure_theme(root, light=False):
     style.map("TButton", background=[("active", hover)])
     style.map("TCheckbutton", background=[("active", hover)])
     style.map("TCombobox", fieldbackground=[("readonly", field)], foreground=[("readonly", fg)])
+    style.layout("Studio.TNotebook.Tab", [])
+    style.configure("Active.TButton", background="#166559", foreground="white", font=("Arial", 10, "bold"))
+    style.map("Active.TButton", background=[("active", "#197669")], foreground=[("active", "white")])

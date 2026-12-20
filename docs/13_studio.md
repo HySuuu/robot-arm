@@ -1,5 +1,7 @@
 # Studio • etapy 17–20
 
+> **R2** · Plik z [Cel XYZ](21_cel_xyz.md) zawiera pozycję początkową i kąty kolejnych węzłów. Wczytaj scenę osobno i powtórz kontrolę przed odtworzeniem.
+
 Uruchom `python -m host.studio`. Interfejs nadal korzysta z Tkinter i renderera STL. Nowe funkcje nie wymagają instalowania kolejnych bibliotek.
 
 ## 17. Widok i STOP

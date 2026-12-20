@@ -1,5 +1,7 @@
 # Zestawienie materiałowe (BOM)
 
+> **R2** · Zestawienie dotyczy Jengi. Uwzględnij dodatkowo parę sprężyn, pręt i mocowania według [modelu obciążeń](17_R2.md). Koszt i wykonanie tych elementów wymagają potwierdzenia.
+
 Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys z linkami: [07_kosztorys.md](07_kosztorys.md).
 
 ## Elementy ujęte w kosztorysie
@@ -50,8 +52,13 @@ Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys
 | szczeka_tylna | 1 |
 | czop_lozysko | 1 |
 | czop | 2 |
+| wspornik_A | 1 |
+| wspornik_B | 1 |
+| gniazdo_nadgarstka | 1 |
+| pokretlo_blokady | 1 |
+| adapter_Jenga | 1 |
 
-## Kontrola kompletacji po etapie 31
+## Kontrola kompletacji R2
 
 [Lista do odhaczania](kompletacja.csv) zawiera też wkręty do uszu dwóch MG-90S.
 Zestaw M3 może pokryć pozycje z tabeli. Nie doliczaj go ponownie.

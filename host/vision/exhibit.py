@@ -43,18 +43,25 @@ class Gate:
         return ""
 
 
-def detect(image, corners):
+def rectify(image, corners):
     """Narożniki LT, RT, RB, LB. Pole X=30..270, Y=150..-150 mm."""
     src = np.asarray(corners, np.float32)
     if (
         src.shape != (4, 2)
         or not np.isfinite(src).all()
+        or (src < 0).any()
+        or (src > image.shape[1::-1]).any()
         or not cv2.isContourConvex(src)
         or cv2.contourArea(src, oriented=True) < 2500
     ):
         raise ValueError("Kliknij cztery narożniki od lewego górnego zgodnie z ruchem wskazówek zegara.")
     dst = np.float32([[0, 0], [480, 0], [480, 600], [0, 600]])
     mat = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (480, 600))
+    return mat
+
+
+def detect(image, corners):
+    mat = rectify(image, corners)
     gray = cv2.cvtColor(mat, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     blocks = []

@@ -5,48 +5,9 @@ import json
 import math
 from pathlib import Path
 
-import numpy as np
+from host.simulation.loads import budget, shoulder_load, solid, springs
 
-from host.config import load_config
-from host.simulation.assembly import assembly
-
-
-def solid(triangles):
-    a, b, c = np.asarray(triangles, dtype=float).transpose(1, 0, 2)
-    weights = np.einsum("ij,ij->i", a, np.cross(b, c))
-    return abs(weights.sum()) / 6000, np.average((a + b + c)[:, 0] / 4, weights=weights)
-
-
-def budget(fraction=0.65, masses=None, density=1.27):
-    # Poziomy układ odniesienia do statyki, poza zakresem komend barku.
-    cfg = load_config()
-    parts = assembly([90, 0, 0, 90, 90, 90], cfg)[0]
-    rows = {}
-    for key, triangles in parts.items():
-        if key.startswith("podstawa") or key == "obrotnica":
-            continue
-        volume, x = solid(triangles)
-        full = key.startswith(("czop", "listwa", "zebatka"))
-        group = 0 if key in ("ramie", "czop0") else 1 if key in ("przedramie", "czop1") else 2
-        rows[key] = (float(volume * density * (1 if full else fraction)), float(x), group)
-    rows.update(
-        servo2=(60, 140, 0),
-        servo3=(55, 260, 1),
-        servo4=(14, 308, 2),
-        servo5=(14, 352, 2),
-        osprzet=(35, 320, 2),
-        klocek=(18, 416, 2),
-    )
-    for key, value in (masses or {}).items():
-        if key not in rows or type(value) not in (int, float) or not math.isfinite(value) or value < 0:
-            raise ValueError(f"Błędna masa lub nazwa: {key}")
-        rows[key] = (value, *rows[key][1:])
-    moments = [
-        sum(m * (x - origin) for m, x, g in rows.values() if g >= i) / 10000
-        for i, origin in enumerate((0, 140, 260))
-    ]
-    return rows, moments
-
+__all__ = ["budget", "shoulder_load", "solid", "springs"]
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -1,5 +1,7 @@
 # Elektronika i połączenia
 
+> **R2** · Kanały sterownika pozostają wspólne z poprzednią wersją. Długości przewodów w tabeli to wcześniejsze szacunki. Zmierz trasę z zapasem dla ruchu obu dłuższych ogniw i szybkozłącza.
+
 Pełny schemat: [schemat_polaczen.pdf](schemat_polaczen.pdf)
 
 ![Schemat połączeń](img/schemat_polaczen.png)

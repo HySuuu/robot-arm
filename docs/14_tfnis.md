@@ -1,5 +1,7 @@
 # TFNiS • pokaz wieży Jenga
 
+> **R2** · Wersja demonstracyjna korzysta z Jengi z adapterem. [Program pokazu](19_program_tfnis.md) opisuje przebieg. [Instalacja Windows](23_windows.md) obejmuje tryb festiwalowy.
+
 ## Start na stanowisku
 
 Uruchom TFNIS.cmd z rozpakowanego pakietu Windows albo wpisz w katalogu repozytorium

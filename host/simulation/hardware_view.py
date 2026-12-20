@@ -43,13 +43,13 @@ def cylinder(n):
     )
 
 
-def cable(points, radius):
+def cable(points, radius, subdivisions=4):
     """Wygładzona łamana z zachowaniem obu końców i przekrojem sześciokątnym."""
     p = np.asarray(points, dtype=float)
     # Krzywa Catmulla-Roma przechodzi przez każdy punkt rozgałęzienia.
     q = np.vstack([p[0], p, p[-1]])
     a, b, c, d = (q[i : i + len(p) - 1, None] for i in range(4))
-    t = np.arange(4)[None, :, None] / 4
+    t = np.arange(subdivisions)[None, :, None] / subdivisions
     curve = b + 0.5 * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * (b - c) + d - a)))
     p = np.vstack([curve.reshape(-1, 3), p[-1]])
     tangent = np.gradient(p, axis=0)
@@ -65,7 +65,7 @@ def cable(points, radius):
     return np.stack([a, c, d, a, d, b], axis=2).reshape(-1, 3, 3)
 
 
-def hardware(frames, wires=True):
+def hardware(frames, wires=True, finger_deg=None):
     """Zwróć siatki w układzie świata. Elementy nie zmieniają brył kolizyjnych."""
     result = {}
 
@@ -164,7 +164,14 @@ def hardware(frames, wires=True):
     wrist, axes = links[2]
     exits.append(drive(4, wrist + 48 * axes[:, 0], axes @ roll, "MG90S", grip @ roll))
     mount = wrist + MOUNT_MM * axes[:, 0]
-    exits.append(drive(5, mount + grip @ [32, 0, -3], grip, "MG90S", gear))
+    if finger_deg is None:
+        exits.append(drive(5, mount + grip @ [32, 0, -3], grip, "MG90S", gear))
+    else:
+        servo = wrist + grip @ [108.5, -20, -5.4]
+        motor = grip @ np.diag([1, -1, -1])
+        a = np.radians(finger_deg)
+        horn = motor @ [[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]
+        exits.append(drive(5, servo, motor, "MG90S", horn))
     if wires:
         shoulder, arm = links[0]
         elbow, forearm = links[1]

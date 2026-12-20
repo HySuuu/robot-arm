@@ -16,31 +16,13 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements-dev.txt "pyinstaller>=6.12,<7"
-      - run: python -m pytest -q
-      - run: >-
-          python -m PyInstaller --noconfirm --clean --onedir --windowed
-          --name RobotArm --paths .
-          --add-data "host/config.yaml:host"
-          --add-data "hardware/stl:hardware/stl"
-          --add-data "tests/data/przyklad_dlon.npy:tests/data"
-          --collect-all mediapipe tools/studio_entry.py
-      - name: Test EXE i pakowanie
-        shell: pwsh
-        timeout-minutes: 5
-        run: |
-          Copy-Item docs/12_pokaz.md dist/RobotArm/INSTRUKCJA.md
-          Copy-Item docs/13_studio.md dist/RobotArm/STUDIO.md
-          Copy-Item docs/14_tfnis.md dist/RobotArm/TFNIS.md
-          Set-Content -Encoding ascii dist/RobotArm/TFNIS.cmd '@"%~dp0RobotArm.exe" --festival'
-          Push-Location dist/RobotArm
-          $p = Start-Process .\RobotArm.exe -ArgumentList '--check' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Test EXE nie przeszedł" }
-          Pop-Location
-          Compress-Archive dist/RobotArm RobotArm-Windows.zip
-          (Get-FileHash RobotArm-Windows.zip).Hash | Set-Content RobotArm-Windows.sha256
+      - name: Kontrola, budowa i test po rozpakowaniu
+        run: python -m tools.build_windows
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         with:
           name: Studio-Windows
+          if-no-files-found: error
           path: |
             RobotArm-Windows.zip
             RobotArm-Windows.sha256

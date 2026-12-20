@@ -88,13 +88,13 @@ serial:
   watchdog_ms: 500
 
 kinematics:
-  l1_mm: 140.0
-  l2_mm: 120.0
+  l1_mm: 200.0
+  l2_mm: 180.0
   z_shoulder_mm: 30.0
   z_base_mm: 109.15      # wysokość osi barku nad stołem (BOX_H + LID_T + TT_Z + TT_T + Z_S z CAD)
-  l_tool_mm: 162.0      # GRIP_X + TIP w CAD
+  l_tool_mm: 178.85      # R2 z adapterem Jenga
   simulation_ramp_s: 0.3  # założenie symulacji, a_max = v_max / czas
-  r_range_mm: [110.0, 245.0]  # zakres wysięgu nadgarstka w trybie IK
+  r_range_mm: [160.0, 310.0]  # zakres wysięgu nadgarstka w trybie IK
   z_range_mm: [40.0, 240.0]   # zakres wysokości nadgarstka nad stołem w trybie IK
   elbow_up: true
   keep_gripper_level: true    # utrzymuj chwytak poziomo (ułatwia chwytanie Jengi)

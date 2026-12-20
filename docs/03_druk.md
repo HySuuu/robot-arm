@@ -1,5 +1,7 @@
 # Druk 3D
 
+> **R2** · Zachowaj kopie źródłowych ramie.stl i przedramie.stl. SCAD importuje te pliki. Nie eksportuj na ich miejsce. Przed drukiem sprawdź orientację, podpory i pasowanie dodanych części w slicerze.
+
 Pliki: `hardware/stl/`, parametry: `hardware/PARAMETRY_DRUKU.txt`. Źródło: `hardware/cad/ramie_robota.scad` (część wybiera się zmienną `CZESC`, eksport F6 → F7).
 
 ## Ustawienia
@@ -30,6 +32,8 @@ Pliki: `hardware/stl/`, parametry: `hardware/PARAMETRY_DRUKU.txt`. Źródło: `h
 | szczeka_tylna | 1 | 50 % | |
 | czop_lozysko | 1 | 100 % | |
 | czop | 2 | 100 % | |
+
+Dla Jengi dodaj po jednej sztuce wspornik_A, wspornik_B, gniazdo_nadgarstka, pokretlo_blokady, adapter_Jenga. Parametry tych pięciu wydruków wymagają prób. Wariant adaptacyjny opisuje [rozdział 18](18_studio_r2.md). Ramki przód i tył nie występują w złożeniu symulatora.
 
 ## Obróbka po druku
 1. Kontrola: bez rozwarstwień i pęknięć przy otworach i gniazdach serw.

@@ -26,9 +26,9 @@ def pwm_angles(result, cfg):
 
 def ramp(rows, cfg, precise, pwm=True):
     """Próbki sterownika od pierwszego węzła. Idealna transmisja, FSR bez nacisku."""
-    from host.simulation.show import sample
+    from host.simulation.show import motion_duration, sample
 
-    duration = sum(row[0] for row in rows[1:])
+    duration = motion_duration(rows)
     dt = cfg.firmware.loop_dt_ms / 1000
     delta = np.asarray(cfg.firmware.max_speed_deg_s) * min(dt, 0.1)
     current = np.asarray(command(rows[0][1:], cfg, precise, False))

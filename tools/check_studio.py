@@ -4,7 +4,9 @@ import tkinter as tk
 from types import SimpleNamespace
 
 from host.studio import Studio
+from host.ui.r2 import open_r2
 from host.ui.servo_panel import open_panel
+from host.ui.timeline import timeline
 
 
 def main():
@@ -15,6 +17,15 @@ def main():
         app = Studio(root)
         root.update()
         assert app.stl.get() and app.image.shape == (640, 860, 3)
+        r2 = open_r2(app)
+        root.update()
+        assert open_r2(app) is r2
+        tabs = r2.winfo_children()[0]
+        for page in (1, 2, 0):
+            tabs.select(page)
+            root.after(250, root.quit)
+            root.mainloop()
+        r2.destroy()
         profile = open_panel(app.live)
         root.update()
         assert profile.winfo_exists()
@@ -46,6 +57,10 @@ def main():
         assert not app.objects
         app.tabs.select(4)
         root.update()
+        editor = timeline(app.program)
+        root.update()
+        assert editor.winfo_exists()
+        editor.destroy()
         app.program.guard.set(False)
         app.program.run()
         assert app.program.timer is not None
@@ -58,10 +73,31 @@ def main():
         app.theme()
         app.tabs.select(6)
         root.update()
+        app.festival.play()
+        assert app.festival.waiting
+        app.festival.choose(1)
+        app.festival.pause()
+        assert app.festival.paused
+        app.stop_all()
         app.festival.demo()
         assert app.festival.timer is not None and app.prop is not None
         app.stop_all()
         assert app.festival.timer is None and app.prop is None
+        app.navigate(8)
+        root.update()
+        assert app.target.ready()
+        app.target.check()
+        assert app.target.path
+        app.stop_all()
+        assert not app.target.path and app.target.timer is None
+        app.tabs.select(app.sorting.panel)
+        root.update()
+        app.sorting.demo()
+        assert len(app.sorting.blocks) == 3
+        app.sorting.start(False)
+        assert app.sorting.timer is not None
+        app.stop_all()
+        assert app.sorting.timer is None
         app.tabs.select(0)
         app.reset()
         root.update()

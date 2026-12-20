@@ -44,8 +44,8 @@ def test_ramp_and_ticks():
 
 def test_mass_and_units():
     rows, base = budget()
-    assert rows["ramie"][0] == pytest.approx(68.32, abs=0.02)
+    assert rows["ramie"][0] == pytest.approx(99.16, abs=0.02)
     _, heavy = budget(masses={"klocek": 118})
-    np.testing.assert_allclose(np.subtract(heavy, base), [4.16, 2.76, 1.56])
+    np.testing.assert_allclose(np.subtract(heavy, base), [5.5285, 3.5285, 1.7285])
     with pytest.raises(ValueError):
         budget(masses={"klocek": -1})

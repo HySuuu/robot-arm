@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 NUM_JOINTS = 6
-MOUNT_MM = 60.0
+ARM_MM = 200.0
+FOREARM_MM = 180.0
+MOUNT_MM = 76.85
 JAW_MM = 102.0
 TOOL_MM = MOUNT_MM + JAW_MM
 
@@ -85,12 +87,12 @@ class SerialConfig:
 
 @dataclass(frozen=True)
 class KinematicsConfig:
-    l1_mm: float = 140.0
-    l2_mm: float = 120.0
+    l1_mm: float = ARM_MM
+    l2_mm: float = FOREARM_MM
     z_shoulder_mm: float = 30.0
     z_base_mm: float = 109.15
     l_tool_mm: float = TOOL_MM
-    r_range_mm: tuple[float, float] = (110.0, 245.0)
+    r_range_mm: tuple[float, float] = (160.0, 310.0)
     z_range_mm: tuple[float, float] = (40.0, 240.0)
     elbow_up: bool = True
     keep_gripper_level: bool = True
