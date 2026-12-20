@@ -34,7 +34,7 @@ def example():
     return img, [[0, 0], [480, 0], [480, 600], [0, 600]]
 
 
-def scan(image, corners):
+def scan(image, corners, *, annotate=True):
     mat = rectify(image, corners)
     hue, sat, value = cv2.split(cv2.cvtColor(mat, cv2.COLOR_BGR2HSV))
     objects = []
@@ -82,6 +82,8 @@ def scan(image, corners):
                 )
             )
     objects.sort(key=lambda obj: (obj.x, obj.y))
+    if not annotate:
+        return objects, mat
     for i, obj in enumerate(objects, 1):
         cv2.putText(mat, str(i), (round(2 * obj.x - 70), round(310 - 2 * obj.y)), 0, 0.8, (0, 0, 0), 2)
     return objects, mat

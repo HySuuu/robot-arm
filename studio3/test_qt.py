@@ -1,0 +1,330 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import pytest
+
+pytest.importorskip("PySide6.QtWidgets")
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QDockWidget
+
+from .window import QApplication, QSettings, Qt, Studio
+
+
+@pytest.fixture(scope="module")
+def app():
+    a = QApplication.instance() or QApplication([])
+    a.setStyle("Fusion")
+    return a
+
+
+@pytest.fixture
+def window(tmp_path, app):
+    w = Studio(QSettings(str(tmp_path / "prefs.ini"), QSettings.IniFormat))
+    w.resize(1024, 600)
+    w.show()
+    w.enter()
+    app.processEvents()
+    yield w
+    w.saved = w.snapshot()
+    w.close()
+
+
+def test_edit(window):
+    w = window
+    s = w.sliders[0][1]
+    s.setSliderDown(True)
+    s.setValue(60)
+    s.setValue(50)
+    s.setSliderDown(False)
+    assert w.history.count() == 1
+    assert w.q[0] == 50
+    QTest.keyClick(w, Qt.Key_Z, Qt.ControlModifier)
+    assert w.q[0] == 90
+    QTest.keyClick(w, Qt.Key_Y, Qt.ControlModifier)
+    assert w.q[0] == 50
+    w.edit_rows([w.q.copy(), w.cfg.rest_angles.copy()])
+    w.move_row(-1)
+    assert w.rows[0][0] == 90
+    w.replace_row()
+    assert w.rows[0][0] == 50
+    w.remove()
+    assert len(w.rows) == 1
+    w.history.undo()
+    assert len(w.rows) == 2
+
+
+def test_load(window, tmp_path):
+    w = window
+    w.edit_rows([w.q.copy()])
+    p = str(tmp_path / "Łódź.json")
+    w.write(p)
+    assert w.recent() == [p]
+    w.load(p)
+    assert w.q == w.rows[0]
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"rows":[[1]],"pose":[90,75,110,90,90,90]}')
+    with pytest.raises(ValueError):
+        w.load(str(bad))
+    assert w.q == w.rows[0] and w.recent() == [p]
+
+
+def test_layout(window, app):
+    w = window
+    d = w.findChild(QDockWidget, "Sekwencja")
+    w.addDockWidget(Qt.BottomDockWidgetArea, d)
+    w.theme(False)
+    w.welcome()
+    w.close()
+    w2 = Studio(w.settings)
+    w2.show()
+    w2.enter()
+    app.processEvents()
+    assert not w2.dark
+    assert w2.dockWidgetArea(w2.findChild(QDockWidget, "Sekwencja")) == Qt.BottomDockWidgetArea
+    w2.reset_layout()
+    assert w2.dockWidgetArea(w2.findChild(QDockWidget, "Sekwencja")) == Qt.RightDockWidgetArea
+    w2.close()
+
+
+@pytest.mark.parametrize("size", [(800, 500), (1366, 768), (1920, 1080)])
+def test_render(window, app, size):
+    w = window
+    w.resize(*size)
+    app.processEvents()
+    w.view.render_pose()
+    assert not w.view.pixmap().isNull()
+    assert w.view.width() >= 120 and w.view.height() >= 100
+    assert w.width() <= size[0] and w.height() <= size[1]
+    w.icons["Pełny ekran"].trigger()
+    assert w.isFullScreen()
+    w.icons["Pełny ekran"].trigger()
+    assert not w.isFullScreen()
+
+
+def test_play(window):
+    w = window
+    w.play([(w.q, 0.3), (w.q, 0.1)])
+    assert w.timer.isActive()
+    w.icons["Stop"].trigger()
+    assert not w.timer.isActive()
+
+
+def test_cancel(window, monkeypatch):
+    w = window
+    w.change(w.q, [91, *w.q[1:]])
+    monkeypatch.setattr(w, "confirm", lambda: False)
+    assert not w.close()
+    assert w.isVisible()
+
+
+def test_r2(window):
+    from host.simulation.show import jenga
+
+    from .offline import playback
+
+    rows = jenga(window.cfg)
+    assert list(playback(rows, window.cfg))[-1][0] == rows[-1][1:]
+    window.options["stl"].setChecked(False)
+    window.view.render_pose()
+    assert window.view.frame.width() == 860
+
+
+def test_no_gl(window, monkeypatch):
+    import sys
+
+    window.cad.shutdown()
+    monkeypatch.setitem(sys.modules, "studio3.renderer", None)
+    window.view.render_pose()
+    assert not window.cad.active and window.cad.cpu.isChecked()
+    assert window.view.frame.width() == 860
+
+
+def test_switch(window):
+    pytest.importorskip("moderngl")
+    window.draw()
+    assert window.cad.active, window.cad.error
+    window.cad.cpu.setChecked(True)
+    window.draw()
+    assert not window.cad.active and window.view.frame.width() == 860
+    window.cad.cpu.setChecked(False)
+    window.draw()
+    assert window.cad.active
+    window.cad.explode.setChecked(True)
+    window.draw()
+    assert len(window.cad.r.labels) == 20
+
+
+def test_physics_report(window):
+    pytest.importorskip("pybullet")
+    import json
+
+    from .lab import Lab, Run
+
+    d = Lab(window)
+    d.mode.setCurrentIndex(1)
+    d.job = Run(1, dict(acceleration=4), window.cfg)
+    d.job.run()
+    assert not d.job.error
+    d.complete()
+    d.slider.setValue(12)
+    assert len(d.job.frames) == 24 and not d.preview.pixmap().isNull()
+    data = json.loads(d.report())
+    assert data["wyniki"]["kontakt"] and data["przebieg"][-1][0] == 1
+    assert d.graph.pixmap().width() == 480
+    d.close()
+
+
+def test_motion_map(window):
+    import numpy as np
+
+    from .motion import Compute
+
+    pytest.importorskip("moderngl")
+    job = Compute(window.cfg, dict(kind="map", margin=5), [])
+    job.result = np.array([[150.0, 50.0, 140.0, 6.0, 1.0], [230.0, 10.0, 160.0, 12.0, 0.0]])
+    window.draw()
+    assert window.cad.active
+    window.motion.show(job)
+    window.draw()
+    assert window.cad.r.points == 2
+    assert window.motion.table()[1].shape == (2, 5)
+    window.motion.clear()
+    window.draw()
+    assert window.cad.r.points == 0
+
+
+def test_plan_preview(window):
+    from .motion import Compute
+
+    job = Compute(
+        window.cfg,
+        dict(kind="line", margin=5, weight=0.5, start=[155, -85, 2], end=[155, 85, 2], control=[185, 0, 42]),
+        [],
+    )
+    job.run()
+    assert not job.error
+    window.motion.show(job)
+    window.stop()
+    window.draw()
+    header, data = window.motion.table()
+    assert len(header.split(";")) == data.shape[1]
+    assert data[-1, 0] == pytest.approx(job.result.duration)
+    assert not window.rows
+    window.cad.cpu.setChecked(True)
+    window.view.render_pose()
+    assert window.view.frame.width() == 860
+
+
+def test_vision_dialog(window):
+    from .vision_ui import Vision, transfer
+
+    d = Vision(window)
+    d.example()
+    assert d.table.rowCount() == 3
+    d.reset()
+    for xy in ((0, 0), (480, 0), (480, 600), (0, 600)):
+        d.corner(*xy)
+    assert d.scene.isEnabled()
+    d.finish(None)
+    transfer(window, d.selected, None)
+    assert len(window.objects) == 3 and window.objects[0].color == "niebieski"
+    window.draw()
+    d.close()
+
+
+def test_sort_interrupt(window):
+    from .vision import demo, identify
+    from .vision_ui import transfer
+
+    items, _ = identify(*demo(), False)
+    batch = [(window.q, 0.1, items, 1)]
+    transfer(window, items, [batch])
+    assert window.motion.payload is not None
+    window.stop()
+    assert window.motion.payload is None and window.objects == items
+
+
+def test_camera_feed(window, monkeypatch):
+    from . import vision_ui
+    from .vision import demo
+
+    frame, _ = demo()
+
+    class Camera:
+        released = False
+
+        def read(self):
+            vision_ui.QThread.msleep(5)
+            return True, frame
+
+        def release(self):
+            self.released = True
+
+    source = Camera()
+    monkeypatch.setattr(vision_ui, "_open_camera", lambda *_: source)
+    d = vision_ui.Vision(window)
+    d.toggle()
+    try:
+        for _ in range(100):
+            if d.camera.latest is not None:
+                break
+            vision_ui.QThread.msleep(5)
+        d.poll()
+        assert d.setting
+        for x, y in [(0, 0), (480, 0), (480, 600), (0, 600)]:
+            d.corner(x, y)
+        assert len(d.tracks) == 3
+        d.toggle()
+        assert source.released
+    finally:
+        d.close()
+
+
+def test_console(window, app):
+    w = window
+    w.open_console()
+    c = w.console
+    c.run()
+    assert w.timer.isActive(), c.status.text()
+    c.halt()
+    c.tabs.setCurrentIndex(1)
+    app.processEvents()
+    c.toggle()
+    q = w.q.copy()
+    QTest.keyPress(c, Qt.Key_D)
+    c.tick()
+    QTest.keyRelease(c, Qt.Key_D)
+    assert w.q[0] > q[0]
+    c.toggle()
+    c.add("Nagranie")
+    c.save()
+    c.blocks.clear()
+    c.load()
+    assert c.rows()[-1][0] == "Nagranie" and c.track[-1] == w.q
+    c.run()
+    QTest.keyClick(c, Qt.Key_Escape)
+    assert not w.timer.isActive()
+
+
+def test_profiles(window):
+    c = window.console
+    c.users.setCurrentText("Test")
+    c.boxes[0].setValue(0.22)
+    c.apply()
+    assert window.gesture_cfg.mapping.base_x.src[0] == 0.22
+    c.users.setCurrentIndex(0)
+    c.select()
+    assert window.gesture_cfg == window.cfg
+
+
+def test_controller_axes():
+    from .control import axes
+
+    class Device:
+        def get_axis(self, i):
+            return [16384, -16384, 0, 0, 0, 16384][i]
+
+        def get_button(self, i):
+            return i == 9
+
+    assert axes(Device()) == [0.5, 0.5, 0, 0, -1, 0.5]

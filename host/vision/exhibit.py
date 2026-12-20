@@ -60,7 +60,7 @@ def rectify(image, corners):
     return mat
 
 
-def detect(image, corners):
+def detect(image, corners, *, annotate=True):
     mat = rectify(image, corners)
     gray = cv2.cvtColor(mat, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -76,6 +76,8 @@ def detect(image, corners):
         yaw = (-(angle if w >= h else angle + 90)) % 180
         blocks.append(Block(30 + x / 2, 150 - y / 2, yaw))
     blocks.sort(key=lambda b: (b.y, b.x))
+    if not annotate:
+        return blocks, mat
     for i, b in enumerate(blocks, 1):
         cv2.putText(mat, str(i), (round(2 * b.x - 60), round(300 - 2 * b.y)), 0, 0.7, (0, 0, 230), 2)
     return blocks, mat

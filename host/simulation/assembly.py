@@ -142,8 +142,9 @@ def contacts(parts):
     }
     pairs = []
     for name, tris in parts.items():
-        vertices = tris.reshape(-1, 3)
-        low, high = vertices.min(0), vertices.max(0)
+        # Contiguous axis reductions for repeated planner collision checks.
+        axes = np.ascontiguousarray(tris.reshape(-1, 3).T)
+        low, high = axes.min(1), axes.max(1)
         level = groups.get(name, 5)
         if name.startswith("czop"):
             level = int(name[-1]) + 2

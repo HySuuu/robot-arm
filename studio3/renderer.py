@@ -1,0 +1,315 @@
+"""OpenGL 3.3 offscreen renderer. Coordinates in mm, object ID in alpha."""
+
+import sys
+
+import moderngl as gl
+import numpy as np
+
+from host.simulation.assembly import assembly, hardware, reach, risks, spring_meshes
+
+VERT = """#version 330
+uniform mat4 vp;
+uniform int mode;
+uniform float floorZ;
+in vec3 xyz;
+in vec3 normal;
+in vec4 paint;
+in float part;
+out vec3 pos;
+out vec3 n;
+out vec4 mat;
+flat out float id;
+void main(){
+ pos=xyz; n=normal; mat=paint; id=part;
+ if(mode==1) pos+=vec3(.55,-.35,-1.)*(xyz.z-floorZ-.12);
+ gl_Position=vp*vec4(pos,1.);
+}
+"""
+FRAG = """#version 330
+in vec3 pos;
+in vec3 n;
+in vec4 mat;
+flat in float id;
+uniform int mode;
+uniform float selected;
+uniform vec3 eye;
+out vec4 color;
+void main(){
+ if(mode==2){
+  vec2 p=pos.xy/50.;
+  vec2 d=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.0001));
+  float grid=1.-smoothstep(.1,1.,min(d.x,d.y));
+  color=vec4(mix(vec3(.073,.112,.16),vec3(.14,.21,.27),grid),0.);
+ } else if(mode==1) color=vec4(.035,.058,.086,0.);
+ else if(mode==3) color=vec4(mat.rgb,0.);
+ else {
+  vec3 N=normalize(n), V=normalize(eye-pos), L=normalize(vec3(-.55,.35,1.));
+  if(dot(N,V)<0.) N=-N;
+  float diff=max(dot(N,L),0.);
+  float spec=pow(max(dot(N,normalize(V+L)),0.),12.+mat.w*95.);
+  float rim=pow(1.-max(dot(N,V),0.),3.);
+  vec3 base=mat.rgb;
+  if(mat.w==.25)base*=.98+.02*cos(pos.z*25.);
+  if(mat.w>.55){
+    vec3 R=reflect(-V,N);
+    float band=smoothstep(.35,.8,R.z);
+    base*=.88+.34*band+.08*cos(R.y*8.);
+    if(mat.w<.7)base*=.98+.02*sin(dot(pos,vec3(3.,.1,2.)));
+  }
+  if(selected==id)base=vec3(1.,.52,.07);
+  vec3 rgb=base*(.44+.60*diff+.10*N.z)+vec3(mat.w*spec)+vec3(.17,.26,.34)*rim;
+  color=vec4(rgb,id/255.);
+ }
+}
+"""
+VIEWS = {
+    "Perspektywa": (-58, 24, False),
+    "Izometria": (-45, 35.26439, True),
+    "Przód": (-90, 0, True),
+    "Bok": (0, 0, True),
+    "Góra": (-90, 90, True),
+}
+MATERIAL = {
+    "PETG": (0.07, 0.76, 0.69, 0.25),
+    "Stal": (0.4, 0.49, 0.59, 0.9),
+    "Aluminium": (0.73, 0.81, 0.88, 0.62),
+    "Guma": (0.27, 0.31, 0.36, 0.045),
+}
+
+
+def finish(name):
+    if name.startswith(("czop", "M4", "sprezyna")):
+        return "Stal"
+    if name.startswith(("szczeka", "przewod", "kabel")):
+        return "Guma"
+    if name.startswith(("ramie", "przedramie", "platforma", "profil")):
+        return "Aluminium"
+    return "PETG"
+
+
+class Camera:
+    def __init__(self):
+        self.set("Perspektywa")
+
+    def set(self, name):
+        self.az, self.el, self.ortho = VIEWS[name]
+        self.center = np.array([100.0, 0.0, 122.0])
+        self.span = 690.0
+
+    def basis(self):
+        a, e = np.radians([self.az, self.el])
+        z = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+        x = np.array([-np.sin(a), np.cos(a), 0])
+        return np.stack((x, np.cross(z, x), z))
+
+    def matrix(self, w, h):
+        basis = self.basis()
+        half = self.span / 2 * max(1, h / w)
+        eye = self.center + basis[2] * half * 2.7
+        view = np.eye(4)
+        view[:3, :3] = basis
+        view[:3, 3] = -basis @ eye
+        if self.ortho:
+            proj = np.diag([h / w / half, 1 / half, -1 / 5000, 1.0])
+        else:
+            near, far = 2.0, 10000.0
+            proj = np.array(
+                [
+                    [2.7 * h / w, 0, 0, 0],
+                    [0, 2.7, 0, 0],
+                    [0, 0, -(far + near) / (far - near), -2 * near * far / (far - near)],
+                    [0, 0, -1, 0],
+                ]
+            )
+        return proj @ view, eye
+
+
+def vertices(tri, rgba, index):
+    tri = np.asarray(tri, np.float32)
+    out = np.empty((len(tri), 3, 11), np.float32)
+    out[:, :, :3] = tri
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-10)
+    out[:, :, 3:6] = n[:, None, :]
+    out[:, :, 6:10] = rgba
+    out[:, :, 10] = index
+    return out.reshape(-1, 11)
+
+
+class Renderer:
+    def __init__(self):
+        backend = {"backend": "egl"} if sys.platform.startswith("linux") else {}
+        self.ctx = gl.create_standalone_context(require=330, **backend)
+        self.device = self.ctx.info["GL_RENDERER"]
+        self.program = self.ctx.program(vertex_shader=VERT, fragment_shader=FRAG)
+        self.buffer = self.ctx.buffer(reserve=1024, dynamic=True)
+        self.vao = self.ctx.vertex_array(
+            self.program, [(self.buffer, "3f 3f 4f 1f", "xyz", "normal", "paint", "part")]
+        )
+        self.ctx.enable(gl.DEPTH_TEST)
+        self.fbo = None
+        self.key = None
+        self.names = []
+        self.selected = None
+        self.camera = Camera()
+        self.explode = False
+        self.shadows = True
+        self.labels = {}
+        self.warning = ""
+
+    def close(self):
+        if self.fbo:
+            self.fbo.release()
+        for obj in (self.vao, self.buffer, self.program, self.ctx):
+            obj.release()
+
+    def scene(self, q, cfg, flags, objects, motion=None):
+        key = (
+            tuple(q),
+            tuple(flags.items()),
+            tuple(objects),
+            self.explode,
+            (motion.job, motion.payload, motion.cloud is not None, motion.trajectory is not None)
+            if motion
+            else None,
+        )
+        if self.key == key:
+            return
+        parts, tip, _ = assembly(q, cfg)
+        self.tip = tip
+        hits = risks(parts, objects)
+        self.warning = "  •  ".join(f"{a} / {b}" for a, b in hits[:2])
+        red = {n for pair in hits for n in pair} if flags["zones"] else set()
+        self.floor = -24 if flags["equipment"] and not self.explode else -1
+        f = self.floor
+        corners = np.array([[-900, -900, f], [900, -900, f], [900, 900, f], [-900, 900, f]])
+        batch = [vertices(corners[[[0, 1, 2], [0, 2, 3]]], (0, 0, 0, 0), 0)]
+        self.labels = {}
+        self.names = []
+
+        def add(name, tri, paint):
+            self.names.append(name)
+            batch.append(vertices(tri, (0.99, 0.23, 0.16, 0.3) if name in red else paint, len(self.names)))
+
+        for i, (name, tri) in enumerate(parts.items()):
+            if self.explode:
+                # Pull the base apart vertically and separate the tool along its axis.
+                offsets = [
+                    (0, 0, 0),
+                    (0, 0, 48),
+                    (0, 0, 107),
+                    (0, -58, 150),
+                    (0, 58, 150),
+                    (0, 0, 230),
+                    (0, -155, 214),
+                    (95, 0, 245),
+                    (20, 120, 255),
+                    (170, 0, 232),
+                    (140, 118, 260),
+                    (210, 0, 200),
+                    (210, 115, 208),
+                    (242, 0, 165),
+                    (284, 0, 120),
+                    (335, 55, 214),
+                    (310, -100, 155),
+                    (315, 130, 130),
+                    (355, -125, 66),
+                    (380, 120, 53),
+                ]
+                shift = np.array(offsets[i])
+                tri = tri + shift
+                self.labels[name] = parts.bounds[name][0] + shift
+            add(name, tri, MATERIAL[finish(name)])
+        if not self.explode:
+            extra = hardware(parts.frames, flags["wires"]) if flags["equipment"] else {}
+            extra.update(spring_meshes(parts.frames))
+            for name, (tri, bgr) in extra.items():
+                add(name, tri, (*[v / 255 for v in bgr[::-1]], MATERIAL[finish(name)][3]))
+            for i, obj in enumerate(objects):
+                paint = (
+                    tuple(v / 255 for v in obj.bgr[::-1]) + (0.2,)
+                    if hasattr(obj, "bgr")
+                    else (0.91, 0.55, 0.18, 0.18)
+                )
+                add(f"Obiekt {i + 1}", obj.mesh(), paint)
+            if motion and motion.payload:
+                color = (
+                    tuple(v / 255 for v in motion.payload.bgr[::-1]) + (0.20,)
+                    if hasattr(motion.payload, "bgr")
+                    else (1.0, 0.77, 0.28, 0.12)
+                )
+                add("Klocek", motion.payload.mesh(), color)
+        if self.selected not in self.names:
+            self.selected = None
+        self.count = sum(map(len, batch))
+        self.points = 0
+        self.line = 0
+        if motion and motion.cloud is not None and not self.explode:
+            pts = motion.cloud
+            self.points = len(pts)
+            data = np.zeros((len(pts), 11), np.float32)
+            data[:, :3] = pts[:, :3]
+            t = np.clip(pts[:, 3] / 10, 0, 2)[:, None]
+            green = np.array([0.26, 0.9, 0.71])
+            yellow = np.array([1.0, 0.84, 0.32])
+            red = np.array([1.0, 0.38, 0.38])
+            data[:, 6:9] = green + (yellow - green) * np.minimum(t, 1) + (red - yellow) * np.maximum(0, t - 1)
+            data[pts[:, 4] == 0, 6:9] = [0.43, 0.49, 0.59]
+            batch.append(data)
+        elif flags["cloud"] and not self.explode:
+            samples = reach(cfg.kinematics, tuple(tuple(lim) for lim in cfg.joint_limits[:4]))
+            self.points = len(samples)
+            data = np.zeros((self.points, 11), np.float32)
+            data[:, :3] = samples
+            data[:, 6:9] = [0.18, 0.48, 0.56]
+            batch.append(data)
+        if motion and len(motion.path) and not self.explode:
+            self.line = len(motion.path)
+            data = np.zeros((self.line, 11), np.float32)
+            data[:, :3] = motion.path
+            data[:, 6:9] = [1, 0.76, 0.13]
+            batch.append(data)
+        data = np.concatenate(batch)
+        if self.buffer.size < data.nbytes:
+            self.buffer.orphan(data.nbytes)
+        self.buffer.write(data)
+        self.key = key
+
+    def draw(self, w, h):
+        if self.fbo is None or self.fbo.size != (w, h):
+            if self.fbo:
+                self.fbo.release()
+            self.fbo = self.ctx.simple_framebuffer((w, h), components=4)
+        self.fbo.use()
+        self.fbo.clear(0.05, 0.08, 0.12, 0.0)
+        self.vp, eye = self.camera.matrix(w, h)
+        p = self.program
+        p["vp"].write(self.vp.T.astype("f4").tobytes())
+        p["eye"].value = tuple(eye)
+        p["floorZ"].value = self.floor
+        p["selected"].value = self.names.index(self.selected) + 1 if self.selected in self.names else -1
+        if eye[2] > self.floor and not self.explode:
+            p["mode"].value = 2
+            self.vao.render(vertices=6)
+        if self.shadows and not self.explode and eye[2] > self.floor:
+            p["mode"].value = 1
+            self.vao.render(first=6, vertices=self.count - 6)
+        p["mode"].value = 0
+        self.vao.render(first=6, vertices=self.count - 6)
+        if self.points:
+            p["mode"].value = 3
+            self.ctx.point_size = 3
+            self.vao.render(gl.POINTS, first=self.count, vertices=self.points)
+        if self.line:
+            p["mode"].value = 3
+            self.vao.render(gl.LINE_STRIP, first=self.count + self.points, vertices=self.line)
+            self.ctx.point_size = 3
+            self.vao.render(gl.POINTS, first=self.count + self.points, vertices=self.line)
+        self.raw = self.fbo.read(components=4)
+        return self.raw
+
+    def pick(self, x, y):
+        w, h = self.fbo.size
+        idx = self.raw[((h - 1 - y) * w + x) * 4 + 3] if 0 <= x < w and 0 <= y < h else 0
+        self.selected = self.names[idx - 1] if 0 < idx <= len(self.names) else None
+        return self.selected

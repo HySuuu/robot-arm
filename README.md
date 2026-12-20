@@ -1,5 +1,29 @@
 # Ramię robota sterowane gestami
 
+## Studio 3.0 • etapy 101–108
+
+[Bloki, nagrywanie, pad i profile](docs/29_programowanie.md). W STUDIO3.cmd wybierz Programowanie → Bloki i sterowanie.
+
+## Studio 3.0 • etapy 93–100
+
+[Kalibracja, śledzenie i sortowanie](docs/28_wizja.md). W STUDIO3.cmd wybierz Wizja → Kolory i figury → Demonstracja.
+
+## Studio 3.0 • etapy 85–92
+
+[Planowanie ruchu i Pick & Place](docs/27_ruch.md). W STUDIO3.cmd wybierz Ruch → Pick & Place i zaznacz przeszkodę demonstracyjną.
+
+## Studio 3.0 • etapy 77–84
+
+[Laboratorium fizyki i ograniczenia modeli](docs/26_fizyka.md). Na Windows uruchom FIZYKA.cmd, aby doinstalować PyBullet. Pozostałe moduły działają bez niego.
+
+## Studio 3.0 • etapy 69–76
+
+[Widok OpenGL, sterowanie i pomiar FPS](docs/25_opengl.md). Uruchom STUDIO3.cmd. Opcja --cpu wymusza podgląd OpenCV.
+
+## Studio 3.0 • etapy 61–68
+
+Uruchom **STUDIO3.cmd** na Windows lub `python -m studio3` po instalacji requirements-studio3.txt. [Zakres migracji do Qt, ustawienia i testy](docs/24_studio3.md).
+
 ## Studio R2 • wydanie źródłowe 60
 
 Na Windows z Pythonem 3.12 x64 otwórz **STUDIO.cmd**. Na innych systemach po instalacji zależności wykonaj `python -m host.studio`. Zacznij bez podłączania sprzętu.

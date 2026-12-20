@@ -28,3 +28,4 @@ Thumbs.db
 .venv-studio/
 RobotArm-Windows.zip
 RobotArm-Windows.sha256
+.venv-qt/

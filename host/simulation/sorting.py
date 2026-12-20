@@ -23,6 +23,9 @@ class Move:
 
     def frame(self, t):
         index, angles = sample(self.rows, t)
+        return self.state(index, angles)
+
+    def state(self, index, angles):
         phase = index - (len(self.rows) - 8)
         if phase <= 2:
             item = self.source
@@ -35,7 +38,7 @@ class Move:
                 x=float(x),
                 y=float(y),
                 z=max(0.0, float(z) - 3),
-                yaw=float(angles[0] - angles[4]),
+                yaw=float((angles[0] - angles[4] + 90) % 180),
             )
         return angles, item
 
@@ -80,6 +83,12 @@ def schedule(items, cfg, by_shape=False):
     return moves
 
 
+def pad_box(item):
+    """Match the pad allowance to the long axis used for the end grip."""
+    center, axes, half = item.box
+    return center, axes[:, [1, 0, 2]], half[[1, 0, 2]]
+
+
 def inspect_moves(moves):
     from host.simulation.assembly import assembly, risks
     from host.simulation.collision import box_contacts, checkpoints
@@ -88,7 +97,9 @@ def inspect_moves(moves):
         for t, _ in checkpoints(move.rows):
             angles, item = move.frame(t)
             parts = assembly(angles, move.cfg)[0]
-            pairs = risks(parts, move.others, item.box) + box_contacts(parts, item.box, "element", pads=True)
+            pairs = risks(parts, move.others, item.box) + box_contacts(
+                parts, pad_box(item), "element", pads=True
+            )
             if pairs:
                 a, b = pairs[0]
                 raise ValueError(f"Element {i}, {t:.2f} s • ryzyko kontaktu {a} / {b}")
