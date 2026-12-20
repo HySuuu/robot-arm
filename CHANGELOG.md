@@ -1,5 +1,9 @@
 # Historia zmian
 
+## Etapy 21–24 • Pokaz TFNiS
+
+Uruchom `python -m host.studio --festival` albo TFNIS.cmd w pakiecie Windows. [Instrukcja pokazu](docs/14_tfnis.md) opisuje dodatkowe gesty w podglądzie, pomiar klocków na zdjęciu i symulację układania trzech warstw Jengi bez sterowania sprzętem.
+
 ## Etapy 17–20 • Studio
 
 [Instrukcja Studio](docs/13_studio.md) obejmuje nowy pasek STOP i widoki, edytor przeszkód, programowanie sekwencji offline, import gestów i diagnostykę CSV/JSON.

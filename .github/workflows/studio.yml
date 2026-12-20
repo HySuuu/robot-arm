@@ -30,6 +30,8 @@ jobs:
         run: |
           Copy-Item docs/12_pokaz.md dist/RobotArm/INSTRUKCJA.md
           Copy-Item docs/13_studio.md dist/RobotArm/STUDIO.md
+          Copy-Item docs/14_tfnis.md dist/RobotArm/TFNIS.md
+          Set-Content -Encoding ascii dist/RobotArm/TFNIS.cmd '@"%~dp0RobotArm.exe" --festival'
           Push-Location dist/RobotArm
           $p = Start-Process .\RobotArm.exe -ArgumentList '--check' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Test EXE nie przeszedł" }

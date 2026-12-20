@@ -8,11 +8,13 @@ import time
 
 from host.config import AppConfig
 from host.ik import render_arm_2d_view
+from host.motion.mapping import fingers_up
 from host.motion.processing import LandmarkProcessor, ProcessResult
 from host.runtime.recording import RecordingBuffer
 from host.serial_link import SerialLink
 from host.serial_link.serial_control import _maintain_serial, _send_simple, _toggle_stop
 from host.vision.camera import _open_camera, _read_camera
+from host.vision.exhibit import Gate, classify, classify_open, pinch_preview
 from host.vision.hud import _draw_landmarks, _draw_serial_hud
 from host.vision.tracking import HandTracker, WristControl, save_profile
 
@@ -105,6 +107,9 @@ def run_live(
     missing = False
     tracker = HandTracker(hand, cfg.camera.flip_horizontal, max(0.1, cfg.filter.reset_after_lost_s))
     control = WristControl(cfg, profile, sensitivity)
+    gate = Gate()
+    pinch = False
+    extended = session is not None and getattr(session, "gestures", False) and serial_link is None and not calibrate
     corner = None
 
     try:
@@ -157,6 +162,25 @@ def run_live(
             cv2.rectangle(frame, tuple(corners[0]), tuple(corners[1]), (90, 160, 90), 1)
             raw = tracker.select(res, now_mono)
             status = tracker.message
+            event = ""
+            if extended:
+                label = classify(raw)
+                if len(res.hand_landmarks) == 2:
+                    label = "STOP" if all(
+                        classify_open(hand) for hand in res.hand_landmarks
+                    ) else ""
+                event = gate.update(label, now_mono)
+                if label:
+                    status += " | " + label
+                if label != "PINCETA" and (raw is None or label in ("STOP", "V", "KCIUK")):
+                    pinch = False
+                if event == "V":
+                    control.toggle()
+                elif event == "STOP":
+                    stopped = True
+                    session.stop()
+                elif event == "PINCETA":
+                    pinch = True
             angles_txt = "-"
             if (raw is not None) != visible:
                 visible = raw is not None
@@ -179,7 +203,15 @@ def run_live(
                 _draw_landmarks(frame, raw)
 
                 proc = processor.process(lm)
-                last_proc = proc
+                if pinch:
+                    pinch = all(fingers_up(raw)[1:])
+                    if pinch:
+                        proc = pinch_preview(proc, raw, cfg)
+                        status += " | CHWYT MM"
+                if event == "KCIUK" and not stopped:
+                    session.waypoints.put(list(map(float, proc.angles)))
+                if not (extended and stopped):
+                    last_proc = proc
                 angles_txt = f"{proc.packet} | grip={proc.grip_mm:.1f}mm | s={proc.scale:.2f}"
 
                 if session and (session.halt.is_set() or session.quit.is_set()):

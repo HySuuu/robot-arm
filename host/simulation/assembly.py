@@ -59,7 +59,7 @@ def overlap(first, second):
     axes = np.vstack([u.T, v.T, np.cross(u.T[:, None, :], v.T[None, :, :]).reshape(-1, 3)])
     axes = axes[np.linalg.norm(axes, axis=1) > 1e-8]
     spans = np.abs(axes @ u) @ ru + np.abs(axes @ v) @ rv
-    return bool(np.all(np.abs(axes @ (a - b)) < spans))
+    return bool(np.all(np.abs(axes @ (a - b)) < spans - 1e-7 * np.linalg.norm(axes, axis=1)))
 
 
 def assembly(angles, cfg):
@@ -225,7 +225,9 @@ def draw_model(
     faces, colors = [], []
     extras = hardware(parts.frames, wires) if equipment else {}
     for i, obj in enumerate(objects, 1):
-        extras[f"SC{i}"] = (obj.mesh(), (218, 154, 82))
+        wood = [(100, 177, 235), (75, 141, 207), (114, 195, 249)]
+        color = wood[(i + int(obj.z / 15)) % 3] if obj.kind == "Klocek Jenga" else (218, 154, 82)
+        extras[f"SC{i}"] = (obj.mesh(), color)
     if prop is not None:
         extras = {**extras, "klocek": (prop(tip, parts.frames[2]), (64, 170, 248))}
     for name, tri in list(parts.items()) + [(key, val[0]) for key, val in extras.items()]:

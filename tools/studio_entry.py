@@ -11,4 +11,6 @@ if __name__ == "__main__":
     else:
         root = tk.Tk()
         app = Studio(root)
+        if "--festival" in sys.argv:
+            app.start_festival()
         root.mainloop()
