@@ -7,10 +7,12 @@ import numpy as np
 
 from host.simulation.assembly import assembly, hardware, reach, risks, spring_meshes
 
+from .inspection import POST, SCREEN, thermal, torques
+
 VERT = """#version 330
 uniform mat4 vp;
 uniform int mode;
-uniform float floorZ;
+
 in vec3 xyz;
 in vec3 normal;
 in vec4 paint;
@@ -21,7 +23,7 @@ out vec4 mat;
 flat out float id;
 void main(){
  pos=xyz; n=normal; mat=paint; id=part;
- if(mode==1) pos+=vec3(.55,-.35,-1.)*(xyz.z-floorZ-.12);
+
  gl_Position=vp*vec4(pos,1.);
 }
 """
@@ -33,21 +35,44 @@ flat in float id;
 uniform int mode;
 uniform float selected;
 uniform vec3 eye;
+uniform mat4 lightVP;
+uniform sampler2D sun;
+uniform bool shadows;
+uniform vec4 cut;
+uniform float hidden;
 out vec4 color;
+float shade(float incidence){
+ if(!shadows) return 1.;
+ vec3 at=(lightVP*vec4(pos,1.)).xyz*.5+.5;
+ if(any(lessThan(at,vec3(0.))) || any(greaterThan(at,vec3(1.)))) return 1.;
+ float bias=(.75+2.5*(1.-incidence))/10000.;
+ float hits=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+  float z=texture(sun,at.xy+vec2(i,j)/vec2(textureSize(sun,0))).r;
+  hits+=step(z+bias,at.z);
+ }
+ return 1.-.73*hits/9.;
+}
 void main(){
+ float plane=dot(cut,vec4(pos,1.));
+ if(mode!=2 && (plane>0. || id==hidden)) discard;
+ if(mode==1) return;
  if(mode==2){
   vec2 p=pos.xy/50.;
   vec2 d=abs(fract(p-.5)-.5)/max(fwidth(p),vec2(.0001));
   float grid=1.-smoothstep(.1,1.,min(d.x,d.y));
-  color=vec4(mix(vec3(.073,.112,.16),vec3(.14,.21,.27),grid),0.);
- } else if(mode==1) color=vec4(.035,.058,.086,0.);
+  color=vec4(mix(vec3(.073,.112,.16),vec3(.14,.21,.27),grid)*shade(.83),0.);
+ }
  else if(mode==3) color=vec4(mat.rgb,0.);
  else {
   vec3 N=normalize(n), V=normalize(eye-pos), L=normalize(vec3(-.55,.35,1.));
   if(dot(N,V)<0.) N=-N;
   float diff=max(dot(N,L),0.);
-  float spec=pow(max(dot(N,normalize(V+L)),0.),12.+mat.w*95.);
-  float rim=pow(1.-max(dot(N,V),0.),3.);
+  vec3 H=normalize(V+L);
+  float rough=clamp(1.-mat.w,.21,.92);
+  float spec=pow(max(dot(N,H),0.),2./(rough*rough*.25));
+  float fresnel=.04+.96*pow(1.-clamp(dot(V,H),0.,1.),5.);
+  float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
   vec3 base=mat.rgb;
   if(mat.w==.25)base*=.98+.02*cos(pos.z*25.);
   if(mat.w>.55){
@@ -57,7 +82,10 @@ void main(){
     if(mat.w<.7)base*=.98+.02*sin(dot(pos,vec3(3.,.1,2.)));
   }
   if(selected==id)base=vec3(1.,.52,.07);
-  vec3 rgb=base*(.44+.60*diff+.10*N.z)+vec3(mat.w*spec)+vec3(.17,.26,.34)*rim;
+  float vis=shade(diff);
+  vec3 tint=mix(vec3(1.),base,step(.55,mat.w));
+  vec3 rgb=base*(.39+.68*diff*vis+.12*N.z)+tint*(mat.w+fresnel)*spec*vis+vec3(.17,.26,.34)*rim;
+  if(plane>-.65)rgb=mix(rgb,vec3(1.,.48,.13),.85);
   color=vec4(rgb,id/255.);
  }
 }
@@ -78,9 +106,11 @@ MATERIAL = {
 
 
 def finish(name):
-    if name.startswith(("czop", "M4", "sprezyna")):
+    if name.startswith(("czop", "M4", "sprezyna", "pret", "os-", "os1")):
         return "Stal"
-    if name.startswith(("szczeka", "przewod", "kabel")):
+    if name.startswith(
+        ("szczeka", "przewod", "kabel", "wiazka", "odgalezienie", "zasilanie", "chwytak_kabel")
+    ):
         return "Guma"
     if name.startswith(("ramie", "przedramie", "platforma", "profil")):
         return "Aluminium"
@@ -148,6 +178,28 @@ class Renderer:
         )
         self.ctx.enable(gl.DEPTH_TEST)
         self.fbo = None
+        self.targets = []
+        self.post = self.ctx.program(vertex_shader=SCREEN, fragment_shader=POST)
+        self.quad = self.ctx.vertex_array(self.post, [])
+        self.sun = self.ctx.depth_texture((1536, 1536))
+        self.sun.compare_func = ""
+        self.sun.repeat_x = self.sun.repeat_y = False
+        self.sun.filter = (gl.NEAREST, gl.NEAREST)
+        self.shadow_map = self.ctx.framebuffer(depth_attachment=self.sun)
+        light = Camera()
+        light.ortho = True
+        light.az = np.degrees(np.arctan2(0.35, -0.55))
+        light.el = np.degrees(np.arctan2(1.0, np.hypot(0.35, 0.55)))
+        light.span = 1250
+        self.light_vp = light.matrix(1, 1)[0]
+        self.program["lightVP"].write(self.light_vp.T.astype("f4").tobytes())
+        self.program["sun"].value = 3
+        self.ao = True
+        self.ghost = False
+        self.cut = (0.0, 0.0, 0.0, -1.0)
+        self.heat = False
+        self.slice_z = None
+        self.shadow_key = None
         self.key = None
         self.names = []
         self.selected = None
@@ -158,14 +210,18 @@ class Renderer:
         self.warning = ""
 
     def close(self):
-        if self.fbo:
-            self.fbo.release()
+        for target in self.targets:
+            target.release()
+        for obj in (self.shadow_map, self.sun, self.quad, self.post):
+            obj.release()
         for obj in (self.vao, self.buffer, self.program, self.ctx):
             obj.release()
 
     def scene(self, q, cfg, flags, objects, motion=None):
         key = (
             tuple(q),
+            self.heat,
+            self.slice_z,
             tuple(flags.items()),
             tuple(objects),
             self.explode,
@@ -177,6 +233,7 @@ class Renderer:
             return
         parts, tip, _ = assembly(q, cfg)
         self.tip = tip
+        self.loads = torques(q, cfg) if self.heat else None
         hits = risks(parts, objects)
         self.warning = "  •  ".join(f"{a} / {b}" for a, b in hits[:2])
         red = {n for pair in hits for n in pair} if flags["zones"] else set()
@@ -219,7 +276,8 @@ class Renderer:
                 shift = np.array(offsets[i])
                 tri = tri + shift
                 self.labels[name] = parts.bounds[name][0] + shift
-            add(name, tri, MATERIAL[finish(name)])
+            paint = thermal(name, self.loads) if self.heat else None
+            add(name, tri, paint or MATERIAL[finish(name)])
         if not self.explode:
             extra = hardware(parts.frames, flags["wires"]) if flags["equipment"] else {}
             extra.update(spring_meshes(parts.frames))
@@ -246,6 +304,8 @@ class Renderer:
         self.line = 0
         if motion and motion.cloud is not None and not self.explode:
             pts = motion.cloud
+            if self.slice_z is not None:
+                pts = pts[np.abs(pts[:, 2] - self.slice_z) <= 10]
             self.points = len(pts)
             data = np.zeros((len(pts), 11), np.float32)
             data[:, :3] = pts[:, :3]
@@ -258,10 +318,13 @@ class Renderer:
             batch.append(data)
         elif flags["cloud"] and not self.explode:
             samples = reach(cfg.kinematics, tuple(tuple(lim) for lim in cfg.joint_limits[:4]))
+            if self.slice_z is not None:
+                samples = samples[np.abs(samples[:, 2] - self.slice_z) <= 10]
             self.points = len(samples)
             data = np.zeros((self.points, 11), np.float32)
             data[:, :3] = samples
-            data[:, 6:9] = [0.18, 0.48, 0.56]
+            z = np.clip(samples[:, 2] / 500, 0, 1)
+            data[:, 6:9] = np.stack((0.15 + 0.8 * z, 0.86 - 0.45 * z, 0.95 - 0.72 * z), axis=1)
             batch.append(data)
         if motion and len(motion.path) and not self.explode:
             self.line = len(motion.path)
@@ -275,27 +338,52 @@ class Renderer:
         self.buffer.write(data)
         self.key = key
 
+    def resize(self, w, h):
+        for item in self.targets:
+            item.release()
+        size = (w, h)
+        self.depth = self.ctx.depth_texture(size)
+        self.depth.compare_func = ""
+        self.rgb = self.ctx.texture(size, 4)
+        self.back = self.ctx.texture(size, 4)
+        self.fbo = self.ctx.framebuffer([self.rgb], self.depth)
+        self.other = self.ctx.framebuffer([self.back], self.depth)
+        self.output = self.ctx.simple_framebuffer(size, components=4)
+        self.targets = [self.output, self.other, self.fbo, self.depth, self.rgb, self.back]
+
     def draw(self, w, h):
-        if self.fbo is None or self.fbo.size != (w, h):
-            if self.fbo:
-                self.fbo.release()
-            self.fbo = self.ctx.simple_framebuffer((w, h), components=4)
-        self.fbo.use()
-        self.fbo.clear(0.05, 0.08, 0.12, 0.0)
+        if not self.fbo or self.fbo.size != (w, h):
+            self.resize(w, h)
         self.vp, eye = self.camera.matrix(w, h)
         p = self.program
-        p["vp"].write(self.vp.T.astype("f4").tobytes())
         p["eye"].value = tuple(eye)
-        p["floorZ"].value = self.floor
-        p["selected"].value = self.names.index(self.selected) + 1 if self.selected in self.names else -1
-        if eye[2] > self.floor and not self.explode:
-            p["mode"].value = 2
-            self.vao.render(vertices=6)
-        if self.shadows and not self.explode and eye[2] > self.floor:
+        p["cut"].value = self.cut
+        selected = self.names.index(self.selected) + 1 if self.selected in self.names else -1
+        ghost = selected if self.ghost else -1
+        p["selected"].value = selected
+        p["shadows"].value = self.shadows
+        self.ctx.enable(gl.DEPTH_TEST)
+        stamp = (self.key, self.cut, ghost)
+        if self.shadows and self.shadow_key != stamp:
+            self.shadow_map.use()
+            self.shadow_map.clear(depth=1.0)
+            self.back.use(3)
+            p["vp"].write(self.light_vp.T.astype("f4").tobytes())
             p["mode"].value = 1
+            p["hidden"].value = ghost
             self.vao.render(first=6, vertices=self.count - 6)
-        p["mode"].value = 0
-        self.vao.render(first=6, vertices=self.count - 6)
+            self.shadow_key = stamp
+        self.sun.use(3)
+        p["vp"].write(self.vp.T.astype("f4").tobytes())
+        for target in [self.other, self.fbo] if ghost > 0 else [self.fbo]:
+            target.use()
+            target.clear(0.05, 0.08, 0.12, 0.0)
+            p["hidden"].value = ghost if target is self.other else -1
+            if eye[2] > self.floor and not self.explode:
+                p["mode"].value = 2
+                self.vao.render(vertices=6)
+            p["mode"].value = 0
+            self.vao.render(first=6, vertices=self.count - 6)
         if self.points:
             p["mode"].value = 3
             self.ctx.point_size = 3
@@ -305,7 +393,18 @@ class Renderer:
             self.vao.render(gl.LINE_STRIP, first=self.count + self.points, vertices=self.line)
             self.ctx.point_size = 3
             self.vao.render(gl.POINTS, first=self.count + self.points, vertices=self.line)
-        self.raw = self.fbo.read(components=4)
+        self.output.use()
+        self.ctx.disable(gl.DEPTH_TEST)
+        for unit, (name, tex) in enumerate(
+            [("imageTex", self.rgb), ("zTex", self.depth), ("behind", self.back)]
+        ):
+            tex.use(unit)
+            self.post[name].value = unit
+        self.post["ao"].value = self.ao
+        self.post["ortho"].value = self.camera.ortho
+        self.post["ghost"].value = ghost
+        self.quad.render(vertices=3)
+        self.raw = self.output.read(components=4)
         return self.raw
 
     def pick(self, x, y):
@@ -313,3 +412,12 @@ class Renderer:
         idx = self.raw[((h - 1 - y) * w + x) * 4 + 3] if 0 <= x < w and 0 <= y < h else 0
         self.selected = self.names[idx - 1] if 0 < idx <= len(self.names) else None
         return self.selected
+
+    def surface(self, x, y):
+        w, h = self.fbo.size
+        if not (0 <= x < w and 0 <= y < h and self.raw[((h - 1 - y) * w + x) * 4 + 3]):
+            return None
+        raw = self.fbo.read(viewport=(x, h - 1 - y, 1, 1), attachment=-1, components=1, dtype="f4")
+        depth = float(np.frombuffer(raw, np.float32)[0])
+        v = np.linalg.solve(self.vp, [2 * (x + 0.5) / w - 1, 1 - 2 * (y + 0.5) / h, 2 * depth - 1, 1])
+        return v[:3] / v[3]

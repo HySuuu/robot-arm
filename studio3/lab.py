@@ -147,7 +147,7 @@ class Lab(QDialog):
         super().__init__(w)
         self.w = w
         self.job = None
-        self.setWindowTitle("Studio 3.2   /   Laboratorium fizyki")
+        self.setWindowTitle("Studio 3.3   /   Laboratorium fizyki")
         self.timer = QTimer(self, interval=42)
         self.timer.timeout.connect(self.tick)
         grid = QGridLayout(self)

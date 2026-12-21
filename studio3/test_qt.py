@@ -459,3 +459,28 @@ def test_physics_report_suite(window):
         assert len(report["przebieg"]) == len(d.job.frames) > 0
         assert report["wyniki"]
     d.close()
+
+
+def test_inspection_tools(window):
+    import numpy as np
+    from PySide6.QtCore import QPointF
+
+    pytest.importorskip("moderngl")
+    w = window
+    w.draw()
+    cad = w.cad
+    assert cad.active, cad.error
+    cad.ruler.setChecked(True)
+    cad.heat.setChecked(True)
+    w.draw()
+    width, height = cad.r.fbo.size
+    ids = np.frombuffer(cad.r.raw, np.uint8).reshape(height, width, 4)[::-1, :, 3]
+    coords = np.argwhere(ids > 0)
+    for y, x in (coords[5], coords[-5]):
+        cad.select(QPointF((x + 0.5) * w.view.width() / width, (y + 0.5) * w.view.height() / height))
+    w.draw()
+    assert cad.active and len(cad.markers) == 2
+    cad.section = (1.0, 0.0, 0.0, -50.0)
+    w.draw()
+    assert not cad.markers and cad.active
+    cad.unclip()

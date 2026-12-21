@@ -6,7 +6,7 @@ from time import perf_counter
 import numpy as np
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 
 class Viewport:
@@ -30,14 +30,66 @@ class Viewport:
         self.explode.setShortcut("E")
         self.explode.setCheckable(True)
         self.explode.toggled.connect(self.spread)
-        self.shadow = self.menu.addAction("Cień na stole")
+        self.shadow = self.menu.addAction("Cienie kierunkowe")
         self.shadow.setCheckable(True)
         self.shadow.setChecked(True)
         self.shadow.toggled.connect(lambda: self.w.refresh.start())
+        self.analysis = self.menu.addMenu("Analiza modelu")
+        self.markers = []
+        self.section = (0.0, 0.0, 0.0, -1.0)
+        self.height = None
+
+        def switch(title, default=False):
+            action = self.analysis.addAction(title)
+            action.setCheckable(True)
+            action.setChecked(default)
+            action.toggled.connect(lambda: self.w.refresh.start())
+            return action
+
+        self.ao = switch("Okluzja otoczenia (SSAO)", True)
+        self.ghost = switch("Przezroczysta zaznaczona część")
+        self.heat = switch("Momenty statyczne ogniw")
+        self.ruler = switch("Odległość • kliknij dwa punkty")
+        self.ruler.toggled.connect(self.reset_marks)
+        self.analysis.addAction("Przekrój modelu…", self.clip)
+        self.analysis.addAction("Przestrzeń robocza • warstwa Z…", self.layer)
+        self.analysis.addAction("Usuń przekrój i filtr Z", self.unclip)
         self.measure = self.menu.addAction("Pomiar FPS • 5 s", self.benchmark)
         self.menu.addAction("Informacje o rendererze", self.details)
         self.error = ""
         self.enable(False)
+
+    def reset_marks(self):
+        self.markers.clear()
+        self.w.refresh.start()
+
+    def unclip(self):
+        self.height = None
+        self.section = (0.0, 0.0, 0.0, -1.0)
+        self.reset_marks()
+
+    def clip(self):
+        axes = ["X ≤", "Y ≤", "Z ≤", "X ≥", "Y ≥", "Z ≥"]
+        axis, ok = QInputDialog.getItem(self.w, "Przekrój", "Zachowaj stronę", axes, 0, False)
+        if ok:
+            value, ok = QInputDialog.getInt(
+                self.w, "Przekrój", "Położenie płaszczyzny [mm]", 100, -1200, 1200
+            )
+            if ok:
+                i = axes.index(axis)
+                sign = 1 if i < 3 else -1
+                self.section = (*list(np.eye(3)[i % 3] * sign), -sign * value)
+                self.reset_marks()
+
+    def layer(self):
+        z, ok = QInputDialog.getInt(
+            self.w, "Przestrzeń robocza", "Środek warstwy Z [mm] • ±10 mm", 100, 0, 800
+        )
+        if ok:
+            self.height = z
+            self.explode.setChecked(False)
+            self.w.options["cloud"].setChecked(True)
+            self.w.refresh.start()
 
     def camera_state(self):
         view = self.w.view
@@ -48,6 +100,9 @@ class Viewport:
         return [view.az, view.el, view.zoom, *gl, self.explode.isChecked(), self.shadow.isChecked()]
 
     def restore_camera(self, state):
+        self.unclip()
+        if self.r:
+            self.r.selected = None
         view = self.w.view
         view.az, view.el, view.zoom = state[:3]
         self.explode.setChecked(state[-2])
@@ -65,7 +120,7 @@ class Viewport:
 
     def enable(self, active):
         self.active = active
-        for a in (self.tools, self.explode, self.shadow, self.measure):
+        for a in (self.tools, self.explode, self.shadow, self.analysis, self.measure):
             a.setEnabled(active)
 
     def details(self):
@@ -140,7 +195,15 @@ class Viewport:
             r = self.r
             r.explode = self.explode.isChecked()
             r.shadows = self.shadow.isChecked()
+            r.ao = self.ao.isChecked()
+            r.ghost = self.ghost.isChecked()
+            r.heat = self.heat.isChecked()
+            r.cut = self.section
+            r.slice_z = self.height
             r.scene(self.w.q, self.w.cfg, flags, self.w.motion.objects, self.w.motion)
+            if getattr(self, "last_scene", None) != (r.key, self.section):
+                self.markers.clear()
+                self.last_scene = (r.key, self.section)
             focus = flags["focus"] and not r.explode
             if self.was_focused and not focus:
                 self.spread(r.explode)
@@ -203,6 +266,47 @@ class Viewport:
         if r.warning:
             p.setPen(QColor("#ffa477"))
             p.drawText(14, h - 12, r.warning)
+        notes = []
+        if r.loads is not None:
+            notes.append(
+                "Statyka • kgf·cm   "
+                + "   ".join(f"{n} {v:.2f}" for n, v in zip(("Bark", "Łokieć", "Nadgarstek"), r.loads))
+            )
+        if any(self.section[:3]):
+            axis = int(np.argmax(np.abs(self.section[:3])))
+            sign = self.section[axis]
+            notes.append(f"Przekrój {'XYZ'[axis]} {'≤' if sign > 0 else '≥'} {-self.section[3] / sign:g} mm")
+        if not r.explode and (self.w.options["cloud"].isChecked() or self.w.motion.cloud is not None):
+            layer = "pełny zakres" if self.height is None else f"Z = {self.height} ± 10 mm"
+            title = (
+                "Mapa planera"
+                if self.w.motion.cloud is not None
+                else "Zasięg geometryczny • bez kontroli kolizji"
+            )
+            notes.append(f"{title}   /   {layer}   /   {r.points} próbek")
+        if self.ruler.isChecked():
+            points = []
+            for mark in self.markers:
+                v = r.vp @ np.append(mark, 1)
+                if v[3] > 0:
+                    points.append(QPointF((1 + v[0] / v[3]) * w / 2, (1 - v[1] / v[3]) * h / 2))
+            p.setPen(QColor("#ffce60"))
+            for point in points:
+                p.drawEllipse(point, 5.0, 5.0)
+            if len(points) == 2:
+                p.drawLine(*points)
+            if len(self.markers) == 2:
+                delta = self.markers[1] - self.markers[0]
+                notes.append(
+                    f"{np.linalg.norm(delta):.2f} mm    ΔXYZ  {delta[0]:+.1f}  {delta[1]:+.1f}  {delta[2]:+.1f} mm"
+                )
+            else:
+                notes.append("Wskaż " + ("drugi" if self.markers else "pierwszy") + " punkt na powierzchni")
+        for i, note in enumerate(reversed(notes)):
+            y = h - 36 - i * 23
+            p.fillRect(10, y - 15, p.fontMetrics().horizontalAdvance(note) + 12, 21, QColor("#112232"))
+            p.setPen(QColor("#f5d28b"))
+            p.drawText(16, y, note)
         groups = [[], []]
         for key, xyz in r.labels.items():
             pos = r.vp @ np.append(xyz, 1)
@@ -244,5 +348,13 @@ class Viewport:
 
     def select(self, pos):
         w, h = self.r.fbo.size
-        self.r.pick(int(pos.x() * w / self.w.view.width()), int(pos.y() * h / self.w.view.height()))
+        x, y = int(pos.x() * w / self.w.view.width()), int(pos.y() * h / self.w.view.height())
+        if self.ruler.isChecked():
+            point = self.r.surface(x, y)
+            if point is None or len(self.markers) == 2:
+                self.markers.clear()
+            if point is not None:
+                self.markers.append(point)
+        else:
+            self.r.pick(x, y)
         self.w.refresh.start()

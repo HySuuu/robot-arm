@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Studio 3.3 • etapy 141–148
+
+[Analiza modelu 3D](docs/32_analiza_3d.md) obejmuje materiały, cienie między częściami, SSAO, przezroczystość, przekroje, pomiary, momenty statyczne i warstwy zasięgu. Uruchom STUDIO3.cmd i otwórz 3D → Analiza modelu.
+
 ## Studio 3.2 • etapy 133–140
 
 [Mechanika i fizyka](docs/31_mechanika.md) • kontrola osprzętu i przewodów, luzy, opóźnienia, momenty trzech osi, transport klocka w PyBullet i seria testów Jengi. Uruchom FIZYKA.cmd do prób dynamicznych.

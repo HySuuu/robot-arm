@@ -141,7 +141,7 @@ class Studio(QMainWindow):
 
         self.history = QUndoStack(self)
         self.history.setUndoLimit(120)
-        self.setWindowTitle("Robot Arm Studio 3.2   /   Symulator offline")
+        self.setWindowTitle("Robot Arm Studio 3.3   /   Symulator offline")
         self.resize(self.screen().availableGeometry().size() * 0.86)
         self.failed.connect(lambda s: self.statusBar().showMessage(s, 10000))
         self.refresh = QTimer(self, singleShot=True, interval=16)
@@ -374,7 +374,7 @@ class Studio(QMainWindow):
             label.setObjectName(style)
             self.startbox.addWidget(label)
 
-        caption("STUDIO   /   3.2     •     OFFLINE", "kicker")
+        caption("STUDIO   /   3.3     •     OFFLINE", "kicker")
         caption("Robot Arm", "heading")
         caption("Wybierz tryb pracy", "muted")
         self.button(self.startbox, "Sterowanie ręczne", lambda: self.enter("Osie")).setObjectName("primary")

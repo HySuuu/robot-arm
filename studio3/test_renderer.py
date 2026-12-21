@@ -67,3 +67,51 @@ def test_motion(renderer):
     q[0] += 30
     r.scene(q, cfg, dict(wires=False, equipment=False, zones=True, cloud=True), [])
     assert r.points > 0 and before != r.draw(400, 300)
+
+
+@pytest.mark.parametrize("view", ["Perspektywa", "Góra"])
+def test_surface(renderer, view):
+    r = renderer
+    r.camera.set(view)
+    raw = np.frombuffer(r.draw(640, 480), np.uint8).reshape(480, 640, 4)
+    coords = np.argwhere(raw[:, :, 3] == r.names.index("platforma") + 1)
+    y, x = map(int, coords[len(coords) // 2])
+    world = r.surface(x, 479 - y)
+    assert abs(world[2]) < 0.15 or abs(world[2] + 3) < 0.15
+    screen = r.vp @ np.append(world, 1.0)
+    assert np.allclose((screen[:2] / screen[3] + 1) * [320, 240], [x + 0.5, y + 0.5])
+    assert r.surface(-1, 5) is None
+
+
+def test_analysis(renderer):
+    r = renderer
+    r.selected = "ramie"
+    default = r.draw(640, 480)
+    r.ao = False
+    flat = r.draw(640, 480)
+    assert flat != default and flat[3::4] == default[3::4]
+    r.ghost = True
+    ghost = r.draw(640, 480)
+    assert ghost != flat and ghost[3::4] == flat[3::4]
+    r.cut = (0.0, 0.0, 1.0, -125.0)
+    cut = r.draw(640, 480)
+    assert cut[3::4] != ghost[3::4]
+    assert len(r.draw(250, 300)) == 250 * 300 * 4
+
+
+def test_loads_and_section(renderer):
+    from .planner import Planner
+
+    cfg = load_config()
+    r = renderer
+    r.heat = True
+    flags = dict(wires=False, equipment=False, zones=True, cloud=True)
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    assert r.loads[0] == pytest.approx(Planner(cfg).load(cfg.rest_angles))
+    full = r.points
+    r.slice_z = 100
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    assert 0 < r.points < full
+    r.slice_z = 800
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    assert r.points == 0
