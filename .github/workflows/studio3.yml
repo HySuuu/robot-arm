@@ -31,7 +31,7 @@ jobs:
       - if: matrix.suite == 'physics'
         run: |
           python -c "import pybullet, PySide6.QtWidgets"
-          python -m pytest studio3/test_physics.py studio3/test_qt.py::test_physics_report --junitxml=results.xml
+          python -m pytest studio3/test_physics.py studio3/test_qt.py::test_physics_report studio3/test_qt.py::test_physics_report_suite --junitxml=results.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

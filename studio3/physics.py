@@ -1,4 +1,4 @@
-"""Trzy niezależne doświadczenia SI. Masa i położenie pochodzą z budżetu R2."""
+"""Doświadczenia SI. Masa i położenie pochodzą z budżetu R2."""
 
 from contextlib import contextmanager
 import math
@@ -8,6 +8,7 @@ import numpy as np
 from host.ik import forward_kinematics_from_servos
 from host.simulation.assembly import assembly
 from host.simulation.loads import budget, shoulder_load, springs
+from host.simulation.scene import geometry
 
 DT = 1 / 240
 G = 9.80665
@@ -56,8 +57,36 @@ def check(**args):
             raise ValueError(f"Niepoprawna wartość: {k}")
 
 
-def arm(q, cfg, limit=2.2, compensate=True, *, target=None, payload=18, speed=2, acceleration=8, record=None):
-    check(limit=limit, payload=payload, speed=speed, acceleration=acceleration)
+def play_operator(output, command, backlash_deg):
+    """Hysteresis band centred on the input. The output holds until a flank engages."""
+    half = math.radians(backlash_deg) / 2
+    return np.clip(output, command - half, command + half)
+
+
+def arm(
+    q,
+    cfg,
+    limit=2.2,
+    compensate=True,
+    *,
+    target=None,
+    payload=18,
+    speed=2,
+    acceleration=8,
+    delay_ms=0,
+    backlash_deg=0,
+    record=None,
+):
+    check(
+        limit=limit,
+        payload=payload,
+        speed=speed,
+        acceleration=acceleration,
+        delay_ms=delay_ms,
+        backlash_deg=backlash_deg,
+    )
+    if delay_ms > 2000 or backlash_deg > 30:
+        raise ValueError("Poza zakresem modelu napędu")
     if target is not None and (
         len(target) != 6 or not all(j.min_deg <= v <= j.max_deg for j, v in zip(cfg.joints, target))
     ):
@@ -111,17 +140,22 @@ def arm(q, cfg, limit=2.2, compensate=True, *, target=None, payload=18, speed=2,
             b.setJointMotorControl2(robot, i, b.VELOCITY_CONTROL, force=0)
         gravity = b.calculateInverseDynamics(robot, angles.tolist(), [0] * 3, [0] * 3)[0]
         expected, net = shoulder_load(moments, np.degrees(np.cumsum(angles)))
+        reference = angles.copy()
+        demand = np.zeros(3)
         peak = actual = peak_speed = peak_accel = saturated = 0
         for step in range(480):
             states = b.getJointStates(robot, [0, 1, 2])
             pos, vel = np.array([s[:2] for s in states]).T
-            accel = np.clip(100 * (desired - pos) - 18 * vel, -acceleration, acceleration)
+            if step * DT >= delay_ms / 1000:
+                reference = play_operator(reference, desired, backlash_deg)
+            accel = np.clip(100 * (reference - pos) - 18 * vel, -acceleration, acceleration)
             accel = np.clip(
                 np.clip(accel, (-speed - vel) / DT, (speed - vel) / DT), -acceleration, acceleration
             )
             tau = np.array(b.calculateInverseDynamics(robot, pos.tolist(), vel.tolist(), accel.tolist()))
             spring = springs(math.degrees(pos[0]))[1] * UNIT if compensate else 0
             tau[0] -= spring
+            demand = np.maximum(demand, np.abs(tau))
             peak = max(peak, abs(tau[0]))
             torque = np.clip(tau, -limit, limit)
             actual = max(actual, abs(torque[0]))
@@ -138,6 +172,9 @@ def arm(q, cfg, limit=2.2, compensate=True, *, target=None, payload=18, speed=2,
                     b, step, [0.14, 0, 0.085], 0.78, (float(np.degrees(pos[0])), float(torque[0] - spring))
                 )
         return dict(
+            lokiec_Nm=float(demand[1]),
+            nadgarstek_Nm=float(demand[2]),
+            odchylka_zadania_deg=float(np.max(np.abs(np.degrees(desired - reference)))),
             roznica_Nm=abs(expected * UNIT - gravity),
             silnik_Nm=float(actual),
             predkosc_rad_s=peak_speed,
@@ -170,7 +207,7 @@ def box(b, xyz, size, mass=0, mu=0.55, color=WOOD):
     return body
 
 
-def grip(mu=0.6, acceleration=4, *, normal=0.6, mass=18, record=None):
+def grip(mu=0.6, acceleration=4, *, normal=0.6, mass=18, record=None, profile=None):
     """In the accelerating gripper frame the block experiences -m*a along X."""
     check(mu=mu, acceleration=acceleration, normal=normal, mass=mass)
     if mass == 0:
@@ -202,35 +239,57 @@ def grip(mu=0.6, acceleration=4, *, normal=0.6, mass=18, record=None):
             b.setJointMotorControl2(jaws, i, b.VELOCITY_CONTROL, force=0)
         slip = 0
         lost = None
-        for step in range(240):
+        min_margin = math.inf
+        peak_a = 0.0
+        for step in range(240 if profile is None else len(profile)):
             a = acceleration if 60 <= step < 84 else -acceleration if 156 <= step < 180 else 0
             at = b.getBasePositionAndOrientation(block)[0]
-            b.applyExternalForce(block, -1, [-kg * a, 0, 0], at, b.WORLD_FRAME)
+            ax, ay, az, gap = (a, 0.0, 0.0, 25.0) if profile is None else profile[step]
+            peak_a = max(peak_a, math.sqrt(ax**2 + ay**2 + az**2))
+            squeezing = gap <= 25.01
+            # Equal pad preload plus lateral load redistribution.
+            required = kg * math.hypot(ax, G + az)
+            available = 2 * mu * normal if squeezing and kg * abs(ay) <= 2 * normal else 0.0
+            min_margin = min(min_margin, available - required)
+            b.applyExternalForce(block, -1, [-kg * ax, -kg * ay, -kg * az], at, b.WORLD_FRAME)
             for i in range(2):
                 # Limit travel after release of the block.
-                if b.getJointState(jaws, i)[0] >= 0.010:
+                if not squeezing:
+                    b.setJointMotorControl2(
+                        jaws, i, b.POSITION_CONTROL, targetPosition=(25 - gap) * 0.0005, force=2
+                    )
+                elif b.getJointState(jaws, i)[0] >= 0.010:
                     b.resetJointState(jaws, i, 0.010, 0)
                 else:
                     b.setJointMotorControl2(jaws, i, b.TORQUE_CONTROL, force=normal)
             b.stepSimulation()
             at = b.getBasePositionAndOrientation(block)[0]
-            slip = max(slip, math.hypot(at[0], at[2] - 0.1) * 1000)
+            slip = max(slip, math.dist(at, [0, 0, 0.1]) * 1000)
             contact = all(bool(b.getContactPoints(block, jaws, linkIndexB=i)) for i in range(2))
             if lost is None and (abs(at[2] - 0.1) > 0.0225 or abs(at[0]) > 0.055):
                 lost = (step + 1) * DT
             if record and step % 10 == 9:
-                record(b, step, [0, 0, 0.064], 0.24, (slip, a))
+                record(
+                    b,
+                    step,
+                    [0, 0, 0.064],
+                    0.24,
+                    (slip, a if profile is None else math.sqrt(ax**2 + ay**2 + az**2)),
+                )
         return dict(
             poslizg_mm=slip,
             kontakt=contact,
             utrata_s=lost,
-            zapas_N=2 * mu * normal - kg * math.hypot(G, acceleration),
+            zapas_N=min_margin,
+            szczyt_a=peak_a,
             prog_m_s2=math.sqrt(max(0, (2 * mu * normal / kg) ** 2 - G**2)),
         )
 
 
-def tower(force=3, levels=9, *, mu=0.55, record=None):
-    check(force=force, mu=mu)
+def tower(force=3, levels=9, *, mu=0.55, record=None, direction=0):
+    check(force=force, mu=mu, direction=direction)
+    angle = math.radians(direction)
+    vector = np.array([math.cos(angle), math.sin(angle), 0]) * force
     if type(levels) is not int or not 2 <= levels <= 18:
         raise ValueError("Wymagane 2–18 pięter")
     with world() as b:
@@ -253,15 +312,28 @@ def tower(force=3, levels=9, *, mu=0.55, record=None):
                         WOOD if i % 2 else [1, 0.75, 0.45, 1],
                     )
                 )
+        origins = [b.getBasePositionAndOrientation(o)[0] for o in blocks]
+        drift = tilt = 0.0
         for step in range(480):
             if 120 <= step < 168:
                 pushed = blocks[-3 * max(1, levels // 3) :]
                 for obj in pushed:
                     at = b.getBasePositionAndOrientation(obj)[0]
-                    b.applyExternalForce(obj, -1, [force / len(pushed), 0, 0], at, b.WORLD_FRAME)
+                    b.applyExternalForce(obj, -1, (vector / len(pushed)).tolist(), at, b.WORLD_FRAME)
             b.stepSimulation()
             if step % 10 == 9:
-                heights = [b.getBasePositionAndOrientation(o)[0][2] for o in blocks]
+                states = [b.getBasePositionAndOrientation(o) for o in blocks]
+                heights = [p[2] for p, _ in states]
+                drift = max(
+                    drift, max(math.dist(p[:2], base[:2]) * 1000 for (p, _), base in zip(states, origins))
+                )
+                tilt = max(
+                    tilt,
+                    max(
+                        math.degrees(math.acos(max(-1, min(1, b.getMatrixFromQuaternion(rot)[8]))))
+                        for _, rot in states
+                    ),
+                )
                 fallen = sum(z < (i // 3 + 0.5) * 0.015 - 0.02 for i, z in enumerate(heights))
                 if record:
                     record(
@@ -271,4 +343,50 @@ def tower(force=3, levels=9, *, mu=0.55, record=None):
                         max(0.33, 0.034 * levels),
                         (fallen, len(b.getContactPoints())),
                     )
-        return dict(spadlo=fallen, wysokosc_mm=1000 * max(heights), impuls_Ns=force * 48 * DT)
+        return dict(
+            przesuniecie_mm=drift,
+            przechyl_deg=tilt,
+            spadlo=fallen,
+            wysokosc_mm=1000 * max(heights),
+            impuls_Ns=force * 48 * DT,
+        )
+
+
+def transport(q, target, cfg, mu=0.6, normal=0.6, mass=18, seconds=2, record=None):
+    """Translate a horizontal pad fixture with the TCP, starting with a 25 mm block."""
+    from .trajectory import check_pose, segment
+
+    check_pose(cfg, q)
+    check_pose(cfg, target)
+    if not 0.25 <= seconds <= 6:
+        raise ValueError("Czas od 0,25 do 6 s")
+    g = cfg.gripper
+
+    def gap(row):
+        return float(np.clip(g.w_center + (row[5] - 90) * g.mm_per_deg * g.direction, g.w_min, g.w_max))
+
+    if gap(q) > 25.01:
+        raise ValueError("Przed próbą ustaw rozwarcie chwytaka na 25 mm lub mniej.")
+    poses = [q] * 60 + [row for row, _ in segment(cfg, q, target, seconds, DT)] + [target] * 60
+    if len(poses) > 2400:
+        raise ValueError("Ruch dłuższy niż 10 s. Wybierz bliższy cel.")
+    xyz = np.array([geometry(row, cfg)[0][-1] for row in poses]) * 0.001
+    acc = np.gradient(np.gradient(xyz, DT, axis=0), DT, axis=0)
+    profile = [(*a, gap(row)) for a, row in zip(acc, poses)]
+    return grip(mu, normal=normal, mass=mass, profile=profile, record=record)
+
+
+def stability(force=1.5, levels=9, mu=0.55, record=None):
+    """Run independent worlds. Render only the last push to bound memory."""
+    trials = []
+    for angle in (0, 90, 180, 270):
+        trials.append(tower(force, levels, mu=mu, direction=angle, record=record if angle == 270 else None))
+    result = dict(trials[-1])
+    for angle, trial in zip((0, 90, 180, 270), trials):
+        result[f"spadlo_{angle}"] = trial["spadlo"]
+    result["zaliczone"] = sum(
+        t["spadlo"] == 0 and t["przesuniecie_mm"] <= 5 and t["przechyl_deg"] <= 10 for t in trials
+    )
+    result["max_dryf"] = max(t["przesuniecie_mm"] for t in trials)
+    result["max_kat"] = max(t["przechyl_deg"] for t in trials)
+    return result

@@ -435,3 +435,27 @@ def test_version():
         tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text("utf8"))["project"]["version"]
         == __version__
     )
+
+
+def test_physics_report_suite(window):
+    import json
+
+    pytest.importorskip("pybullet")
+    from .lab import Lab, Run
+
+    d = Lab(window)
+    q = [*window.q[:5], 45]
+    for index, args in [
+        (0, dict(q=q, backlash_deg=1, delay_ms=25)),
+        (3, dict(q=q, target=[105, *q[1:]], seconds=0.6)),
+        (4, dict(force=0, levels=3)),
+    ]:
+        d.mode.setCurrentIndex(index)
+        d.job = Run(index, args, window.cfg)
+        d.job.run()
+        assert not d.job.error
+        d.complete()
+        report = json.loads(d.report())
+        assert len(report["przebieg"]) == len(d.job.frames) > 0
+        assert report["wyniki"]
+    d.close()

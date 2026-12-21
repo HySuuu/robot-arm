@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Studio 3.2 • etapy 133–140
+
+[Mechanika i fizyka](docs/31_mechanika.md) • kontrola osprzętu i przewodów, luzy, opóźnienia, momenty trzech osi, transport klocka w PyBullet i seria testów Jengi. Uruchom FIZYKA.cmd do prób dynamicznych.
+
 ## Studio 3.1 • etapy 109–132
 
 [Instrukcja Studio 3.1](docs/30_studio31.md) opisuje pakiet Windows, kontrolę ruchu, projekty .robotarm, zakładki, nagrania, odzyskiwanie i import R2. Uruchom STUDIO3.cmd.

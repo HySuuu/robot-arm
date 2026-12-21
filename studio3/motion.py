@@ -41,7 +41,9 @@ class Compute(QThread):
 
     def compute(self):
         opt = self.options
-        p = Planner(self.cfg, self.objects, opt["margin"], self.isInterruptionRequested, opt["weight"])
+        p = Planner(
+            self.cfg, self.objects, opt["margin"], self.isInterruptionRequested, opt["weight"], tooling=True
+        )
         kind = opt["kind"]
         a, b = opt["start"], opt["end"]
         if kind == "map":

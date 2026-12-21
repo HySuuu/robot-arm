@@ -102,11 +102,13 @@ def cargo(q, cfg, width):
 
 
 class Planner:
-    def __init__(self, cfg, objects=(), margin=5, cancelled=lambda: False, weight=0.5):
+    def __init__(self, cfg, objects=(), margin=5, cancelled=lambda: False, weight=0.5, *, tooling=False):
         if not 0 <= weight <= 5:
             raise ValueError("Waga poza zakresem")
         if not 0 <= margin <= 100:
             raise ValueError("Margines 0–100 mm")
+        self.tooling = tooling
+        self.hit = None
         self.cfg = cfg
         self.cancelled = cancelled
         self.weight = weight
@@ -139,6 +141,12 @@ class Planner:
         if self.width is not None:
             # Exclude intentional pad contact, check the rest of the arm.
             if any(not name.startswith("szczeka") for name, _ in box_contacts(parts, box)):
+                return False
+        if self.tooling and self.boxes:
+            from .mechanics import inspect_pose
+
+            if hits := inspect_pose(parts, self.boxes):
+                self.hit = hits[0]
                 return False
         for obstacle in self.boxes:
             # Solid oriented boxes enclose the pads even when the obstacle

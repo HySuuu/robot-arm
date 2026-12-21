@@ -43,15 +43,19 @@ def cylinder(n):
     )
 
 
-def cable(points, radius, subdivisions=4):
-    """Wygładzona łamana z zachowaniem obu końców i przekrojem sześciokątnym."""
+def centerline(points, subdivisions=4):
+    """Oś przewodu wspólna dla geometrii i pomiarów."""
     p = np.asarray(points, dtype=float)
     # Krzywa Catmulla-Roma przechodzi przez każdy punkt rozgałęzienia.
     q = np.vstack([p[0], p, p[-1]])
     a, b, c, d = (q[i : i + len(p) - 1, None] for i in range(4))
     t = np.arange(subdivisions)[None, :, None] / subdivisions
     curve = b + 0.5 * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * (b - c) + d - a)))
-    p = np.vstack([curve.reshape(-1, 3), p[-1]])
+    return np.vstack([curve.reshape(-1, 3), p[-1]])
+
+
+def cable(points, radius, subdivisions=4):
+    p = centerline(points, subdivisions)
     tangent = np.gradient(p, axis=0)
     tangent /= np.maximum(1e-9, np.linalg.norm(tangent, axis=1, keepdims=True))
     ref = np.eye(3)[np.argmin(np.max(np.abs(tangent), axis=0))]
@@ -65,9 +69,14 @@ def cable(points, radius, subdivisions=4):
     return np.stack([a, c, d, a, d, b], axis=2).reshape(-1, 3, 3)
 
 
-def hardware(frames, wires=True, finger_deg=None):
+def hardware(frames, wires=True, finger_deg=None, *, paths=None):
     """Zwróć siatki w układzie świata. Elementy nie zmieniają brył kolizyjnych."""
     result = {}
+
+    def lead_mesh(name, points, radius):
+        if paths is not None:
+            paths[name] = centerline(points)
+        put(name, cable(points, radius), WIRE)
 
     def put(name, tri, color):
         result[name] = (tri.astype(np.float32), color)
@@ -192,24 +201,23 @@ def hardware(frames, wires=True, finger_deg=None):
             wrist + forearm @ [0, -49, 21],
             wrist + axes @ [20, -44, 7],
         ]
+        if paths is not None:
+            paths["wiazka1"] = centerline(route)
         for j, color in enumerate((BLACK, RED, WIRE)):
             put(f"wiazka{j}", cable(np.array(route) + base[:, 1] * (j - 1) * 2.65, 1.48), color)
         for i, k in enumerate([0, 3, 6, 9, 11]):
             p = route[k]
             put(f"odgalezienie{i}", cable([p, p + [0, 0, -10], exits[i] + [0, 0, 5], exits[i]], 1.65), BLACK)
-        put(
+        lead_mesh(
             "chwytak_kabel",
-            cable(
-                [
-                    route[-1],
-                    wrist + axes @ [36, -49, -20],
-                    mount + grip @ [8, -35, -37],
-                    exits[5] + grip @ [0, 0, -12],
-                    exits[5],
-                ],
-                1.8,
-            ),
-            WIRE,
+            [
+                route[-1],
+                wrist + axes @ [36, -49, -20],
+                mount + grip @ [8, -35, -37],
+                exits[5] + grip @ [0, 0, -12],
+                exits[5],
+            ],
+            1.8,
         )
         for i, (y, z) in enumerate([(30, 18), (53, 35)]):
             put(

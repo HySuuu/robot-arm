@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QTextBrowser,
 )
 
-from .physics import DT, arm, grip, tower
+from .physics import DT, arm, grip, stability, tower, transport
 
 # key, label, default, minimum, maximum
 CASES = [
@@ -28,6 +28,8 @@ CASES = [
         "Ramię • utrzymanie i ruch",
         arm,
         [
+            ("delay_ms", "Opóźnienie [ms]", 40, 0, 2000),
+            ("backlash_deg", "Luz całkowity [°]", 1, 0, 15),
             ("limit", "Moment na oś [Nm]", 2.2, 0, 10),
             ("payload", "Ładunek [g]", 18, 0, 500),
             ("speed", "Prędkość [rad/s]", 2, 0.1, 5),
@@ -54,7 +56,30 @@ CASES = [
         ],
     ),
 ]
+CASES.extend(
+    [
+        (
+            "Transport • ruch z edytora",
+            transport,
+            [
+                ("seconds", "Minimalny czas [s]", 2, 0.25, 6),
+                *CASES[1][2][:3],
+            ],
+        ),
+        ("Jenga • cztery kierunki", stability, CASES[2][2]),
+    ]
+)
 LABELS = {
+    "lokiec_Nm": "Żądany szczyt łokcia [Nm]",
+    "nadgarstek_Nm": "Żądany szczyt nadgarstka [Nm]",
+    "odchylka_zadania_deg": "Odchyłka sygnału [°]",
+    "szczyt_a": "Szczyt przyspieszenia [m/s²]",
+    "przesuniecie_mm": "Maks. dryf XY [mm]",
+    "przechyl_deg": "Maks. przechył [°]",
+    "zaliczone": "Zaliczone kierunki z 4",
+    "max_dryf": "Seria • maks. dryf [mm]",
+    "max_kat": "Seria • maks. przechył [°]",
+    **{f"spadlo_{a}": f"Spadło • {a}°" for a in (0, 90, 180, 270)},
     "analitycznie_Nm": "Grawitacja • wzór [Nm]",
     "bullet_Nm": "Grawitacja • Bullet [Nm]",
     "roznica_Nm": "Różnica [Nm]",
@@ -78,6 +103,8 @@ TRACES = [
     ("Kąt barku [°]", "Moment napędu [Nm]"),
     ("Przemieszczenie maks. [mm]", "Przyspieszenie [m/s²]"),
     ("Spadło", "Punkty kontaktu"),
+    ("Poślizg [mm]", "Przyspieszenie TCP [m/s²]"),
+    ("Spadło • 270°", "Kontakty • 270°"),
 ]
 
 
@@ -106,7 +133,7 @@ class Run(QThread):
     def run(self):
         try:
             args = dict(self.params)
-            if self.index == 0:
+            if self.index in (0, 3):
                 args["cfg"] = self.cfg
             self.result = CASES[self.index][1](record=self.record, **args)
         except ImportError as exc:
@@ -120,7 +147,7 @@ class Lab(QDialog):
         super().__init__(w)
         self.w = w
         self.job = None
-        self.setWindowTitle("Studio 3.0   /   Laboratorium fizyki")
+        self.setWindowTitle("Studio 3.2   /   Laboratorium fizyki")
         self.timer = QTimer(self, interval=42)
         self.timer.timeout.connect(self.tick)
         grid = QGridLayout(self)
@@ -195,6 +222,8 @@ class Lab(QDialog):
                 "Start z bieżących kątów. Wybierz wcześniej wiersz sekwencji, aby zadać ruch trzech osi.",
                 "Próba w układzie chwytaka. Tarcie i nacisk utrzymują klocek bez przypięcia.",
                 "Siła działa przez 0,2 s na górną część wieży po 0,5 s osiadania.",
+                "Ustaw chwytak na ≤25 mm i zaznacz cel w sekwencji. Klocek 25 mm, stała orientacja szczęk.",
+                "Cztery próby. Limit dryfu 5 mm i przechyłu 10°. Podgląd i dane pojedynczej próby dotyczą 270°.",
             ][i]
         )
 
@@ -213,7 +242,13 @@ class Lab(QDialog):
             params.update(q=list(self.w.q), compensate=self.spring.isChecked())
             if self.move.isChecked():
                 params["target"] = list(self.w.rows[self.w.listing.currentRow()])
-        if i == 2:
+        if i == 3:
+            row = self.w.listing.currentRow()
+            if row < 0:
+                self.results.setPlainText("Zaznacz pozycję docelową w sekwencji przed otwarciem próby.")
+                return
+            params.update(q=list(self.w.q), target=list(self.w.rows[row]))
+        if i in (2, 4):
             params["levels"] = int(params["levels"])
         self.controls(False)
         self.preview.setText("Obliczanie kontaktów i klatek…")
@@ -334,5 +369,12 @@ def install(w):
         dialog.exec()
         dialog.deleteLater()
 
+    def audit():
+        from .mechanics import audit_scene
+
+        w.stop()
+        QMessageBox.information(w, "Osprzęt i przewody", audit_scene(w.cfg, w.q, w.motion.objects))
+
+    menu.addAction("Sprawdź osprzęt i przewody", lambda: w.guard(audit))
     for i, case in enumerate(CASES):
         menu.addAction(case[0], lambda checked=False, index=i: launch(index))

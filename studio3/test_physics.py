@@ -55,3 +55,47 @@ def test_bad_input():
     ):
         with pytest.raises(ValueError):
             fn()
+
+
+def test_servo_hysteresis_delay_and_torque():
+    import math
+
+    from .physics import play_operator
+
+    cfg = load_config()
+    q = cfg.rest_angles
+    goal = [90, 45, 95, 90, 90, 90]
+    r = arm(q, cfg, target=goal, limit=3, backlash_deg=2)
+    assert r["odchylka_zadania_deg"] == pytest.approx(1)
+    assert r["lokiec_Nm"] > 0 and r["nadgarstek_Nm"] > 0
+    assert arm(q, cfg, target=goal, delay_ms=2000)["blad_stopnie"] > 20
+    out = play_operator(0, math.radians(10), 2)
+    assert play_operator(out, math.radians(9), 2) == pytest.approx(out)
+    assert play_operator(out, math.radians(6), 2) == pytest.approx(math.radians(7))
+    with pytest.raises(ValueError):
+        arm(q, cfg, delay_ms=-1)
+
+
+def test_transport_release():
+    from .physics import transport
+
+    cfg = load_config()
+    q = [*cfg.rest_angles[:5], 45]
+    goal = [115, *q[1:]]
+    held = transport(q, goal, cfg)
+    released = transport(q, [*goal[:5], 90], cfg)
+    assert held["kontakt"] and held["szczyt_a"] > 0
+    assert held["utrata_s"] is None and released["utrata_s"] is not None
+    assert released["poslizg_mm"] > held["poslizg_mm"]
+    with pytest.raises(ValueError):
+        transport(cfg.rest_angles, goal, cfg)
+
+
+def test_directional_suite():
+    from .physics import stability
+
+    stable = stability(0, 3)
+    fallen = stability(6, 3)
+    assert stable["zaliczone"] == 4 and fallen["zaliczone"] == 0
+    for angle in (0, 90, 180, 270):
+        assert fallen[f"spadlo_{angle}"] > 0
