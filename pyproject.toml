@@ -1,14 +1,15 @@
 [project]
 name = "robot-arm"
-version = "0.1.0"
+version = "3.1.0"
 description = "Ramię robota 5DOF sterowane gestami dłoni (MediaPipe + Arduino)"
 readme = "README.md"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
 # Pozwala uruchamiać samo `pytest` z katalogu głównego (import pakietu `host` i `tools`)
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "studio3"]
 
 [tool.ruff]
 line-length = 110

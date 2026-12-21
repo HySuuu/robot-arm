@@ -1,8 +1,9 @@
-import json
+from dataclasses import asdict
+from math import ceil
 from pathlib import Path
 
 import cv2
-from PySide6.QtCore import QIODevice, QSaveFile, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QImage, QPalette, QPixmap, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (
     QApplication,
@@ -28,7 +29,9 @@ from host.simulation.scene import geometry, render
 
 from .cad import Viewport
 from .offline import install
+from .projects import Projects, atomic, decode, dump
 from .style import icon, stylesheet
+from .trajectory import keyframes, prepare
 
 
 class Edit(QUndoCommand):
@@ -130,6 +133,7 @@ class Studio(QMainWindow):
         self.cfg = load_config()
         self.q = self.cfg.rest_angles.copy()
         self.rows = []
+        self.times = []
         self.settings = settings if settings is not None else QSettings("RobotArm", "Studio3")
         self.saved = None
         self.delay = self.settings.value("delay", 400, type=int)
@@ -137,12 +141,13 @@ class Studio(QMainWindow):
 
         self.history = QUndoStack(self)
         self.history.setUndoLimit(120)
-        self.setWindowTitle("Robot Arm Studio 3.0   /   Symulator offline")
+        self.setWindowTitle("Robot Arm Studio 3.1   /   Symulator offline")
         self.resize(self.screen().availableGeometry().size() * 0.86)
         self.failed.connect(lambda s: self.statusBar().showMessage(s, 10000))
         self.refresh = QTimer(self, singleShot=True, interval=16)
         self.refresh.timeout.connect(self.draw)
         self.timer = QTimer(self, singleShot=True)
+        self.timer.setTimerType(Qt.PreciseTimer)
         self.timer.timeout.connect(self.step)
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
@@ -218,7 +223,9 @@ class Studio(QMainWindow):
         self.button(self.timeline, "Przesuń wyżej", lambda: self.move_row(-1))
         self.button(self.timeline, "Przesuń niżej", lambda: self.move_row(1))
         self.button(self.timeline, "Usuń pozycję", self.remove)
-        self.button(self.timeline, "Odtwórz", lambda: self.play((q, self.delay / 1000) for q in self.rows))
+        self.button(
+            self.timeline, "Odtwórz", lambda: self.play(keyframes(self.cfg, self.q, self.rows, self.times))
+        )
         self.button(self.timeline, "Nagranie NPY / NPZ", self.replay)
         self.button(self.timeline, "Eksport PNG", self.png)
         install(self)
@@ -233,8 +240,10 @@ class Studio(QMainWindow):
 
         install_vision(self)
         from .control import Console
+
         self.console = Console(self)
         self.menuBar().addMenu("Programowanie").addAction("Bloki i sterowanie", self.open_console)
+        self.projects = Projects(self)
         self.default_state = self.saveState()
         self.saved = self.snapshot()
         self.info = QLabel()
@@ -257,6 +266,7 @@ class Studio(QMainWindow):
         ms, ok = QInputDialog.getInt(self, "Odtwarzanie", "Czas pozycji [ms]", self.delay, 50, 5000, 50)
         if ok:
             self.delay = ms
+            self.edit_rows(self.rows, [ms / 1000] * len(self.rows))
             self.settings.setValue("delay", ms)
 
     def traverse(self, redo):
@@ -274,11 +284,27 @@ class Studio(QMainWindow):
         if i >= 0 and 0 <= i + delta < len(self.rows):
             rows = self.rows.copy()
             rows[i], rows[i + delta] = rows[i + delta], rows[i]
-            self.edit_rows(rows)
+            times = self.times.copy()
+            times[i], times[i + delta] = times[i + delta], times[i]
+            self.edit_rows(rows, times)
             self.listing.setCurrentRow(i + delta)
 
     def snapshot(self):
-        return tuple(self.q), tuple(map(tuple, self.rows))
+        return dump(
+            dict(
+                format="robotarm",
+                version=1,
+                pose=self.q,
+                rows=self.rows,
+                times=self.times,
+                delay=self.delay,
+                objects=[asdict(o) for o in self.objects],
+                blocks=self.console.rows(),
+                clips=self.console.clips,
+                camera=self.cad.camera_state(),
+                layers={k: a.isChecked() for k, a in self.options.items()},
+            )
+        )
 
     def confirm(self):
         if self.snapshot() == self.saved:
@@ -348,7 +374,7 @@ class Studio(QMainWindow):
             label.setObjectName(style)
             self.startbox.addWidget(label)
 
-        caption("STUDIO   /   3.0     •     OFFLINE", "kicker")
+        caption("STUDIO   /   3.1     •     OFFLINE", "kicker")
         caption("Robot Arm", "heading")
         caption("Wybierz tryb pracy", "muted")
         self.button(self.startbox, "Sterowanie ręczne", lambda: self.enter("Osie")).setObjectName("primary")
@@ -428,15 +454,21 @@ class Studio(QMainWindow):
                 "TCP   %.1f   %.1f   %.1f mm    /    %s" % (*xyz, "OpenGL" if self.cad.active else "CPU")
             )
 
-    def edit_rows(self, rows):
+    def edit_rows(self, rows, times=None):
         self.stop()
-        self.history.push(Edit(self.populate, self.rows, rows))
+        if times is None:
+            times = self.times[: len(rows)] + [self.delay / 1000] * max(0, len(rows) - len(self.times))
+        self.history.push(Edit(lambda state: self.populate(*state), (self.rows, self.times), (rows, times)))
 
-    def populate(self, rows):
+    def populate(self, rows, times):
+        self.times = times
         self.rows = rows
         self.listing.clear()
         self.listing.addItems(
-            [f"{i:02}    " + "  ".join(f"{v:.0f}" for v in q) for i, q in enumerate(rows, 1)]
+            [
+                f"{i:02}  {times[i - 1]:.2f}s   " + "  ".join(f"{v:.0f}" for v in q)
+                for i, q in enumerate(rows, 1)
+            ]
         )
         if rows:
             self.listing.setCurrentRow(len(rows) - 1)
@@ -444,7 +476,7 @@ class Studio(QMainWindow):
     def remove(self):
         i = self.listing.currentRow()
         if i >= 0:
-            self.edit_rows(self.rows[:i] + self.rows[i + 1 :])
+            self.edit_rows(self.rows[:i] + self.rows[i + 1 :], self.times[:i] + self.times[i + 1 :])
 
     def stop(self):
         self.cad.rotator.stop()
@@ -454,16 +486,64 @@ class Studio(QMainWindow):
             previous.close()
         self.stream = iter(())
 
-    def play(self, stream):
+    def play(self, stream, decorate=None, *, collision=True):
         self.stop()
-        self.stream = iter(stream)
+        if collision:
+            self.motion.clear()
+        try:
+            approach, frames = prepare(self.cfg, self.q, stream)
+            if not frames:
+                return 0
+            from .planner import Planner
+
+            job = self.motion.job
+            margin = job.options.get("margin", 0) if job and not collision else 0
+            checker = Planner(self.cfg, self.motion.objects, margin=margin)
+            last = self.q
+            samples = approach + frames if collision else approach + frames[:1]
+            from PySide6.QtWidgets import QProgressDialog
+
+            progress = QProgressDialog("Kontrola trasy…", "Anuluj", 0, len(samples), self)
+            progress.setWindowModality(Qt.ApplicationModal)
+            progress.setMinimumDuration(1000 if len(samples) > 300 else 60000)
+            try:
+                for i, (q, _) in enumerate(samples):
+                    if i % 20 == 0:
+                        progress.setValue(i)
+                        if progress.wasCanceled():
+                            return 0
+                    if not checker.edge(last, q):
+                        raise ValueError(f"Ryzyko kolizji na trasie lub dojeździe • próbka {i + 1}")
+                    last = q
+            finally:
+                progress.close()
+                progress.deleteLater()
+        except (
+            ValueError,
+            TypeError,
+            RuntimeError,
+            OSError,
+            OverflowError,
+            IndexError,
+            KeyError,
+            cv2.error,
+        ) as error:
+            self.failed.emit(str(error))
+            return 0
+
+        def playback():
+            yield from approach
+            yield from (decorate(frames) if decorate else frames)
+
+        self.stream = playback()
         self.step()
+        return sum(dt for _, dt in approach + frames)
 
     def step(self):
         try:
             q, dt, *_ = next(self.stream)
             self.pose(q)
-            self.timer.start(max(1, round(dt * 1000)))
+            self.timer.start(max(1, ceil(dt * 1000)))
         except StopIteration:
             self.stop()
         except (
@@ -504,54 +584,33 @@ class Studio(QMainWindow):
         self.settings.setValue("recent", ([p] + [x for x in self.recent() if x != p])[:6])
 
     def open(self):
-        p = QFileDialog.getOpenFileName(self, "Projekt", "", "Studio (*.json)")[0]
+        p = QFileDialog.getOpenFileName(self, "Projekt lub R2", "", "Studio (*.robotarm *.json)")[0]
         if p:
             self.guard(lambda: self.load(p))
 
-    def load(self, p):
-        if Path(p).stat().st_size > 2000000:
-            raise ValueError("Projekt przekracza 2 MB")
-        data = json.loads(Path(p).read_text(encoding="utf8"))
-        if not isinstance(data, dict) or not isinstance(data.get("rows"), list) or "pose" not in data:
-            raise ValueError("Nieznany format projektu")
-        for q in [data["pose"], *data["rows"]]:
-            if (
-                not isinstance(q, list)
-                or len(q) != 6
-                or any(
-                    type(v) not in (int, float) or not j.min_deg <= v <= j.max_deg
-                    for j, v in zip(self.cfg.joints, q)
-                )
-            ):
-                raise ValueError("Błędna pozycja")
-        self.stop()
-        if not self.confirm():
-            return
-        self.motion.clear()
-        self.history.clear()
-        self.populate(data["rows"])
-        self.pose(data["pose"])
-        self.remember(p)
-        self.saved = self.snapshot()
-        self.enter()
+    def load(self, p, recovered=False):
+        data = decode(p, self.cfg, self.delay)
+        self.projects.add(dump(data), ("Odzyskany" if recovered else Path(p).name), recovered)
+        if not recovered:
+            self.remember(str(p))
 
     def save(self):
-        p = QFileDialog.getSaveFileName(self, "Projekt", "projekt.json", "Studio (*.json)")[0]
+        p = QFileDialog.getSaveFileName(self, "Projekt", "projekt.robotarm", "Studio (*.robotarm)")[0]
         if p:
-            self.guard(lambda: self.write(p))
+            self.guard(lambda: self.write(p if p.lower().endswith(".robotarm") else p + ".robotarm"))
 
     def write(self, p):
-        f = QSaveFile(p)
-        raw = json.dumps(dict(pose=self.q, rows=self.rows), allow_nan=False).encode()
-        if not f.open(QIODevice.WriteOnly) or f.write(raw) != len(raw) or not f.commit():
-            raise OSError(f.errorString())
-        self.remember(p)
+        self.console.halt()
+        raw = self.snapshot()
+        atomic(p, raw)
+        self.remember(str(p))
         self.history.setClean()
-        self.saved = self.snapshot()
+        self.saved = raw
+        self.projects.tabs.setTabText(self.projects.index, Path(p).name)
+        self.guard(self.projects.backup)
 
     def closeEvent(self, e):
-        self.stop()
-        if not self.confirm():
+        if not self.projects.finish():
             e.ignore()
             return
         self.settings.setValue("geometry", self.saveGeometry())

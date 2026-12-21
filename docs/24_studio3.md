@@ -1,5 +1,7 @@
 # Studio 3.0 • symulator offline
 
+> Ten opis dotyczy wersji 3.0. Zmiany od etapu 109 opisuje [instrukcja Studio 3.1](30_studio31.md).
+
 Z katalogu głównego uruchom STUDIO3.cmd lub zainstaluj requirements-studio3.txt w osobnym środowisku i wywołaj python -m studio3. STUDIO.cmd zachowuje R2 i jego tryby pokazu, diagnostyki, sprzętu i kamery. Nowe okno nie otwiera portu szeregowego.
 
 ## 61–68 • audyt statyczny i migracja

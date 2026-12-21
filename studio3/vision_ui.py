@@ -437,11 +437,12 @@ def transfer(w, items, batches):
         w.cad.r.camera.span = 620
         w.cad.r.camera.center = np.array([125.0, 0.0, 135.0])
     if batches:
+        samples = list(playback(batches))
 
-        def run():
+        def run(frames):
             finished = False
             try:
-                for q, dt, scene, index in playback(batches):
+                for (q, dt), (_, _, scene, index) in zip(frames, samples, strict=True):
                     w.objects = scene[:-1]
                     w.motion.payload = Held(scene[-1])
                     w.statusBar().showMessage(f"Układanie   {index} / {len(batches)}", 1000)
@@ -453,7 +454,7 @@ def transfer(w, items, batches):
                 w.objects = list(batches[-1][-1][2] if finished else items)
                 w.refresh.start()
 
-        w.play(run())
+        w.play(samples, run, collision=False)
 
 
 def install(w):

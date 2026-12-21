@@ -1,5 +1,9 @@
 # Ramię robota sterowane gestami
 
+## Studio 3.1 • etapy 109–132
+
+[Instrukcja Studio 3.1](docs/30_studio31.md) opisuje pakiet Windows, kontrolę ruchu, projekty .robotarm, zakładki, nagrania, odzyskiwanie i import R2. Uruchom STUDIO3.cmd.
+
 ## Studio 3.0 • etapy 101–108
 
 [Bloki, nagrywanie, pad i profile](docs/29_programowanie.md). W STUDIO3.cmd wybierz Programowanie → Bloki i sterowanie.

@@ -20,7 +20,7 @@ jobs:
       - run: python tools/sync_config.py --check
       - run: ruff check host tests tools
       - shell: bash
-        run: for i in 1 2 3; do python -m pytest -q || exit 1; done
+        run: for i in 1 2 3; do python -m pytest -q tests || exit 1; done
       - run: python -m host.main --replay tests/data/przyklad_dlon.npy --dry-run --no-gui
       - name: Test okna Studio
         if: runner.os == 'Linux'

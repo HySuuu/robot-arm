@@ -1,6 +1,6 @@
 PySide6-Essentials>=6.7,<7
 numpy>=1.26,<2.3
-opencv-python-headless>=4.9
+opencv-python-headless>=4.9,<5
 pyyaml>=6
 ruamel.yaml>=0.18,<0.20
 pyserial>=3.5

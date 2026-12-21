@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QMessageBox
 class Viewport:
     def __init__(self, w):
         self.w = w
+        self.pending = None
         self.r = None
         self.active = False
         self.was_focused = False
@@ -37,6 +38,30 @@ class Viewport:
         self.menu.addAction("Informacje o rendererze", self.details)
         self.error = ""
         self.enable(False)
+
+    def camera_state(self):
+        view = self.w.view
+        gl = self.pending or [-58, 24, False, 690, 100.0, 0.0, 122.0]
+        if self.r:
+            c = self.r.camera
+            gl = [c.az, c.el, c.ortho, c.span, *c.center.tolist()]
+        return [view.az, view.el, view.zoom, *gl, self.explode.isChecked(), self.shadow.isChecked()]
+
+    def restore_camera(self, state):
+        view = self.w.view
+        view.az, view.el, view.zoom = state[:3]
+        self.explode.setChecked(state[-2])
+        self.shadow.setChecked(state[-1])
+        self.was_focused = False
+        self.pending = state[3:-2]
+        self.apply_camera()
+
+    def apply_camera(self):
+        if self.r and self.pending:
+            c = self.r.camera
+            c.az, c.el, c.ortho, c.span, *center = self.pending
+            c.center = np.array(center, dtype=float)
+            self.pending = None
 
     def enable(self, active):
         self.active = active
@@ -111,6 +136,7 @@ class Viewport:
 
                 self.r = Renderer()
                 self.spread(self.explode.isChecked())
+                self.apply_camera()
             r = self.r
             r.explode = self.explode.isChecked()
             r.shadows = self.shadow.isChecked()

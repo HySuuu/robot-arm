@@ -1,5 +1,7 @@
 # Studio 3.0 • planowanie ruchu
 
+> Ten opis dotyczy wersji 3.0. Zmiany od etapu 109 opisuje [instrukcja Studio 3.1](30_studio31.md).
+
 Otwórz STUDIO3.cmd i menu Ruch. Wszystkie próby wykonuje symulator offline. Nie ma połączenia z serwami ani nowych zależności. Współrzędne są podane w milimetrach w układzie podstawy. TCP oznacza punkt roboczy na końcu chwytaka.
 
 ## Przykład z przeszkodą

@@ -5,11 +5,11 @@ set "PY=.venv-qt\Scripts\python.exe"
 if not exist "%PY%" py -3.12 -m venv .venv-qt
 if not exist "%PY%" py -3.11 -m venv .venv-qt
 if not exist "%PY%" goto error
-if not exist ".venv-qt\studio3-108.ready" (
+if not exist ".venv-qt\studio3-132.ready" (
   "%PY%" -m pip install -r requirements-studio3.txt || goto error
   "%PY%" -m pip install -r requirements-gl.txt || echo OpenGL niedostepny - tryb CPU
   "%PY%" -m pip check || goto error
-  echo 108 > ".venv-qt\studio3-108.ready"
+  echo 132 > ".venv-qt\studio3-132.ready"
 )
 if /I "%~1"=="--prepare" exit /b 0
 "%PY%" -m studio3 %* || goto error

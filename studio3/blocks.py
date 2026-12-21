@@ -5,6 +5,8 @@ from math import ceil, isfinite
 
 from host.motion.mapping import gripper_mm_to_deg
 
+from .trajectory import check_pose, segment
+
 OPS = [
     "Startowa",
     "Otwórz",
@@ -76,10 +78,12 @@ def compile_blocks(cfg, start, rows, track):
             raise ValueError("Sprawdź zakresy osi")
         if n < 1 or n + len(frames) > 15000:
             raise ValueError("Limit czasu programu (10 min)")
-        for k in range(1, n + 1):
-            t = k / n
-            u = t * t * (3 - 2 * t)
-            frames.append(([a + (b - a) * u for a, b in zip(q, goal)], DT))
+        if goal == q:
+            frames.extend([(list(q), DT)] * n)
+        else:
+            frames.extend(segment(cfg, q, goal, n * DT))
+        if len(frames) > 15000:
+            raise ValueError("Limit czasu programu (10 min)")
         q = list(goal)
 
     pc = 0
@@ -117,11 +121,16 @@ def compile_blocks(cfg, start, rows, track):
                     else:
                         del loops[pc]
             elif op == "Nagranie":
-                if not track:
+                clip = track.get(args) if isinstance(track, dict) else track
+                if not clip:
                     raise ValueError("Brak nagrania")
-                move(track[0], 15)
-                for pose in track[1:]:
-                    move(pose, 1)
+                move(clip[0], 15)
+                for pose in clip[1:]:
+                    if len(frames) >= 15000:
+                        raise ValueError("Limit czasu programu (10 min)")
+                    check_pose(cfg, pose)
+                    q = list(pose)
+                    frames.append((q, DT))
             elif op == "Czekaj":
                 move(q, ceil(value(a[0]) / 40))
             else:

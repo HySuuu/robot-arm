@@ -271,7 +271,8 @@ class Motion:
             self.label = f"{'Objazd RRT' if t.detour else 'Trasa'}   •   {len(t.rows)} pozycji   •   {t.duration:.2f} s   •   {t.peak:.1f} kgf·cm"
             if w.cad.active:
                 w.cad.preset("Perspektywa")
-            self.play()
+            if not self.play():
+                return
         w.statusBar().showMessage(self.label, 9000)
 
     def write_csv(self):
@@ -302,20 +303,24 @@ class Motion:
             QMessageBox.question(
                 self.w,
                 "Sekwencja",
-                "Zastąpić sekwencję pozycjami planu? Kopia nie zachowuje czasów ani animacji klocka.",
+                "Zastąpić sekwencję pozycjami planu? Zachowamy czasy węzłów bez animacji klocka.",
             )
             == QMessageBox.Yes
         ):
-            self.w.edit_rows(self.trajectory.rows)
+            times = [self.w.delay / 1000] + [0.0] * (len(self.trajectory.rows) - 1)
+            for i, _, dt in self.trajectory.samples:
+                if i + 1 < len(times):
+                    times[i + 1] += dt
+            self.w.edit_rows([list(q) for q in self.trajectory.rows], times)
             self.w.enter("Sekwencja")
 
     def play(self):
         self.w.enter()
 
-        def stream():
-            for index, q, dt in self.trajectory.samples:
+        def stream(frames):
+            for (index, _, _), (q, dt) in zip(self.trajectory.samples, frames, strict=True):
                 self.phase = self.trajectory.phase(index)
                 self.payload = self.trajectory.held(index, q, self.w.cfg)
                 yield q, dt
 
-        self.w.play(stream())
+        return self.w.play(((q, dt) for _, q, dt in self.trajectory.samples), stream, collision=False)

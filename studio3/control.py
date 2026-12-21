@@ -98,6 +98,7 @@ class Console(QDialog):
         self.device = None
         self.recording = False
         self.track = []
+        self.clips = {}
         outer = QVBoxLayout(self)
         tabs = self.tabs = QTabWidget()
         outer.addWidget(tabs)
@@ -142,10 +143,17 @@ class Console(QDialog):
         self.pad = QCheckBox("Pad Xbox / PlayStation • drążki, LB/RB, LT/RT")
         self.pad.toggled.connect(self.connect_pad)
         teach.addWidget(self.pad)
+        self.library = QComboBox()
+        teach.addWidget(self.library)
+        self.library.currentTextChanged.connect(self.select_clip)
         self.record = button(teach, "●  Nagraj ruch", self.toggle)
-        button(teach, "▶  Odtwórz wygładzone nagranie", lambda: self.run([("Nagranie", "")]))
+        button(
+            teach,
+            "▶  Odtwórz wygładzone nagranie",
+            lambda: self.run([("Nagranie", self.library.currentText())]),
+        )
         button(teach, "Dodaj nagranie do programu", lambda: self.add("Nagranie"))
-        teach.addWidget(QLabel("Bloki Nagranie korzystają z ostatniej demonstracji."))
+        teach.addWidget(QLabel("Wybierz nagranie przed dodaniem bloku."))
         prefs = page("Profile gestów")
         self.users = QComboBox()
         self.users.setEditable(True)
@@ -229,7 +237,12 @@ class Console(QDialog):
 
     def add(self, op, item=None):
         args = ""
-        if op in HINTS or op == "Pozycja":
+        if op == "Nagranie":
+            if not self.clips:
+                self.status.setText("Najpierw nagraj ruch")
+                return
+            args = self.library.currentText()
+        elif op in HINTS or op == "Pozycja":
             title, default = HINTS.get(
                 op, ("Sześć kątów w stopniach", " ".join(f"{x:.2f}" for x in self.w.q))
             )
@@ -247,38 +260,61 @@ class Console(QDialog):
         return [self.blocks.item(i).data(Qt.UserRole) for i in range(self.blocks.count())]
 
     def save(self):
-        self.w.settings.setValue("lesson", json.dumps([self.rows(), self.track]))
+        self.w.settings.setValue("lesson", json.dumps([self.rows(), self.clips]))
         self.status.setText("Zapisano program i nagranie lokalnie")
 
     def load(self):
-        rows, self.track = json.loads(
+        rows, clips = json.loads(
             self.w.settings.value(
                 "lesson",
                 '[[["Powtórz","2"],["Otwórz",""],["Czekaj","400"],["Zamknij",""],["Koniec",""],["Startowa",""]],[]]',
             )
         )
+        if isinstance(clips, list):
+            clips = {"Ruch 1": clips} if clips else {}
+        self.restore(rows, clips)
+
+    def select_clip(self, name):
+        self.track = self.clips.get(name, [])
+
+    def restore(self, rows, clips):
+        self.clips = clips
+        self.library.clear()
+        self.library.addItems(list(clips))
+        self.library.setCurrentIndex(len(clips) - 1)
+        self.select_clip(self.library.currentText())
         self.blocks.clear()
         for op, args in rows:
-            self.insert(op, args)
+            self.insert(op, self.library.currentText() if op == "Nagranie" and not args else args)
 
     def run(self, rows=None):
         self.halt()
         try:
-            frames = compile_blocks(self.w.cfg, self.w.q, self.rows() if rows is None else rows, self.track)
+            frames = compile_blocks(self.w.cfg, self.w.q, self.rows() if rows is None else rows, self.clips)
         except ValueError as e:
             return self.status.setText(str(e))
-        self.w.play(frames)
-        self.status.setText(f"Program • {len(frames) * 0.04:.2f} s")
+        seconds = self.w.play(frames)
+        self.activateWindow()
+        self.status.setText(f"Program • {seconds:.2f} s" if seconds else "Sprawdź komunikat Studio")
 
     def toggle(self):
         if self.recording:
             self.track = smooth([*self.track, self.w.q.copy()])
             self.recording = False
+            i = len(self.clips) + 1
+            while f"Ruch {i}" in self.clips:
+                i += 1
+            name = f"Ruch {i}"
+            self.clips[name] = self.track
+            self.library.setEnabled(True)
+            self.library.addItem(name)
+            self.library.setCurrentText(name)
             self.record.setText("●  Nagraj ruch")
             self.status.setText(f"Wygładzono {len(self.track)} próbek")
         else:
             self.w.stop()
             self.track = [self.w.q.copy()]
+            self.library.setEnabled(False)
             self.recording = True
             self.record.setText("■  Zakończ nagranie")
 

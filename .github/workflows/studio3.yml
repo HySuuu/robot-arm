@@ -1,0 +1,57 @@
+name: Studio 3
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [qt-gl, physics]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1-mesa-dri libxkbcommon0 libdbus-1-3
+      - run: python -m pip install -r requirements-studio3-dev.txt
+      - if: matrix.suite == 'physics'
+        run: python -m pip install "numpy<2" -r requirements-physics.txt "opencv-python-headless<4.12"
+      - run: python -m pip check
+      - run: python -m ruff check studio3
+      - if: matrix.suite == 'qt-gl'
+        run: |
+          python -c "import PySide6.QtWidgets, moderngl"
+          python -m pytest studio3 --ignore=studio3/test_physics.py -k 'not physics_report' --junitxml=results.xml
+      - if: matrix.suite == 'physics'
+        run: |
+          python -c "import pybullet, PySide6.QtWidgets"
+          python -m pytest studio3/test_physics.py studio3/test_qt.py::test_physics_report --junitxml=results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-${{ matrix.suite }}
+          path: results.xml
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-studio3-dev.txt "pyinstaller>=6.12,<7"
+      - run: python -m pip check
+      - run: python -m tools.build_studio3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio3-Windows
+          path: dist/Studio3-*.zip
+          if-no-files-found: error

@@ -1,0 +1,4 @@
+-r requirements-studio3.txt
+-r requirements-gl.txt
+pytest>=8,<10
+ruff>=0.9,<1

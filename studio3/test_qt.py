@@ -25,6 +25,7 @@ def window(tmp_path, app):
     w.enter()
     app.processEvents()
     yield w
+    w.console.halt()
     w.saved = w.snapshot()
     w.close()
 
@@ -328,3 +329,109 @@ def test_controller_axes():
             return i == 9
 
     assert axes(Device()) == [0.5, 0.5, 0, 0, -1, 0.5]
+
+
+def test_documents(window, tmp_path, monkeypatch):
+    from .vision import demo, identify
+
+    w = window
+    w.objects, _ = identify(*demo(), False)
+    w.edit_rows([w.q.copy(), w.q.copy()], [0.35, 1.5])
+    w.console.restore([["Nagranie", "A"], ["Nagranie", "B"]], {"A": [w.q], "B": [[95, *w.q[1:]]]})
+    w.options["wires"].setChecked(False)
+    w.view.zoom = 1.6
+    if w.cad.active:
+        w.cad.r.camera.span = 480
+    old = w.snapshot()
+    w.projects.backup()
+    backup = w.projects.docs[0]["backup"]
+    assert backup.exists()
+    w.projects.new()
+    assert not w.rows and not w.objects and not w.console.clips
+    w.projects.tabs.setCurrentIndex(0)
+    assert w.snapshot() == old
+    w.load(backup, recovered=True)
+    assert w.saved is None and w.snapshot() == old
+    path = tmp_path / "Próba.robotarm"
+    w.write(path)
+    w.load(path)
+    assert w.snapshot() == old
+    assert w.times == [0.35, 1.5]
+    assert w.objects[0].bgr
+    monkeypatch.setattr(w, "confirm", lambda: True)
+    w.projects.close(0)
+    assert not backup.exists()
+    assert w.close()
+
+
+def test_import_r2(window, tmp_path):
+    from dataclasses import asdict
+    import json
+
+    from host.simulation.workbench import SHAPES, Obstacle
+
+    p = tmp_path / "moves.json"
+    q = window.q.copy()
+    p.write_text(json.dumps([[0.5, *q], [2, 100, *q[1:]]]))
+    window.load(p)
+    assert window.times == [0.5, 2] and window.rows[1][0] == 100
+    o = Obstacle(SHAPES[0], 200, 30, 0, 20, 20, 30, 0)
+    p.write_text(json.dumps(dict(version=1, objects=[asdict(o)])))
+    window.load(p)
+    assert window.objects == [o]
+    p.write_text(json.dumps(dict(pose=q, rows=[q])))
+    window.load(p)
+    assert window.rows == [q] and window.times == [window.delay / 1000]
+
+
+def test_reject_before_motion(window):
+    q = window.q.copy()
+    errors = []
+    window.failed.connect(errors.append)
+    assert not window.play([([100, *q[1:]], 0.2), ([500, *q[1:]], 0.2)])
+    assert errors and not window.timer.isActive() and window.q == q
+
+
+def test_reject_corrupt_document(window, tmp_path):
+    import json
+
+    d = json.loads(window.snapshot())
+    p = tmp_path / "broken.robotarm"
+    for key, value in [
+        ("version", 2),
+        ("times", [1]),
+        ("objects", [{}]),
+        ("clips", {"bad": [[500] * 6]}),
+        ("blocks", [["bad", ""]]),
+    ]:
+        p.write_text(json.dumps({**d, key: value}))
+        with pytest.raises(ValueError):
+            window.load(p)
+    assert window.projects.tabs.count() == 1
+
+
+def test_close_last_tab(window):
+    window.projects.close(0)
+    assert window.projects.tabs.count() == 1
+    assert window.projects.index == 0
+
+
+def test_blocked_approach(window, monkeypatch):
+    from .planner import Planner
+
+    q = window.q.copy()
+    monkeypatch.setattr(Planner, "edge", lambda self, a, b: b[0] < 100)
+    assert window.play([([120, *q[1:]], 0.2)], collision=False) == 0
+    assert window.q == q and not window.timer.isActive()
+
+
+def test_version():
+    from pathlib import Path
+    import tomllib
+
+    from . import __version__
+
+    assert (
+        tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text("utf8"))["project"]["version"]
+        == __version__
+    )

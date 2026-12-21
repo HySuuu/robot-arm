@@ -1,5 +1,7 @@
 # Programowanie w symulatorze • 101–108
 
+> Ten opis dotyczy wersji 3.0. Zmiany od etapu 109 opisuje [instrukcja Studio 3.1](30_studio31.md).
+
 Uruchom STUDIO3.cmd i wybierz **Programowanie → Bloki i sterowanie**. Przesuń okno obok modelu. Po pierwszym otwarciu uruchom przykładową pętlę chwytaka. Esc zatrzymuje ruch. Edytor steruje wyłącznie symulatorem. Sprawdza limity kątów, ale nie wykonuje kontroli kolizji ani obciążenia.
 
 ## Bloki
