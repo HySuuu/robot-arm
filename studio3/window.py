@@ -110,7 +110,7 @@ class CPU(QLabel):
         if self.w.cad.active:
             self.w.cad.drag(d, e.buttons())
         else:
-            self.az += d.x() / 2
+            self.az -= d.x() / 2
             self.el = max(-89, min(90, self.el + d.y() / 2))
         if not self.w.refresh.isActive():
             self.w.refresh.start()
@@ -417,18 +417,39 @@ class Studio(QMainWindow):
         self.dark = dark
         self.settings.setValue("dark", dark)
         p = self.style().standardPalette()
-        if dark:
-            for role, color in [
+        roles = (
+            [
                 ("Window", "#172130"),
                 ("WindowText", "#edf4ff"),
                 ("Button", "#26364b"),
                 ("ButtonText", "#edf4ff"),
                 ("Text", "#edf4ff"),
                 ("Base", "#101927"),
+                ("AlternateBase", "#192534"),
+                ("PlaceholderText", "#8ea3ba"),
+                ("ToolTipBase", "#192534"),
+                ("ToolTipText", "#edf4ff"),
                 ("Highlight", "#086b84"),
                 ("HighlightedText", "#ffffff"),
-            ]:
-                p.setColor(getattr(QPalette, role), QColor(color))
+            ]
+            if dark
+            else [
+                ("Window", "#edf2f7"),
+                ("WindowText", "#182638"),
+                ("Button", "#ffffff"),
+                ("ButtonText", "#182638"),
+                ("Text", "#182638"),
+                ("Base", "#ffffff"),
+                ("AlternateBase", "#e2eaf2"),
+                ("PlaceholderText", "#526578"),
+                ("ToolTipBase", "#ffffff"),
+                ("ToolTipText", "#182638"),
+                ("Highlight", "#08776e"),
+                ("HighlightedText", "#ffffff"),
+            ]
+        )
+        for role, color in roles:
+            p.setColor(getattr(QPalette, role), QColor(color))
         QApplication.setPalette(p)
         self.setStyleSheet(stylesheet(dark))
         for title, action in self.icons.items():

@@ -34,12 +34,17 @@ def stylesheet(dark):
         else ("#edf2f7", "#ffffff", "#cbd7e0", "#182638", "#526578", "#006b65", "#d8e9f1")
     )
     return f"""
- QMainWindow, QStackedWidget, QWidget#home {{background:{bg}}}
+ QMainWindow, QStackedWidget, QWidget#home {{background:{bg};color:{ink}}}
  QToolBar,QMenuBar,QMenu,QStatusBar,QDockWidget,QScrollArea,QWidget#panel {{background:{card};color:{ink};border:none}}
+ QLabel,QCheckBox,QRadioButton,QGroupBox {{color:{ink}}}
+ QLineEdit,QPlainTextEdit,QTextEdit,QComboBox,QSpinBox,QDoubleSpinBox {{background:{bg};color:{ink};border:1px solid {line};border-radius:4px;padding:3px 6px}}
+ QMenuBar::item,QMenu::item {{color:{ink};background:transparent}}
+ QMenuBar::item:selected {{background:{hover};color:{ink}}}
  QToolBar {{spacing:4px;padding:5px;border-bottom:1px solid {line}}}
  QToolButton,QPushButton {{padding:7px 9px;border-radius:5px;color:{ink};background:{card};border:1px solid {line}}}
  QToolButton {{border:none}}
- QToolButton:hover,QPushButton:hover,QMenu::item:selected {{background:{hover}}}
+ QToolButton:hover,QPushButton:hover,QMenu::item:selected {{background:{hover};color:{ink}}}
+ QMenu::item:disabled,QToolButton:disabled,QPushButton:disabled {{color:{muted}}}
  QPushButton#primary {{background:#08776e;color:white;font-weight:600;border:1px solid #129d8c}}
  QPushButton#primary:hover {{background:#0b9084}}
  QPushButton:focus {{border:1px solid {accent}}}
@@ -53,7 +58,7 @@ def stylesheet(dark):
  QSlider::sub-page:horizontal {{background:{accent};border-radius:2px}}
  QSlider::handle:horizontal {{background:{accent};width:14px;margin:-5px 0;border-radius:7px}}
  QSlider {{min-height:22px}}
- QListWidget {{background:{bg};border:1px solid {line};border-radius:6px}}
- QListWidget::item {{padding:6px}}
+ QListWidget {{background:{bg};color:{ink};border:1px solid {line};border-radius:6px}}
+ QListWidget::item {{padding:6px;color:{ink}}}
  QListWidget::item:selected {{color:white;background:#08776e}}
  """

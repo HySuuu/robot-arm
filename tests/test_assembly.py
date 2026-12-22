@@ -178,7 +178,9 @@ def test_studio_navigation_without_display(monkeypatch):
     app.scale(5)
     assert app.zoom == 3
     app.press(SimpleNamespace(x=0, y=0))
+    az_before = app.values[6].get()
     app.drag(SimpleNamespace(x=40, y=500))
+    assert app.values[6].get() < az_before
     assert app.values[-1].get() == 85
     app.reset()
     assert app.progress.get() == 0
@@ -195,3 +197,67 @@ def test_studio_navigation_without_display(monkeypatch):
     assert app.prop is None and app.show.timer is None
     app.show.start(75)
     assert app.show.rows is None
+
+
+
+def test_live_panel_poll_schedules_after_draw_and_throttles(monkeypatch):
+    from queue import SimpleQueue
+    import numpy as np
+
+    from host.ui import live_panel
+
+    order = []
+    panel = object.__new__(live_panel.LivePanel)
+    panel._last_draw = 0.0
+    panel._draw_cost = 0.0
+    panel._drawn_angles = None
+    panel.closing = False
+    panel.calibration = None
+    panel.shown = None
+    panel.video = Mock()
+    panel.info = Mock()
+    panel.force = {}
+    panel.reported = Mock()
+    panel.reported.get.return_value = False
+    panel.app = Mock()
+    panel.app.values = [Mock() for _ in range(6)]
+    panel.app.tabs.select.return_value = "other"
+    panel.app.has_warning = False
+    panel.app.draw.side_effect = lambda: order.append("draw")
+    panel.app.root.after.side_effect = lambda ms, fn: order.append(f"after:{ms}")
+
+    monkeypatch.setattr(live_panel.tk, "PhotoImage", lambda **kw: Mock())
+
+    session = SimpleNamespace(
+        waypoints=SimpleQueue(),
+        thread=SimpleNamespace(is_alive=lambda: True),
+        notice="",
+        latest=(
+            np.zeros((120, 160, 3), dtype=np.uint8),
+            [90.0, 75.0, 110.0, 90.0, 90.0, 90.0],
+            None,
+            "Podgląd",
+            False,
+            "DLON",
+            25.0,
+        ),
+    )
+    panel.session = session
+
+    panel.poll()
+    # after() musi zostać zaplanowane PO draw(), nie przed nim
+    assert order == ["draw", "after:40"]
+
+    # Kolejna klatka z tymi samymi kątami aktualizuje wideo, ale nie przerysowuje ciężkiego 3D
+    order.clear()
+    session.latest = (
+        np.zeros((120, 160, 3), dtype=np.uint8),
+        [90.0, 75.0, 110.0, 90.0, 90.0, 90.0],
+        None,
+        "Podgląd",
+        False,
+        "DLON",
+        25.0,
+    )
+    panel.poll()
+    assert order == ["after:40"]

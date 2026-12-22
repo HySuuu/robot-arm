@@ -1,12 +1,22 @@
 """Otwieranie kamery i odzyskiwanie obrazu."""
 import logging
+import sys
 
 
 def _open_camera(cv2, eff_cam, cfg):
-    cap = cv2.VideoCapture(eff_cam)
+    cap = None
+    if sys.platform == "win32" and hasattr(cv2, "CAP_DSHOW"):
+        cap = cv2.VideoCapture(eff_cam, cv2.CAP_DSHOW)
+        if not cap.isOpened():
+            cap.release()
+            cap = None
+    if cap is None:
+        cap = cv2.VideoCapture(eff_cam)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cfg.camera.width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cfg.camera.height)
     cap.set(cv2.CAP_PROP_FPS, cfg.camera.fps)
+    if hasattr(cv2, "CAP_PROP_BUFFERSIZE"):
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
     return cap
 
