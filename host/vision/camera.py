@@ -6,8 +6,11 @@ import sys
 def _open_camera(cv2, eff_cam, cfg):
     cap = None
     if sys.platform == "win32" and hasattr(cv2, "CAP_DSHOW"):
-        cap = cv2.VideoCapture(eff_cam, cv2.CAP_DSHOW)
-        if not cap.isOpened():
+        try:
+            cap = cv2.VideoCapture(eff_cam, cv2.CAP_DSHOW)
+        except TypeError:
+            cap = None
+        if cap is not None and not cap.isOpened():
             cap.release()
             cap = None
     if cap is None:
