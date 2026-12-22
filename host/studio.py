@@ -263,7 +263,7 @@ class Studio:
 
     def drag(self, event):
         x, y = self.pointer
-        self.values[6].set((self.values[6].get() + (event.x - x) * 0.45 + 180) % 360 - 180)
+        self.values[6].set((self.values[6].get() - (event.x - x) * 0.45 + 180) % 360 - 180)
         self.values[7].set(np.clip(self.values[7].get() + (event.y - y) * 0.4, -85, 85))
         self.pointer = event.x, event.y
         self.draw()

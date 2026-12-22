@@ -22,6 +22,9 @@ class LivePanel:
         self.closing = False
         self.profile = None
         self.calibration = None
+        self._last_draw = 0.0
+        self._draw_cost = 0.0
+        self._drawn_angles = None
         self.prefs = Path.home() / ".robot-arm-studio.json"
         self.video = tk.Label(panel, text="Kamera wyłączona", bg="#111c29", fg="white")
         self.video.pack(fill="x", pady=5)
@@ -175,6 +178,9 @@ class LivePanel:
         self.settings.pack_forget()
         self.start_bar.pack_forget()
         self.info.set("Uruchamianie…")
+        self._last_draw = 0.0
+        self._draw_cost = 0.0
+        self._drawn_angles = None
         self.session = Session()
         self.session.gestures = self.extended.get() and not hardware and calibration is None
         self.session.start(
@@ -244,37 +250,53 @@ class LivePanel:
             self.app.summary.set("OFFLINE • Koniec sesji")
             self.app.data.refresh()
             return
-        self.app.root.after(40, self.poll)
-        sample = session.latest
-        if sample is None or sample is getattr(self, "shown", None):
-            return
-        self.shown = sample
-        frame, angles, status, state, stopped, hand, fps = sample
-        h, w = frame.shape[:2]
-        ratio = min(348 / w, 196 / h)
-        small = cv2.resize(frame, (round(w * ratio), round(h * ratio)), interpolation=cv2.INTER_AREA)
-        self.photo = tk.PhotoImage(data=cv2.imencode(".ppm", small)[1].tobytes(), format="PPM")
-        self.video.configure(image=self.photo)
-        use_pos = self.reported.get() and status and monotonic() - status.timestamp < 1 and state == "USB"
-        source = "POS" if use_pos else "Cel"
-        for v, a in zip(self.app.values, status.angles if use_pos else angles):
-            v.set(a)
-        pos = "Brak danych POS"
-        if status:
-            pos = "POS  " + " ".join(map(str, status.angles)) + f"   ({monotonic() - status.timestamp:.1f} s)"
-        fsr = status.fsr if status else None
-        self.force["value"] = fsr or 0
-        if session.notice:
-            hand = session.notice
-        self.info.set(
-            f"{state} • {'STOP • ' if stopped else ''}{hand} • {fps:.0f} FPS • 3D {source}\n"
-            + "Cel   "
-            + " ".join(str(round(x)) for x in angles)
-            + f"\n{pos}\nFSR  {fsr if fsr is not None else '—'} / 1023"
-        )
-        self.app.record()
-        self.app.draw()
-        self.app.data.history.add(angles, state, self.app.warning.get() if self.app.has_warning else "",
-                                  stopped, fps, status)
-        if self.app.tabs.select() == str(self.app.data.panel):
-            self.app.data.refresh()
+        try:
+            sample = session.latest
+            if sample is None or sample is getattr(self, "shown", None):
+                return
+            self.shown = sample
+            frame, angles, status, state, stopped, hand, fps = sample
+            h, w = frame.shape[:2]
+            ratio = min(348 / w, 196 / h)
+            small = cv2.resize(
+                frame, (round(w * ratio), round(h * ratio)), interpolation=cv2.INTER_LINEAR
+            )
+            self.photo = tk.PhotoImage(data=cv2.imencode(".ppm", small)[1].tobytes(), format="PPM")
+            self.video.configure(image=self.photo)
+            use_pos = self.reported.get() and status and monotonic() - status.timestamp < 1 and state == "USB"
+            source = "POS" if use_pos else "Cel"
+            target_angles = list(status.angles if use_pos else angles)
+            for v, a in zip(self.app.values, target_angles):
+                v.set(a)
+            pos = "Brak danych POS"
+            if status:
+                pos = "POS  " + " ".join(map(str, status.angles)) + f"   ({monotonic() - status.timestamp:.1f} s)"
+            fsr = status.fsr if status else None
+            self.force["value"] = fsr or 0
+            if session.notice:
+                hand = session.notice
+            self.info.set(
+                f"{state} • {'STOP • ' if stopped else ''}{hand} • {fps:.0f} FPS • 3D {source}\n"
+                + "Cel   "
+                + " ".join(str(round(x)) for x in angles)
+                + f"\n{pos}\nFSR  {fsr if fsr is not None else '—'} / 1023"
+            )
+            self.app.record()
+            now = monotonic()
+            moved = self._drawn_angles is None or any(
+                abs(a - b) >= 0.5 for a, b in zip(target_angles, self._drawn_angles)
+            )
+            min_gap = max(0.10, self._draw_cost * 2.5)
+            if moved and (now - self._last_draw) >= min_gap:
+                t0 = monotonic()
+                self.app.draw()
+                self._draw_cost = min(0.5, monotonic() - t0)
+                self._last_draw = monotonic()
+                self._drawn_angles = target_angles
+            self.app.data.history.add(angles, state, self.app.warning.get() if self.app.has_warning else "",
+                                      stopped, fps, status)
+            if self.app.tabs.select() == str(self.app.data.panel):
+                self.app.data.refresh()
+        finally:
+            if self.session is session:
+                self.app.root.after(40, self.poll)

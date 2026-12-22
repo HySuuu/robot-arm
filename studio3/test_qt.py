@@ -826,3 +826,28 @@ def test_measure_base(window):
         assert not d.anchor
     finally:
         d.reject()
+
+
+
+def test_light_theme_contrast_and_cpu_orbit(window):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QPalette
+
+    from .style import stylesheet
+
+    window.theme(False)
+    pal = QApplication.palette()
+    assert pal.color(QPalette.WindowText).lightness() < 100
+    assert pal.color(QPalette.Text).lightness() < 100
+    assert pal.color(QPalette.Window).lightness() > 200
+    css = stylesheet(False)
+    assert "QLabel" in css and "#182638" in css
+
+    window.cad.cpu.setChecked(True)
+    window.cad.shutdown()
+    az0 = window.view.az
+    window.view.last = QPointF(10, 10)
+    window.view.mouseMoveEvent(
+        type("E", (), {"position": lambda self: QPointF(30, 10), "buttons": lambda self: Qt.LeftButton})()
+    )
+    assert window.view.az < az0

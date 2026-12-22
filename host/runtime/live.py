@@ -73,10 +73,11 @@ def run_live(
     eff_model = resolve_model_path(model_path if model_path is not None else cfg.mediapipe.model_path)
     eff_cam = cam_index if cam_index is not None else cfg.camera.index
 
+    extended = session is not None and getattr(session, "gestures", False) and serial_link is None and not calibrate
     opts = mp.tasks.vision.HandLandmarkerOptions(
         base_options=mp.tasks.BaseOptions(model_asset_buffer=eff_model.read_bytes()),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
-        num_hands=2,
+        num_hands=2 if extended else 1,
         min_hand_detection_confidence=cfg.mediapipe.min_detection_confidence,
         min_hand_presence_confidence=cfg.mediapipe.min_presence_confidence,
         min_tracking_confidence=cfg.mediapipe.min_tracking_confidence,
@@ -114,7 +115,6 @@ def run_live(
     control = WristControl(cfg, profile, sensitivity)
     gate = Gate()
     pinch = False
-    extended = session is not None and getattr(session, "gestures", False) and serial_link is None and not calibrate
     corner = None
 
     try:
