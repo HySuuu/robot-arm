@@ -61,8 +61,10 @@ def orders(layer, n):
     return sorted(permutations(range(start, start + 3), n), key=score)
 
 
-def attempt(cfg, index, previous, placed, material, minimum, cancel, *, source=None, remaining=()):
-    target = slot(index)
+def attempt(
+    cfg, index, previous, placed, material, minimum, cancel, *, source=None, remaining=(), target=None
+):
+    target = target or slot(index)
     obstacles = [*placed, *remaining]
     lift = Lift(cfg, source or feeder(), target, previous, obstacles)
     lift.sim.brick.material = material

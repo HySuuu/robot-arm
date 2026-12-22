@@ -709,3 +709,120 @@ def test_tower_camera_changed(window, monkeypatch):
     finally:
         d.camera = None
         d.close()
+
+
+def test_jenga_evidence(window, monkeypatch):
+    from time import monotonic
+    from types import SimpleNamespace
+
+    import cv2
+
+    from host.simulation.tower import slot
+
+    from .vision_ui import QInputDialog, Vision
+
+    d = Vision(window)
+    d.mode.setCurrentIndex(1)
+    d.platform_demo()
+    d.camera = SimpleNamespace(latest=None, error="")
+    d.stamp = monotonic()
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *_: ("1", True))
+    monkeypatch.setattr(QInputDialog, "getInt", lambda *_: (2, True))
+
+    def frame(image):
+        d.camera.latest = (monotonic(), image)
+        d.poll()
+
+    try:
+        d.observe()
+        raw = d.raw.copy()
+        for _ in range(3):
+            frame(raw)
+        assert d.recover.isEnabled()
+        calls = []
+        monkeypatch.setattr(d, "plan", lambda: calls.append(d.defer))
+        d.recovery()
+        assert calls == [1]
+        hidden = raw.copy()
+        hidden[250:800, 390:540] = 180
+        frame(hidden)
+        assert not d.tracks and not d.recover.isEnabled()
+        moved = raw.copy()
+        moved[1280:1350, 235:405] = 27
+        goal = slot(1)
+        rect = ((2 * (goal.x + 80), 2 * (365 - goal.y)), (150, 50), -goal.yaw)
+        cv2.fillConvexPoly(moved, cv2.boxPoints(rect).astype("int32"), (136, 196, 234))
+        for _ in range(3):
+            frame(moved)
+        assert d.evidence.state == "cel", d.monitor.text()
+        assert not d.recover.isEnabled()
+    finally:
+        d.camera = None
+        d.close()
+
+
+def test_resume_preview(window):
+    from .jenga_ui import Tower
+    from .scattered import plan_scattered
+    from .test_scattered import scene
+
+    trials, r = plan_scattered(window.cfg, scene()[:1], resume="1 2 3 4 5 6 7 9", camera=(140, 0, 800))
+    assert r["completed"] == 9 and r["planned"] == 1 and trials[0].position == 7
+    d = Tower(window)
+    try:
+        d.preview(trials, r)
+        assert len(d.frames[0][3]) == 8 and "8" in d.status.text()
+    finally:
+        d.reject()
+
+
+def test_resume_dialog(window, monkeypatch):
+    import cv2
+
+    from host.simulation.tower import slot
+
+    from .vision import identify
+    from .vision_ui import QInputDialog, QMessageBox, Vision
+    from .watch import locate
+
+    d = Vision(window)
+    try:
+        d.mode.setCurrentIndex(1)
+        d.platform_demo()
+        assert d.resume_btn.isEnabled()
+        image = d.raw.copy()
+        image[1280:1350, 235:405] = 27
+        goal = slot(1)
+        rect = ((2 * (goal.x + 80), 2 * (365 - goal.y)), (150, 50), -goal.yaw)
+        cv2.fillConvexPoly(image, cv2.boxPoints(rect).astype("int32"), (136, 196, 234))
+        items, _ = identify(image, locate(image), True, wide=True)
+        d.tracks = list(enumerate(items, 1))
+        calls = []
+        monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("auto", True))
+        monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.No)
+        monkeypatch.setattr(d, "plan", lambda: calls.append(d.resume_fields))
+        d.resume_tower()
+        assert not calls
+        monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+        d.resume_tower()
+        assert calls == ["auto"] and len(d.reference) == 9
+    finally:
+        d.reject()
+
+
+def test_measure_base(window):
+    from host.simulation.tower import slot
+
+    from .vision_ui import Vision
+
+    d = Vision(window)
+    try:
+        d.mode.setCurrentIndex(1)
+        d.platform_demo()
+        d.tracks = [(1, slot(1).obstacle())]
+        d.measure_base()
+        assert "@" in d.anchor
+        d.map_colors()
+        assert not d.anchor
+    finally:
+        d.reject()

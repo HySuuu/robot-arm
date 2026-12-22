@@ -12,7 +12,7 @@
 185. Przed rozpakowaniem wewnętrznego ZIP uruchom w PowerShell w katalogu artefaktu polecenia
 
 ```powershell
-$z = Get-Item .\Studio3-3.12.0.zip
+$z = Get-Item .\Studio3-3.15.0.zip
 $expected = (Get-Content ($z.FullName + '.sha256') -Raw).Trim()
 if ((Get-FileHash $z.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Uszkodzone archiwum' }
 ```

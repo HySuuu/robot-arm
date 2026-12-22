@@ -360,7 +360,7 @@ def draw_model(
         1,
         cv2.LINE_AA,
     )
-    msg = "Ryzyko: " + " / ".join(pairs[0]) + f"   ({len(pairs)})" if pairs else "Brak ostrzezen modelu"
+    msg = "Ryzyko: " + " / ".join(pairs[0]) + f"   ({len(pairs)})" if pairs else "Brak wykrytej kolizji"
     if blocked and len(path):
         msg = "STOP   /   Ryzyko kontaktu na planowanej trasie"
     cv2.putText(

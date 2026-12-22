@@ -1,5 +1,17 @@
 # Historia zmian
 
+## Studio 3.15 • etapy 237–244
+
+[Pomiar przesunięcia wieży i korekta planu](docs/44_os_wiezy.md) w symulacji. Wybierz Wizja → Klocki Jenga → Zmierz podstawę.
+
+## Studio 3.14 • etapy 229–236
+
+[Wznawianie wieży](docs/43_wznowienie.md) w symulacji. Wybierz Wizja → Klocki Jenga → Wznów wieżę.
+
+## Studio 3.13 • etapy 221–228
+
+[Obserwacja Jengi](docs/42_obserwacja.md) obejmuje korektę wysokości, kontrolę widoczności i kąta oraz ponowienie planu po nieudanej próbie. Otwórz Wizja → Klocki Jenga → Pozycja kamery.
+
 ## Studio 3.12 • etapy 213–220
 
 [Wieża z obrazu](docs/41_wieza.md) łączy mapowanie czterech kolorów i symulację układania do dziewięciu klocków bez podajnika. Wypróbuj Wizja → Klocki Jenga → Demo 9 klocków → Wieża z obrazu.

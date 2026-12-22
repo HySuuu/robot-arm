@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QInputDialog,
     QLabel,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QTableWidget,
@@ -23,6 +24,8 @@ from PySide6.QtWidgets import (
 
 from host.vision.camera import _open_camera
 
+from .alignment import consistent, describe
+from .evidence import Evidence, plane
 from .vision import Held, Profile, Tracker, annotated, automatic, calibrate, demo, identify, playback
 from .watch import Observer, board_demo, changed, locate, retry
 
@@ -127,6 +130,11 @@ class Vision(QDialog):
         self.replans = 0
         self.reordered = False
         self.tower_result = None
+        self.camera_xyz = None
+        self.evidence = None
+        self.defer = None
+        self.resume_fields = None
+        self.mat = None
         self.plan_mode = None
         self.batch = None
         self.selected = []
@@ -182,10 +190,15 @@ class Vision(QDialog):
         self.button(10, 1, "Mapuj 4 kolory", self.map_colors)
         self.board_demo_btn = self.button(10, 2, "Demo platformy", self.platform_demo)
         self.watch = self.button(9, 2, "Obserwuj cel…", self.observe)
-        self.button(11, 2, "Zamknij", self.reject)
+        self.height_btn = self.button(11, 1, "Pozycja kamery…", self.height_setup)
+        self.recover = self.button(11, 2, "Ponów plan po próbie", self.recovery)
+        self.anchor = ""
+        self.measure_btn = self.button(11, 0, "Zmierz podstawę", self.measure_base)
+        self.resume_btn = self.button(12, 1, "Wznów wieżę…", self.resume_tower)
+        self.button(12, 2, "Zamknij", self.reject)
         self.monitor = QLabel()
         self.monitor.setWordWrap(True)
-        self.grid.addWidget(self.monitor, 11, 0, 1, 2)
+        self.grid.addWidget(self.monitor, 12, 0)
         self.enable()
 
     @property
@@ -213,6 +226,17 @@ class Vision(QDialog):
         self.index.setEnabled(idle and self.camera is None)
         ok = idle and bool(self.tracks) and not self.setting
         self.watch.setEnabled(ok and self.camera is not None)
+        self.height_btn.setEnabled(idle and self.jenga)
+        self.height_btn.setText(
+            f"Kamera Z {self.camera_xyz[2]:g} mm…" if self.camera_xyz else "Pozycja kamery…"
+        )
+        self.recover.setEnabled(
+            bool(ok and self.auto_map and self.camera and self.evidence and self.evidence.state == "źródło")
+        )
+        if self.evidence and self.evidence.state != "źródło":
+            ok = False
+        self.resume_btn.setEnabled(bool(ok and self.jenga and self.auto_map and not self.evidence))
+        self.measure_btn.setEnabled(self.resume_btn.isEnabled())
         self.scene.setEnabled(ok)
         self.sort.setEnabled(ok and (not self.jenga or len(self.tracks) <= 3))
         self.shape.setText("Wieża z obrazu" if self.jenga else "Sortuj według kształtu")
@@ -224,6 +248,7 @@ class Vision(QDialog):
         self.stop()
         from .scattered import demo_scattered
 
+        self.camera_xyz = None
         self.raw = demo_scattered() if self.jenga else board_demo()
         self.profile = None
         self.map_colors()
@@ -237,13 +262,73 @@ class Vision(QDialog):
         self.setting = False
         self.switch()
 
+    def height_setup(self):
+        coords = []
+        for axis, value in zip("XYZ", self.camera_xyz or (142.5, 0, 800)):
+            v, ok = QInputDialog.getDouble(
+                self,
+                "Środek optyczny • układ robota",
+                f"{axis} [mm]" if axis != "Z" else "Z nad płytą [mm] • 0 wyłącza korektę",
+                value,
+                0 if axis == "Z" else -5000,
+                5000,
+                1,
+            )
+            if not ok:
+                return
+            coords.append(v)
+        if 0 < coords[2] <= 45:
+            raise ValueError("Kamera musi być powyżej trzeciej warstwy.")
+        self.camera_xyz = tuple(coords) if coords[2] else None
+        self.switch()
+
+    def recovery(self):
+        self.poll()
+        e = self.evidence
+        if not (
+            self.camera and e and e.state == "źródło" and monotonic() - self.stamp <= 1 and self.auto_map
+        ):
+            raise ValueError("Brak aktualnego potwierdzenia źródła.")
+        from .watch import distance
+
+        keys = [key for key, obj in self.tracks if distance(e.source, obj) <= 5]
+        if len(keys) != 1:
+            raise ValueError("Niejednoznaczne źródło.")
+        self.finish("tower", defer=keys[0])
+
     def observe(self):
         ids = [str(k) for k, _ in self.tracks]
         if not ids:
             return
         captured = list(self.tracks)
+        baseline = self.mat
         key, ok = QInputDialog.getItem(self, "Obserwacja", "ID obiektu lub szczytu stosu", ids, 0, False)
         if not ok:
+            return
+        if self.jenga and self.auto_map:
+            from host.simulation.tower import slot
+
+            number, ok = QInputDialog.getInt(
+                self, "Obserwacja Jenga", "Pole wieży 1–9 • 0 kończy obserwację", 2, 0, 9
+            )
+            if not ok:
+                return
+            if number == 0:
+                self.switch()
+                return
+            dest = slot(number - 1)
+            if (
+                not self.camera
+                or not self.tracks
+                or changed(captured, self.tracks)
+                or monotonic() - self.stamp > 1
+            ):
+                raise ValueError("Scena zmieniła się podczas wyboru.")
+            self.evidence = Evidence(
+                captured, int(key), (dest.x, dest.y), dest.yaw, dest.z + 15, self.camera_xyz, baseline
+            )
+            self.monitor.setText(f"ID {key} → pole {number} • oczekiwanie na trzy klatki")
+            self.enable()
             return
         x, ok = QInputDialog.getInt(self, "Cel", "X [mm]", 160, 30, 270)
         if not ok:
@@ -254,6 +339,8 @@ class Vision(QDialog):
             self.monitor.setText(f"Obserwacja ID {key} • cel {x}, {y} mm")
 
     def switch(self):
+        self.anchor = ""
+        self.evidence = None
         self.observer = Observer()
         self.monitor.clear()
         self.tracker = Tracker()
@@ -262,11 +349,14 @@ class Vision(QDialog):
         self.enable()
 
     def stop(self):
+        self.anchor = ""
         self.timer.stop()
         if self.camera:
             self.camera.requestInterruption()
             self.camera.wait()
             self.camera = None
+        self.evidence = None
+        self.monitor.clear()
         self.cam_btn.setText("Włącz kamerę")
         self.enable()
 
@@ -281,6 +371,7 @@ class Vision(QDialog):
         self.board.original = None
         self.board.setText("Otwieranie kamery…")
         self.stamp = 0
+        self.evidence = None
         self.camera = Camera(self.index.value(), self.w.cfg)
         self.camera.start()
         self.cam_btn.setText("Zatrzymaj kamerę")
@@ -320,11 +411,15 @@ class Vision(QDialog):
             self.analyze()
 
     def invalidate(self):
+        if self.evidence:
+            self.evidence.reset()
         self.tracks = []
         self.table.setRowCount(0)
         self.enable()
 
     def reset(self):
+        self.anchor = ""
+        self.evidence = None
         self.auto_map = False
         self.observer = Observer()
         self.monitor.clear()
@@ -358,9 +453,29 @@ class Vision(QDialog):
                     f"Kliknij narożnik {len(self.profile.corners) + 1}/4. Kolejność: lewy górny, prawy górny, prawy dolny, lewy dolny."
                 )
                 return
-            items, mat = identify(corrected, self.profile.corners, self.jenga, wide=self.auto_map)
+            corners = self.profile.corners
+            if self.jenga and self.auto_map:
+                corners = plane(corners, self.camera_xyz)
+            items, mat = identify(corrected, corners, self.jenga, wide=self.auto_map)
+            self.mat = mat
+            if self.camera and self.evidence and self.evidence.update_blocked(mat, self.stamp):
+                self.tracks = []
+                self.table.setRowCount(0)
+                self.board.paint_frame(mat)
+                self.monitor.setText("Możliwe zasłonięcie lub zmiana światła • plan wstrzymany")
+                self.enable()
+                return
             self.tracks = self.tracker.update(items)
-            if self.camera and self.observer.reference:
+            if self.camera and self.evidence:
+                state = self.evidence.update(self.tracks, mat, self.stamp, checked=True)
+                self.monitor.setText(
+                    {
+                        "cel": "Położenie i kąt zgodne w 3 klatkach",
+                        "źródło": "Klocek w źródle • po nieudanej próbie możesz ponowić plan",
+                        "obrót": "Cel osiągnięty • sprawdź obrót klocka",
+                    }.get(state, "Brak potwierdzenia • sprawdź pole i widoczność")
+                )
+            elif self.camera and self.observer.reference:
                 self.monitor.setText(self.observer.update(self.tracks, self.jenga))
             preview = annotated(mat, self.tracks)
             if self.jenga and self.auto_map:
@@ -458,13 +573,73 @@ class Vision(QDialog):
 
             self.work(job, True)
 
-    def finish(self, mode):
+    def measure_base(self):
+        from .resume import inspect_tower
+
+        self.anchor = ""
+        if self.camera:
+            self.poll()
+            if not self.camera or monotonic() - self.stamp > 1:
+                raise ValueError("Brak aktualnego obrazu.")
+        if not self.auto_map:
+            raise ValueError("Zmapuj platformę.")
+        _, initial, model = inspect_tower(self.tracks, "auto", self.camera_xyz, measure=True)
+        x, y = model["offsets_mm"][0]
+        self.anchor = f" @ {x:.3f} {y:.3f}"
+        self.info.setText(
+            f"Pomiar podstawy z {len(initial)} pól •{self.anchor} mm. Sprawdź przed wznowieniem."
+        )
+
+    def resume_tower(self):
+        fields, ok = QInputDialog.getText(
+            self,
+            "Wznów wieżę • symulacja",
+            "auto = rozpoznaj rozdzielone klocki podstawy.\nLub potwierdź wszystkie zajęte pola, także niewidoczne (np. 1 2 3 5).\nDla wyższej warstwy dopisz przesunięcie podstawy w mm, np. 1 2 3 5 @ 2 -1.",
+            text="auto" + self.anchor,
+        )
+        if not ok:
+            return
+        from .resume import inspect_tower
+
+        snapshot = list(self.tracks)
+        loose, initial, model = inspect_tower(snapshot, fields, self.camera_xyz)
+        visible = [str(x["field"]) for x in initial if x["visible_id"] is not None]
+        manual = [str(x["field"]) for x in initial if x["visible_id"] is None]
+        summary = (
+            describe(model) + "\n" + f"Widoczne pola · {', '.join(visible) or 'brak'}\n"
+            f"Tylko wpis ręczny · {', '.join(manual) or 'brak'}\n"
+            f"Luźne klocki · {len(loose)}\nCzy lista obejmuje wszystkie zajęte pola?"
+        )
+        if (
+            QMessageBox.question(
+                self, "Potwierdź stan wieży", summary, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        if self.camera:
+            self.poll()
+        if changed(snapshot, self.tracks):
+            raise ValueError("Zmiana sceny • potwierdź pola ponownie.")
+        self.finish("tower", resume=fields, confirmed=(initial, model))
+
+    def finish(self, mode, *, defer=None, resume=None, confirmed=None):
         if self.camera:
             self.poll()
             if not self.camera or monotonic() - self.stamp > 1:
                 raise ValueError("Brak aktualnego obrazu.")
         if mode == "tower" and not (self.jenga and self.auto_map):
             raise ValueError("Wieża wymaga mapowania czterech kolorów.")
+        if self.evidence and self.evidence.state != "źródło":
+            raise ValueError("Brak potwierdzenia źródła. Zakończ obserwację lub sprawdź obraz.")
+        if confirmed is not None:
+            from .resume import inspect_tower
+
+            _, current, model = inspect_tower(self.tracks, resume, self.camera_xyz)
+            if current != confirmed[0] or not consistent(confirmed[1], model):
+                raise ValueError("Zmiana pól • ponów obserwację.")
+        self.resume_fields = resume
+        self.defer = defer
         self.replans = 0
         self.plan_mode = mode
         self.reference = list(self.tracks)
@@ -485,7 +660,18 @@ class Vision(QDialog):
             from .scattered import plan_scattered
 
             tracks = list(self.reference)
-            self.work(lambda cancel: plan_scattered(cfg, tracks, cancel, self.worker.pickup.emit), False)
+            self.work(
+                lambda cancel: plan_scattered(
+                    cfg,
+                    tracks,
+                    cancel,
+                    self.worker.pickup.emit,
+                    defer=self.defer,
+                    resume=self.resume_fields,
+                    camera=self.camera_xyz,
+                ),
+                False,
+            )
         else:
             self.work(lambda cancel: retry(items, cfg, mode, cancel, automatic), False)
 
@@ -493,8 +679,11 @@ class Vision(QDialog):
         self.monitor.setText(f"Sprawdzam ID {key} → pole {position} • symulacja offline")
 
     def work(self, fn, lens):
-        self.timer.stop()
+        if lens or not self.evidence:
+            self.timer.stop()
         self.worker = Worker(fn)
+        self.worker.start_frame = self.stamp if self.camera else None
+        self.worker.observed = self.evidence
         self.lens_job = lens
         self.worker.pickup.connect(self.pickup)
         self.worker.finished.connect(self.complete)
@@ -511,8 +700,11 @@ class Vision(QDialog):
         self.enable()
         if self.camera:
             self.timer.start()
+        if not lens and getattr(worker, "start_frame", None) is not None and not self.camera:
+            self.info.setText("Utracono obraz kamery. Plan odrzucony.")
+            return
         if not lens and self.camera:
-            old_stamp = self.stamp
+            old_stamp = getattr(worker, "start_frame", self.stamp)
             self.poll()
             if not self.camera or not self.tracks or self.stamp == old_stamp or monotonic() - self.stamp > 1:
                 self.info.setText("Brak aktualnej obserwacji. Plan odrzucony.")
@@ -520,6 +712,29 @@ class Vision(QDialog):
             if self.plan_mode == "tower" and not self.auto_map:
                 self.info.setText("Utracono mapowanie platformy.")
                 return
+            if getattr(worker, "observed", self.evidence) is not self.evidence or (
+                self.evidence and self.evidence.state != "źródło"
+            ):
+                self.info.setText("Weryfikacja przerwana • powtórz po trzech stabilnych klatkach.")
+                return
+            if self.resume_fields is not None:
+                if worker.error:
+                    self.info.setText(worker.error)
+                    return
+                from .resume import inspect_tower
+
+                try:
+                    _, current, model = inspect_tower(self.tracks, self.resume_fields, self.camera_xyz)
+                except ValueError as exc:
+                    self.info.setText(str(exc))
+                    return
+                if (
+                    changed(self.reference, self.tracks)
+                    or current != worker.result[1]["initial"]
+                    or not consistent(worker.result[1]["alignment"], model)
+                ):
+                    self.info.setText("Zmiana sceny • potwierdź pola ponownie.")
+                    return
             if changed(self.reference, self.tracks):
                 if self.replans >= 2:
                     self.info.setText("Scena w ruchu. Zatrzymano po dwóch przeliczeniach.")
@@ -545,6 +760,7 @@ class Vision(QDialog):
         elif self.plan_mode == "tower":
             self.tower_result = worker.result
             self.tower_result[1]["replans"] = self.replans
+            self.tower_result[1]["camera_xyz_mm"] = self.camera_xyz
             self.stop()
             self.accept()
         else:

@@ -22,9 +22,9 @@ from PySide6.QtWidgets import (
 
 from host.simulation.assembly import draw_model
 from host.simulation.physics import Material
-from host.simulation.tower import slot
 from host.simulation.workbench import Obstacle
 
+from .alignment import describe, target
 from .jenga import build
 from .projects import atomic
 from .vision_ui import Board, Worker
@@ -169,7 +169,8 @@ class Tower(QDialog):
                 s["id"]: Obstacle(**{k: v for k, v in s.items() if k != "id"}) for s in report["sources"]
             }
         offset = 0.0
-        placed = []
+        model = report.get("alignment")
+        placed = [target(item["field"] - 1, model).obstacle() for item in report.get("initial", [])]
         self.ends = []
         for i, trial in enumerate(trials):
             key = report["steps"][i].get("id")
@@ -181,7 +182,7 @@ class Tower(QDialog):
                 self.frames.append((i, q, brick, obstacles))
             offset = self.times[-1]
             self.ends.append(len(self.frames) - 1)
-            placed.append(slot(trial.position).obstacle())
+            placed.append(target(trial.position, model).obstacle())
             reserve = trial.reason or f"{trial.reserve:.2f} mm"
             label = f"ID {key} → " if key is not None else ""
             self.steps.addItem(f"{i + 1}.   {label}Pole {trial.position + 1}   •   {reserve}")
@@ -189,6 +190,12 @@ class Tower(QDialog):
         self.status.setText(
             f"Ułożono {r['completed']}/{r['count']}   •   czas {offset:.2f} s   •   odrzucone próby {len(r['rejected'])}"
         )
+        if r.get("initial"):
+            self.status.setText(
+                f"Na starcie {len(r['initial'])} • zaplanowano {len(trials)} • razem {r['completed']}/{r['count']}"
+            )
+        if model:
+            self.status.setText(self.status.text() + "\n" + describe(model))
         for b in (self.play, self.save, self.slider):
             b.setEnabled(True)
         self.slider.setRange(0, len(self.frames) - 1)
