@@ -202,6 +202,7 @@ def test_studio_navigation_without_display(monkeypatch):
 
 def test_live_panel_poll_schedules_after_draw_and_throttles(monkeypatch):
     from queue import SimpleQueue
+
     import numpy as np
 
     from host.ui import live_panel
