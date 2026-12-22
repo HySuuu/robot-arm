@@ -13,7 +13,7 @@ Osprzęt;Żywica epoksydowa 2-składnikowa;1;;;orczyki dużych serw
 Osprzęt;Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe;ok. 1,5 m;;;przedłużki serw (kanały 3–5)
 Osprzęt;Przewód 0,5 mm² (czerwony, czarny);ok. 0,5 m;;;zasilanie serw przez wyłącznik
 Osprzęt;Rezystor 10 kΩ;1;;;dzielnik FSR, A0
-Osprzęt;Platforma: płaskownik 340 × 340 mm na 4 profilach 20 × 20 mm;1;;;podstawa (spawana)
+Osprzęt;Platforma: płyta 730 × 445 × 7 mm, 4 gwinty M4;1;;;stal, bez profili
 Osprzęt;Opaski zaciskowe, guma/taśma antypoślizgowa;–;;;przewody, szczęki
 Druk;podstawa_dol.stl;1;szt.;;
 Druk;podstawa_pokrywa.stl;1;szt.;;
@@ -34,9 +34,8 @@ Montaż;M3×10;8;szt.;;4 pokrywa + 4 szczęki
 Montaż;M3×12;16;szt.;;4 duże serwa
 Montaż;M3×25;3;szt.;;czopy
 Montaż;Nakrętka M3;19;szt.;;16 + 3
-Montaż;M4×12;4;szt.;;potwierdź długość
-Montaż;Nakrętka M4;4;szt.;;platforma
-Montaż;Podkładka M4;8;szt.;;po 2 na śrubę
+Montaż;M4×10;4;szt.;;sprawdzić wystawanie od spodu
+Montaż;Podkładka M4;4;szt.;;po 1 na śrubę
 Montaż;Wkręt uszu MG-90S;4;szt.;;sprawdź zestawy
 Montaż;Orczyk ze śrubą centralną;6;szt.;;4 duże i 2 małe
 Montaż;Wkręt orczyka zębnika;2;szt.;;sprawdź zestaw

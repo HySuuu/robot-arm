@@ -262,7 +262,7 @@ def draw_model(
         return cv2.transform(values.reshape(-1, 1, 3), transform).reshape(values.shape)
 
     img = cv2.rectangle(np.empty((640, 860, 3), np.uint8), (0, 0), (859, 639), (30, 21, 15), -1)
-    floor = -23 if equipment else 0
+    floor = -7 if equipment else 0
     for i in range(-450, 451, 50):
         for row in [[[i, -450, floor], [i, 450, floor]], [[-450, i, floor], [450, i, floor]]]:
             u, v = project(row).astype(int)[:, :2]

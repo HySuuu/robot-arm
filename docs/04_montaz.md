@@ -10,7 +10,7 @@ W modelu `box()` środki otworów względem środka skrzynki mają współrzędn
 
 Przed wklejeniem orczyków przymierz MG946R do pokrywy i przedramienia. Zmierz wysokość kołnierza i położenie wałka. Geometria CAD pozostała bez zmian.
 
-Skrzynkę przykręć do stalowej platformy (4 otwory Ø4,5 w dnie, 4× M4×12 z podkładkami i nakrętkami) **przed** włożeniem płytki – jeden otwór jest pod nią. Maker Uno na 4 dystanse (M3×6), Motorino jako nakładka, wyłącznik wciśnięty w otwór w ściance.
+Skrzynkę przykręć do stalowej platformy (4 otwory Ø4,5 w dnie, 4× M4×10 z jedną podkładką pod każdym łbem, wkręcane w gwinty płyty 7 mm) **przed** włożeniem płytki – jeden otwór jest pod nią. Maker Uno na 4 dystanse (M3×6), Motorino jako nakładka, wyłącznik wciśnięty w otwór w ściance.
 
 ![Krok 1](img/montaz_krok_1.png)
 

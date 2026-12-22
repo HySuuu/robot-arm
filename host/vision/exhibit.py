@@ -43,7 +43,7 @@ class Gate:
         return ""
 
 
-def rectify(image, corners):
+def rectify(image, corners, *, wide=False):
     """Narożniki LT, RT, RB, LB. Pole X=30..270, Y=150..-150 mm."""
     src = np.asarray(corners, np.float32)
     if (
@@ -56,12 +56,23 @@ def rectify(image, corners):
     ):
         raise ValueError("Kliknij cztery narożniki od lewego górnego zgodnie z ruchem wskazówek zegara.")
     dst = np.float32([[0, 0], [480, 0], [480, 600], [0, 600]])
-    mat = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (480, 600))
+    if wide:
+        from .platform import RADIUS
+
+        n = RADIUS * 2
+        dst += (60, n - 300)
+        mat = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (n, 2 * n))
+        mat[n - 150 : n + 151, :150] = 30  # enclosure and switch
+        for y in (40, 2 * n - 40):
+            cv2.rectangle(mat, (n - 70, y - 30), (n - 10, y + 30), (30, 30, 30), -1)
+    else:
+        mat = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (480, 600))
     return mat
 
 
-def detect(image, corners, *, annotate=True):
-    mat = rectify(image, corners)
+def detect(image, corners, *, annotate=True, wide=False):
+    mat = rectify(image, corners, wide=wide)
+    ox, oy = (0, mat.shape[0] / 4) if wide else (30, 150)
     gray = cv2.cvtColor(mat, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     blocks = []
@@ -71,15 +82,15 @@ def detect(image, corners, *, annotate=True):
         if not (42 <= small <= 58 and 138 <= large <= 162 and cv2.contourArea(contour) > 0.88 * w * h):
             continue
         box = cv2.boxPoints(((x, y), (w, h), angle))
-        if box.min() < 1 or box[:, 0].max() > 478 or box[:, 1].max() > 598:
+        if box.min() < 1 or box[:, 0].max() > mat.shape[1] - 2 or box[:, 1].max() > mat.shape[0] - 2:
             continue
         yaw = (-(angle if w >= h else angle + 90)) % 180
-        blocks.append(Block(30 + x / 2, 150 - y / 2, yaw))
+        blocks.append(Block(ox + x / 2, oy - y / 2, yaw))
     blocks.sort(key=lambda b: (b.y, b.x))
     if not annotate:
         return blocks, mat
     for i, b in enumerate(blocks, 1):
-        cv2.putText(mat, str(i), (round(2 * b.x - 60), round(300 - 2 * b.y)), 0, 0.7, (0, 0, 230), 2)
+        cv2.putText(mat, str(i), (round(2 * b.x - 2 * ox), round(2 * oy - 2 * b.y)), 0, 0.7, (0, 0, 230), 2)
     return blocks, mat
 
 
@@ -104,4 +115,9 @@ def pinch_preview(proc, raw, cfg):
     gap = g.w_min + (g.w_max - g.w_min) * float(np.clip((span - 0.1) / 1.1, 0, 1))
     angles = list(proc.angles)
     angles[5] = cfg.joints[5].clamp(gripper_mm_to_deg(gap, gripper_cfg=g))
-    return replace(proc, angles=angles, grip_mm=gap, packet=format_frame(angles, limits=cfg.joint_limits, precise=cfg.serial.precise_angles))
+    return replace(
+        proc,
+        angles=angles,
+        grip_mm=gap,
+        packet=format_frame(angles, limits=cfg.joint_limits, precise=cfg.serial.precise_angles),
+    )

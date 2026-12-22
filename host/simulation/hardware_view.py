@@ -5,6 +5,7 @@ from functools import lru_cache
 import numpy as np
 
 from host.config.models import MOUNT_MM
+from host.vision.platform import HEIGHT, LEFT, MARKS, SIDE, TOP, WIDTH
 
 STEEL = (132, 115, 98)
 DARK = (63, 49, 39)
@@ -87,16 +88,18 @@ def hardware(frames, wires=True, finger_deg=None, *, paths=None):
     def disc(name, origin, mat, center, r, h, color, n=12):
         put(name, (cylinder(n) * [r, r, h] + center) @ mat.T + origin, color)
 
-    # Platforma z BOM. Założono blachę 3 mm oraz cztery profile po obwodzie.
+    # New simulation plate. The robot frame and mounting holes stay fixed.
     zero = np.zeros(3)
-    box("platforma", zero, UNIT, [0, 0, -1.5], [340, 340, 3], STEEL)
-    for sign in (-1, 1):
-        box(f"profil_X{sign}", zero, UNIT, [0, sign * 160, -13], [340, 20, 20], DARK)
-        box(f"profil_Y{sign}", zero, UNIT, [sign * 160, 0, -13], [20, 300, 20], DARK)
+    cx, cy = LEFT + WIDTH / 2, TOP - HEIGHT / 2
+    box("platforma", zero, UNIT, [cx, cy, -3.5], [WIDTH, HEIGHT, 7], STEEL)
+    for name, (x, y), color, _, _ in MARKS:
+        box("platforma_" + name, zero, UNIT, [x, y, 0.04], [SIDE, SIDE, 0.08], color)
     for i, (x, y) in enumerate([(62, 62), (62, -62), (-62, -62), (25, 62)]):
         disc(f"pokrywa{i}", zero, UNIT, [x, y, 57], 3, 1.8, SILVER, 6)
     for i, (x, y) in enumerate([(45, 55), (45, -55), (-45, -55), (-20, 55)]):
-        disc(f"M4_{i}", zero, UNIT, [x, y, -7], 4, 11, SILVER, 6)
+        disc(f"M4_{i}", zero, UNIT, [x, y, -6.2], 2, 10, SILVER)
+        disc(f"podkladka_M4_{i}", zero, UNIT, [x, y, 3], 4, 0.8, SILVER)
+        disc(f"leb_M4_{i}", zero, UNIT, [x, y, 3.8], 3.5, 4, SILVER)
     box("wylacznik", zero, UNIT, [-40, -70, 26], [25, 5, 31], BLACK)
     box("klawisz", zero, UNIT, [-40, -73, 26], [17, 4, 23], RED)
     box("USB", zero, UNIT, [-68, 30, 18], [13, 13, 10], SILVER)

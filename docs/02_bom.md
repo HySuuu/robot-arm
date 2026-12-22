@@ -27,12 +27,12 @@ Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys
 | Śruba M3×10 | 4 | szczęki do listew (wkręcane w plastik) |
 | Śruba M3×10 | 4 | pokrywa do skrzynki |
 | Śruba M3×6 | 4 | Maker Uno do dystansów |
-| Śruba M4×12 + nakrętka + 2 podkładki | 4 | skrzynka do platformy |
+| Śruba M4×10 + podkładka M4 | 4 | skrzynka do platformy |
 | Żywica epoksydowa 2-składnikowa | 1 | orczyki dużych serw |
 | Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe | ok. 1,5 m | przedłużki serw (kanały 3–5) |
 | Przewód 0,5 mm² (czerwony, czarny) | ok. 0,5 m | zasilanie serw przez wyłącznik |
 | Rezystor 10 kΩ | 1 | dzielnik FSR, A0 |
-| Platforma: płaskownik 340 × 340 mm na 4 profilach 20 × 20 mm | 1 | podstawa (spawana) |
+| Platforma: płyta 730 × 445 × 7 mm, 4 gwinty M4 | 1 | stal, bez profili |
 | Opaski zaciskowe, guma/taśma antypoślizgowa | – | przewody, szczęki |
 
 ## Części drukowane

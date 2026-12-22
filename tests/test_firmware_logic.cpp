@@ -343,6 +343,33 @@ void testFsrDisabledWhenThresholdZero() {
 
 int main() {
   {
+    ArmController a;
+    a.begin(0);
+    a.step(0, 0);
+    assert(std::string(feedString(a,"<J0+>",1).text)=="ERR jog");
+    feedString(a,"<S>",2);
+    assert(std::string(feedString(a,"<V>",3).text)=="JOG STOP");
+    assert(std::string(feedString(a,"<A>",4).text)=="JOG ARMED");
+    assert(std::string(feedString(a,"<J0+>",5).text)=="JOG BUSY");
+    a.step(20,0);
+    assert(a.isStopped() && near(a.currentDeg(0),91));
+    a.step(900,0);
+    assert(near(a.targetDeg(0),91));
+    feedString(a,"<A><S><J0+>",910);
+    assert(a.isStopped() && near(a.targetDeg(0),91));
+    feedString(a,"<A>",1000);
+    assert(std::string(feedString(a,"<J0+>",1500).text)=="ERR jog");
+    feedString(a,"<A><J1->",1600);
+    a.step(2200,0);
+    assert(a.isStopped() && near(a.targetDeg(1),75));
+    feedString(a,"<A><J5->",2300);
+    for(int t=2301;t<2305;++t) a.step(t,1023);
+    a.step(2320,1023);
+    assert(a.isStopped() && near(a.currentDeg(5),90));
+    feedString(a,"<A><R>",2400);
+    assert(a.isStopped());
+  }
+  {
     ArmController arm;
     arm.begin(0);
     feedString(arm, "<Q5500,6649,10480,3831,9000,14252>", 10);

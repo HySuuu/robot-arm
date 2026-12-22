@@ -484,3 +484,228 @@ def test_inspection_tools(window):
     w.draw()
     assert not cad.markers and cad.active
     cad.unclip()
+
+
+def test_platform(window):
+    from .vision_ui import Vision
+
+    d = Vision(window)
+    d.platform_demo()
+    assert d.auto_map and len(d.tracks) == 3
+    d.raw[:90] = 0
+    d.analyze()
+    assert not d.scene.isEnabled() and not d.tracks and not d.profile.corners
+    d.platform_demo()
+    assert d.scene.isEnabled()
+    d.close()
+
+
+def test_replan_from_latest_frame(window, monkeypatch):
+    from time import monotonic
+    from types import SimpleNamespace
+
+    import cv2
+
+    from .vision_ui import Vision
+    from .watch import board_demo
+
+    d = Vision(window)
+    d.platform_demo()
+    d.reference = list(d.tracks)
+    image = board_demo()
+    image[900:960, 350:410] = 225
+    cv2.rectangle(image, (372, 904), (424, 956), (53, 65, 225), -1)
+    d.camera = SimpleNamespace(error="", latest=(monotonic(), image))
+    d.stamp = 0
+    d.worker = SimpleNamespace(error="", result=([], False))
+    d.lens_job = False
+    calls = []
+    monkeypatch.setattr(d, "plan", lambda: calls.append(d.replans))
+    try:
+        d.complete()
+        assert calls == [1] and d.batch is None
+        d.camera.latest = (monotonic(), image.copy())
+        d.camera.latest[1][:95] = 0
+        d.worker = SimpleNamespace(error="", result=([], False))
+        d.complete()
+        assert d.batch is None and not d.tracks
+    finally:
+        d.camera = None
+        d.close()
+
+
+def test_bench_offline(window, tmp_path, monkeypatch):
+    from host.config import load_config
+
+    from .bench import Bench, QFileDialog, QMessageBox
+
+    d = Bench(window)
+    assert d.session.port is None and not d.plus.isEnabled()
+    d.fields[0].setValue(91)
+    d.channel.setCurrentIndex(1)
+    d.fields[0].setValue(76)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
+    monkeypatch.setattr(QMessageBox, "information", lambda *_: None)
+    d.save_calibration()
+    folder = next(tmp_path.glob("kalibracja-*"))
+    assert load_config(folder / "config.yaml").rest_angles[:2] == [91, 76]
+    assert (folder / "config.h").exists() and window.cfg.rest_angles[:2] == [90, 75]
+    assert not any(d.report()["deklaracje"].values())
+    d.close()
+
+
+def test_public_show(window):
+    from .festival import Festival
+    from .vision import demo, identify
+
+    before = window.snapshot()
+    d = Festival(window)
+    items, _ = identify(*demo(), False)
+    row = (window.cfg.rest_angles, 1, items, 1)
+    d.cache[0] = ([row, row], [1, 2])
+    d.start(0)
+    assert d.screen.original and d.timer.isActive()
+    d.toggle()
+    assert not d.timer.isActive()
+    d.toggle()
+    d.origin -= 5
+    d.tick()
+    assert d.count == 1 and d.delay.isActive()
+    d.loop.setChecked(False)
+    d.advance()
+    assert d.worker is None
+    d.failed("test")
+    assert not d.cache
+    d.reject()
+    assert not d.delay.isActive() and before == window.snapshot()
+
+
+def test_balance_window(window, app, tmp_path, monkeypatch):
+    import json
+    from time import monotonic, sleep
+
+    from .balance_ui import Balance, QFileDialog
+
+    d = Balance(window)
+    d.compute()
+    deadline = monotonic() + 45
+    try:
+        while d.worker and monotonic() < deadline:
+            sleep(0.02)
+            app.processEvents()
+        assert len(d.rows) == 435, d.status.text()
+        assert any(row["state"] == "w zakresie" for row in d.rows)
+        d.inspect(6, 14)
+        assert "X 200" in d.text.text()
+        path = tmp_path / "report.json"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+        d.export()
+        assert len(json.loads(path.read_text(encoding="utf8"))["grid"]) == 435
+        d.fields[0].setValue(0)
+        assert not d.rows and not d.table.item(6, 14)
+    finally:
+        d.reject()
+
+
+def test_dynamic_panel(window, app, monkeypatch, tmp_path):
+    from time import monotonic, sleep
+
+    from .dynamics_ui import Dynamics, QFileDialog
+
+    d = Dynamics(window)
+    assert not d.controls[0].isEnabled()
+    d.reject()
+    window.edit_rows([[140, *window.q[1:]], window.q.copy()])
+    before = window.snapshot()
+    d = Dynamics(window)
+    d.show()
+    d.inputs[1].setValue(0.5)
+    d.compute()
+    end = monotonic() + 10
+    try:
+        while d.job and monotonic() < end:
+            sleep(0.01)
+            app.processEvents()
+        assert d.result is not None, d.head.text()
+        d.toggle()
+        assert d.scale > 1
+        d.slider.setValue(0)
+        assert not d.grab().isNull()
+        path = tmp_path / "dynamics.csv"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+        d.save()
+        assert "inertia_kgf_cm_0" in path.read_text()
+        d.inputs[0].setValue(50)
+        assert d.result is None and not d.controls[3].isEnabled()
+        assert window.snapshot() == before
+    finally:
+        d.reject()
+
+
+def test_jenga_panel(window, app, monkeypatch, tmp_path):
+    import json
+    from time import monotonic, sleep
+
+    from .jenga_ui import QFileDialog, Tower
+
+    before = window.snapshot()
+    d = Tower(window)
+    d.inputs[0].setValue(1)
+    d.show()
+    d.compute()
+    end = monotonic() + 30
+    try:
+        while d.job and monotonic() < end:
+            sleep(0.02)
+            app.processEvents()
+        assert d.report and d.report["completed"] == 1, d.status.text()
+        assert d.screen.original
+        d.toggle()
+        assert d.timer.isActive() and d.slider.value() == 0
+        d.pause()
+        d.jump(0)
+        path = tmp_path / "tower.json"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path), ""))
+        d.export()
+        assert json.loads(path.read_text(encoding="utf8"))["completed"] == 1
+        d.inputs[3].setValue(0)
+        assert not d.frames and not d.play.isEnabled()
+        assert window.snapshot() == before
+    finally:
+        d.reject()
+
+
+def test_tower_camera_changed(window, monkeypatch):
+    from time import monotonic
+    from types import SimpleNamespace
+
+    import cv2
+
+    from .vision_ui import Vision
+
+    d = Vision(window)
+    d.mode.setCurrentIndex(1)
+    d.platform_demo()
+    assert len(d.tracks) == 9 and d.shape.isEnabled() and not d.sort.isEnabled()
+    d.plan_mode = "tower"
+    d.reference = list(d.tracks)
+    image = d.raw.copy()
+    image[1280:1350, 235:405] = 27
+    cv2.rectangle(image, (265, 1285), (415, 1335), (136, 196, 234), -1)
+    d.stamp = 0
+    d.camera = SimpleNamespace(error="", latest=(monotonic(), image))
+    d.worker = SimpleNamespace(error="", result=([], {}))
+    d.lens_job = False
+    calls = []
+    monkeypatch.setattr(d, "plan", lambda: calls.append(d.replans))
+    try:
+        d.complete()
+        assert calls == [1] and d.tower_result is None
+        image[:100] = 0
+        d.camera.latest = (monotonic(), image)
+        d.worker = SimpleNamespace(error="", result=([], {}))
+        d.complete()
+        assert d.tower_result is None and not d.tracks
+    finally:
+        d.camera = None
+        d.close()

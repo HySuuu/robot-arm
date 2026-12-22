@@ -27,6 +27,7 @@ from host.simulation.assembly import draw_model
 from host.simulation.playback import sequence
 from host.simulation.scene import geometry, render
 
+from . import __version__
 from .cad import Viewport
 from .offline import install
 from .projects import Projects, atomic, decode, dump
@@ -141,7 +142,7 @@ class Studio(QMainWindow):
 
         self.history = QUndoStack(self)
         self.history.setUndoLimit(120)
-        self.setWindowTitle("Robot Arm Studio 3.3   /   Symulator offline")
+        self.setWindowTitle(f"Robot Arm Studio {__version__}   /   Symulator offline")
         self.resize(self.screen().availableGeometry().size() * 0.86)
         self.failed.connect(lambda s: self.statusBar().showMessage(s, 10000))
         self.refresh = QTimer(self, singleShot=True, interval=16)
@@ -243,6 +244,19 @@ class Studio(QMainWindow):
 
         self.console = Console(self)
         self.menuBar().addMenu("Programowanie").addAction("Bloki i sterowanie", self.open_console)
+        from .balance_ui import launch_balance
+        from .bench import launch
+        from .dynamics_ui import launch_dynamics
+        from .festival import launch_show
+        from .jenga_ui import launch_tower
+
+        mechanics = self.menuBar().addMenu("Mechanika")
+        mechanics.addAction("Statyka i mapa obciążeń…", lambda: launch_balance(self))
+        mechanics.addAction("Dynamika sekwencji…", lambda: launch_dynamics(self))
+        mechanics.addAction("Jenga • podajnik i wieża…", lambda: launch_tower(self))
+        self.menuBar().addMenu("Pokaz").addAction("Dla publiczności…", lambda: launch_show(self))
+
+        self.menuBar().addMenu("Sprzęt").addAction("Stanowisko serwisowe…", lambda: launch(self))
         self.projects = Projects(self)
         self.default_state = self.saveState()
         self.saved = self.snapshot()
@@ -374,7 +388,7 @@ class Studio(QMainWindow):
             label.setObjectName(style)
             self.startbox.addWidget(label)
 
-        caption("STUDIO   /   3.3     •     OFFLINE", "kicker")
+        caption(f"STUDIO   /   {__version__}     •     OFFLINE", "kicker")
         caption("Robot Arm", "heading")
         caption("Wybierz tryb pracy", "muted")
         self.button(self.startbox, "Sterowanie ręczne", lambda: self.enter("Osie")).setObjectName("primary")

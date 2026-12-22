@@ -96,11 +96,11 @@ def demo(jenga=False):
     return frame, corners
 
 
-def identify(image, corners, jenga):
+def identify(image, corners, jenga, *, wide=False):
     if jenga:
-        blocks, mat = detect(image, corners, annotate=False)
+        blocks, mat = detect(image, corners, annotate=False, wide=wide)
         return [b.obstacle() for b in blocks], mat
-    return scan(image, corners, annotate=False)
+    return scan(image, corners, annotate=False, wide=wide)
 
 
 class Tracker:
@@ -158,20 +158,25 @@ def grasp_points(item):
 
 def annotated(mat, tracks):
     out = mat.copy()
+    h, w = mat.shape[:2]
+    ox, oy = (30, 150) if w == 480 else (0, h // 4)
+    if ox == 0:
+        cv2.circle(out, (0, 2 * oy), 729, (65, 170, 110), 3)
+        cv2.rectangle(out, (0, 2 * oy - 150), (150, 2 * oy + 150), (72, 72, 72), -1)
 
     def pixel(v):
-        return tuple(np.rint([2 * (v[0] - 30), 2 * (150 - v[1])]).astype(int))
+        return tuple(np.rint([2 * (v[0] - ox), 2 * (oy - v[1])]).astype(int))
 
     # Overlay only after segmentation; ticks are in the calibrated robot frame.
     grid = out.copy()
     ink = (110, 128, 139)
-    for x in range(50, 271, 50):
-        u = 2 * (x - 30)
-        cv2.line(grid, (u, 0), (u, 599), ink, 1)
+    for x in range(50, ox + w // 2, 50):
+        u = 2 * (x - ox)
+        cv2.line(grid, (u, 0), (u, h - 1), ink, 1)
         cv2.putText(grid, str(x), (u + 3, 17), 0, 0.45, (74, 96, 109), 1, cv2.LINE_AA)
-    for y in range(-100, 101, 50):
-        v = 2 * (150 - y)
-        cv2.line(grid, (0, v), (479, v), ink, 1)
+    for y in range(-(oy // 50) * 50, oy, 50):
+        v = 2 * (oy - y)
+        cv2.line(grid, (0, v), (w - 1, v), ink, 1)
         cv2.putText(grid, str(y), (3, v - 4), 0, 0.43, (74, 96, 109), 1, cv2.LINE_AA)
     cv2.addWeighted(grid, 0.55, out, 0.45, 0, out)
     for idx, obj in tracks:
@@ -183,7 +188,7 @@ def annotated(mat, tracks):
             cv2.circle(out, point, 4, (50, 255, 235), -1)
         cv2.drawMarker(out, center, (255, 255, 255), cv2.MARKER_CROSS, 13, 2)
         x, y = center
-        x, y = min(430, max(3, x - 16)), max(22, min(y - int(obj.width), p[1], q[1]) - 17)
+        x, y = min(w - 50, max(3, x - 16)), max(22, min(y - int(obj.width), p[1], q[1]) - 17)
         cv2.rectangle(out, (x - 2, y - 18), (x + 37, y + 5), (35, 40, 44), -1)
         cv2.putText(out, f"#{idx}", (x, y), 0, 0.53, (165, 255, 209), 1, cv2.LINE_AA)
     return out

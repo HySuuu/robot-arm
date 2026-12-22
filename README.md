@@ -1,5 +1,41 @@
 # Ramię robota sterowane gestami
 
+## Studio 3.12 • etapy 213–220
+
+[Wieża z obrazu](docs/41_wieza.md) łączy mapowanie czterech kolorów i symulację układania do dziewięciu klocków bez podajnika. Wypróbuj Wizja → Klocki Jenga → Demo 9 klocków → Wieża z obrazu.
+
+## Studio 3.11 • etapy 205–212
+
+[Symulator wieży Jenga](docs/40_jenga.md) w menu Mechanika planuje kolejność układania do dziewięciu klocków z podajnika. Panel pokazuje chwyt, poślizg, stabilność i odrzucone próby oraz eksportuje raport JSON.
+
+## Studio 3.10 • etapy 197–204
+
+[Dynamika sekwencji](docs/39_dynamika.md) w menu Mechanika pokazuje rozpędzanie, hamowanie i momenty czterech osi. Porównaj oryginalny przebieg z równomiernym spowolnieniem i wyeksportuj próbki do CSV.
+
+## Studio 3.9 • etapy 189–196
+
+[Statyka i mapa obciążeń](docs/38_statyka.md) w menu Mechanika pozwala porównać obciążenie trzech osi, położenie środka masy i zapas podparcia w 435 pozycjach. Wyniki scenariusza można zapisać jako JSON.
+
+## Studio 3.8 • etapy 181–188
+
+[Wydanie przenośne](docs/37_wydanie.md) zawiera instrukcje, rysunki, szkic Uno i skróty Windows do pokazu, trybu CPU oraz kontroli plików. Proces budowania sprawdza rozpakowaną aplikację, generuje raport JSON i sumę SHA-256 archiwum.
+
+## Studio 3.7 • etapy 173–180
+
+[Płyta podstawy RA-P01](docs/36_plyta.md) • 730 × 445 × 7 mm, cztery gwinty M4, bez profili. Dokumentacja wykonawcza [PDF](hardware/production/RA-P01-A.pdf) i [DXF](hardware/production/RA-P01-A.dxf).
+
+## Studio 3.6 • etapy 165–172
+
+[Platforma 730 × 445 mm i pokaz](docs/35_pokaz.md) • oś przy tylnej krawędzi, model OpenSCAD i mapowanie pola przed ramieniem. Menu Pokaz → Dla publiczności uruchamia trzy scenariusze offline.
+
+## Studio 3.5 • etapy 157–164
+
+[Stanowisko serwisowe](docs/34_sprzet.md) w menu Sprzęt obsługuje diagnostykę USB, pojedyncze kroki, eksport kalibracji i raport odbioru. Przed połączeniem przeczytaj instrukcję. Reset Uno może uruchomić serwa, a STOP programowy utrzymuje PWM.
+
+## Studio 3.4 • etapy 149–156
+
+[Platforma i kamera](docs/33_platforma.md) • mapowanie czterech kolorowych kwadratów, obserwacja celu i przeliczanie tras offline. Wypróbuj Wizja → Kolory i figury → Demo platformy.
+
 ## Studio 3.3 • etapy 141–148
 
 [Analiza modelu 3D](docs/32_analiza_3d.md) obejmuje materiały, cienie między częściami, SSAO, przezroczystość, przekroje, pomiary, momenty statyczne i warstwy zasięgu. Uruchom STUDIO3.cmd i otwórz 3D → Analiza modelu.

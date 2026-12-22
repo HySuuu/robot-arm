@@ -5,7 +5,7 @@ from time import monotonic
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QIODevice, QSaveFile, Qt, QThread, QTimer
+from PySide6.QtCore import QIODevice, QSaveFile, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QPushButton,
     QSpinBox,
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
 from host.vision.camera import _open_camera
 
 from .vision import Held, Profile, Tracker, annotated, automatic, calibrate, demo, identify, playback
+from .watch import Observer, board_demo, changed, locate, retry
 
 
 def image_file(path):
@@ -57,6 +59,8 @@ class Camera(QThread):
 
 
 class Worker(QThread):
+    pickup = Signal(int, int)
+
     def __init__(self, fn):
         super().__init__()
         self.fn = fn
@@ -118,6 +122,12 @@ class Vision(QDialog):
         self.setting = False
         self.tracks = []
         self.tracker = Tracker()
+        self.auto_map = False
+        self.observer = Observer()
+        self.replans = 0
+        self.reordered = False
+        self.tower_result = None
+        self.plan_mode = None
         self.batch = None
         self.selected = []
         self.grid = QGridLayout(self)
@@ -166,8 +176,16 @@ class Vision(QDialog):
         self.sort = self.button(
             8, 2, "Sortuj według koloru", lambda: self.finish("stack" if self.jenga else "color")
         )
-        self.shape = self.button(9, 1, "Sortuj według kształtu", lambda: self.finish("shape"))
-        self.button(9, 2, "Zamknij", self.reject)
+        self.shape = self.button(
+            9, 1, "Sortuj według kształtu", lambda: self.finish("tower" if self.jenga else "shape")
+        )
+        self.button(10, 1, "Mapuj 4 kolory", self.map_colors)
+        self.board_demo_btn = self.button(10, 2, "Demo platformy", self.platform_demo)
+        self.watch = self.button(9, 2, "Obserwuj cel…", self.observe)
+        self.button(11, 2, "Zamknij", self.reject)
+        self.monitor = QLabel()
+        self.monitor.setWordWrap(True)
+        self.grid.addWidget(self.monitor, 11, 0, 1, 2)
         self.enable()
 
     @property
@@ -194,12 +212,50 @@ class Vision(QDialog):
         self.mode.setEnabled(idle)
         self.index.setEnabled(idle and self.camera is None)
         ok = idle and bool(self.tracks) and not self.setting
+        self.watch.setEnabled(ok and self.camera is not None)
         self.scene.setEnabled(ok)
-        self.sort.setEnabled(ok)
-        self.shape.setEnabled(ok and not self.jenga)
+        self.sort.setEnabled(ok and (not self.jenga or len(self.tracks) <= 3))
+        self.shape.setText("Wieża z obrazu" if self.jenga else "Sortuj według kształtu")
+        self.shape.setEnabled(ok and (not self.jenga or (self.auto_map and len(self.tracks) <= 9)))
+        self.board_demo_btn.setText("Demo 9 klocków" if self.jenga else "Demo platformy")
         self.sort.setText("Ułóż stos" if self.jenga else "Sortuj według koloru")
 
+    def platform_demo(self):
+        self.stop()
+        from .scattered import demo_scattered
+
+        self.raw = demo_scattered() if self.jenga else board_demo()
+        self.profile = None
+        self.map_colors()
+
+    def map_colors(self):
+        if self.raw is None:
+            raise ValueError("Otwórz zdjęcie lub włącz kamerę.")
+        if self.profile is None:
+            self.profile = Profile(self.raw.shape[1::-1], [])
+        self.auto_map = True
+        self.setting = False
+        self.switch()
+
+    def observe(self):
+        ids = [str(k) for k, _ in self.tracks]
+        if not ids:
+            return
+        captured = list(self.tracks)
+        key, ok = QInputDialog.getItem(self, "Obserwacja", "ID obiektu lub szczytu stosu", ids, 0, False)
+        if not ok:
+            return
+        x, ok = QInputDialog.getInt(self, "Cel", "X [mm]", 160, 30, 270)
+        if not ok:
+            return
+        y, ok = QInputDialog.getInt(self, "Cel", "Y [mm]", 95, -150, 150)
+        if ok:
+            self.observer.remember(captured, int(key), (x, y))
+            self.monitor.setText(f"Obserwacja ID {key} • cel {x}, {y} mm")
+
     def switch(self):
+        self.observer = Observer()
+        self.monitor.clear()
         self.tracker = Tracker()
         if self.raw is not None:
             self.analyze()
@@ -244,12 +300,21 @@ class Vision(QDialog):
             return
         latest = self.camera.latest
         if latest is None or latest[0] == self.stamp:
+            if self.stamp and monotonic() - self.stamp > 1:
+                self.invalidate()
+                self.observer.hits = self.observer.scatter = 0
+                self.monitor.setText("Brak świeżych klatek")
             return
         self.stamp, frame = latest
         if self.raw is None or frame.shape != self.raw.shape:
             self.raw = frame
             self.profile = None
-            self.reset()
+            try:
+                locate(frame)
+            except (ValueError, cv2.error):
+                self.reset()
+            else:
+                self.map_colors()
         else:
             self.raw = frame
             self.analyze()
@@ -260,6 +325,9 @@ class Vision(QDialog):
         self.enable()
 
     def reset(self):
+        self.auto_map = False
+        self.observer = Observer()
+        self.monitor.clear()
         if self.raw is None:
             raise ValueError("Najpierw wybierz obraz.")
         if not self.profile:
@@ -277,6 +345,9 @@ class Vision(QDialog):
     def analyze(self):
         try:
             corrected = self.profile.correct(self.raw)
+            if self.auto_map:
+                self.profile.corners = []
+                self.profile.corners = locate(corrected)
             if self.setting:
                 self.invalidate()
                 img = corrected.copy()
@@ -287,9 +358,16 @@ class Vision(QDialog):
                     f"Kliknij narożnik {len(self.profile.corners) + 1}/4. Kolejność: lewy górny, prawy górny, prawy dolny, lewy dolny."
                 )
                 return
-            items, mat = identify(corrected, self.profile.corners, self.jenga)
+            items, mat = identify(corrected, self.profile.corners, self.jenga, wide=self.auto_map)
             self.tracks = self.tracker.update(items)
-            self.board.paint_frame(annotated(mat, self.tracks))
+            if self.camera and self.observer.reference:
+                self.monitor.setText(self.observer.update(self.tracks, self.jenga))
+            preview = annotated(mat, self.tracks)
+            if self.jenga and self.auto_map:
+                from .scattered import overlay
+
+                overlay(preview)
+            self.board.paint_frame(preview)
             self.table.setRowCount(len(items))
             for row, (idx, obj) in enumerate(self.tracks):
                 label = f"{obj.color} • {obj.shape}" if hasattr(obj, "color") else "Jenga"
@@ -305,17 +383,22 @@ class Vision(QDialog):
                 ):
                     self.table.setItem(row, col, QTableWidgetItem(text))
             self.info.setText(
-                f"Wykryto {len(items)}    /    Mata 240 × 300 mm    /    "
+                ("4 kolory • " if self.auto_map else "")
+                + f"Wykryto {len(items)}    /    "
+                + ("Pole 365 × 730 mm    /    " if self.auto_map else "Mata 240 × 300 mm    /    ")
                 + ("Korekcja obiektywu" if self.profile.matrix is not None else "Bez korekcji obiektywu")
             )
             self.enable()
         except (cv2.error, ValueError, TypeError) as exc:
             self.invalidate()
+            self.observer.hits = self.observer.scatter = 0
+            self.monitor.setText("Obserwacja wstrzymana")
             self.board.paint_frame(self.raw)
             self.info.setText(str(exc))
 
     def example(self):
         self.stop()
+        self.auto_map = False
         self.raw, corners = demo(self.jenga)
         self.profile = Profile(self.raw.shape[1::-1], corners)
         self.setting = False
@@ -328,7 +411,12 @@ class Vision(QDialog):
             self.stop()
             self.raw = image
             self.profile = None
-            self.reset()
+            try:
+                locate(image)
+            except (ValueError, cv2.error):
+                self.reset()
+            else:
+                self.map_colors()
 
     def save(self):
         if self.setting or self.raw is None:
@@ -347,6 +435,7 @@ class Vision(QDialog):
         path = QFileDialog.getOpenFileName(self, "Profil", "", "JSON (*.json)")[0]
         if path:
             self.profile = Profile.loads(Path(path).read_text(encoding="utf-8"), self.raw)
+            self.auto_map = False
             self.setting = False
             self.switch()
 
@@ -370,19 +459,44 @@ class Vision(QDialog):
             self.work(job, True)
 
     def finish(self, mode):
-        self.stop()
+        if self.camera:
+            self.poll()
+            if not self.camera or monotonic() - self.stamp > 1:
+                raise ValueError("Brak aktualnego obrazu.")
+        if mode == "tower" and not (self.jenga and self.auto_map):
+            raise ValueError("Wieża wymaga mapowania czterech kolorów.")
+        self.replans = 0
+        self.plan_mode = mode
+        self.reference = list(self.tracks)
         self.selected = [obj for _, obj in self.tracks]
         if not self.selected:
             raise ValueError("Brak obiektów.")
         if mode is None:
+            self.stop()
             self.accept()
         else:
-            self.work(lambda cancel: automatic(self.selected, self.w.cfg, mode, cancel), False)
+            self.plan()
+
+    def plan(self):
+        items = list(self.selected)
+        cfg = self.w.cfg
+        mode = self.plan_mode
+        if mode == "tower":
+            from .scattered import plan_scattered
+
+            tracks = list(self.reference)
+            self.work(lambda cancel: plan_scattered(cfg, tracks, cancel, self.worker.pickup.emit), False)
+        else:
+            self.work(lambda cancel: retry(items, cfg, mode, cancel, automatic), False)
+
+    def pickup(self, key, position):
+        self.monitor.setText(f"Sprawdzam ID {key} → pole {position} • symulacja offline")
 
     def work(self, fn, lens):
         self.timer.stop()
         self.worker = Worker(fn)
         self.lens_job = lens
+        self.worker.pickup.connect(self.pickup)
         self.worker.finished.connect(self.complete)
         self.info.setText(
             "Obliczanie kalibracji…" if lens else "Kontrola ruchu i kontaktów przed odtworzeniem…"
@@ -397,6 +511,25 @@ class Vision(QDialog):
         self.enable()
         if self.camera:
             self.timer.start()
+        if not lens and self.camera:
+            old_stamp = self.stamp
+            self.poll()
+            if not self.camera or not self.tracks or self.stamp == old_stamp or monotonic() - self.stamp > 1:
+                self.info.setText("Brak aktualnej obserwacji. Plan odrzucony.")
+                return
+            if self.plan_mode == "tower" and not self.auto_map:
+                self.info.setText("Utracono mapowanie platformy.")
+                return
+            if changed(self.reference, self.tracks):
+                if self.replans >= 2:
+                    self.info.setText("Scena w ruchu. Zatrzymano po dwóch przeliczeniach.")
+                    return
+                self.replans += 1
+                self.reference = list(self.tracks)
+                self.selected = [obj for _, obj in self.tracks]
+                self.monitor.setText(f"Zmiana sceny • przeliczanie {self.replans}/2")
+                self.plan()
+                return
         if worker.error:
             self.info.setText(worker.error)
         elif lens:
@@ -409,8 +542,16 @@ class Vision(QDialog):
             self.info.setText(
                 f"RMS {rms:.3f} px. Kliknij narożniki od lewego górnego zgodnie z ruchem zegara."
             )
+        elif self.plan_mode == "tower":
+            self.tower_result = worker.result
+            self.tower_result[1]["replans"] = self.replans
+            self.stop()
+            self.accept()
         else:
-            self.batch = worker.result
+            self.batch, self.reordered = worker.result
+            if self.reordered:
+                self.selected.reverse()
+            self.stop()
             self.accept()
 
     def done(self, code):
@@ -434,7 +575,7 @@ def transfer(w, items, batches):
         w.cad.preset("Perspektywa")
         w.cad.r.camera.az = -12
         w.cad.r.camera.el = 42
-        w.cad.r.camera.span = 620
+        w.cad.r.camera.span = 930
         w.cad.r.camera.center = np.array([125.0, 0.0, 135.0])
     if batches:
         samples = list(playback(batches))
@@ -464,8 +605,20 @@ def install(w):
         w.stop()
         dialog = Vision(w)
         dialog.mode.setCurrentIndex(mode)
-        if dialog.exec():
+        if dialog.exec() and dialog.tower_result:
+            from .jenga_ui import Tower
+
+            review = Tower(w)
+            review.preview(*dialog.tower_result)
+            review.exec()
+            review.deleteLater()
+        elif dialog.result() == QDialog.Accepted:
             transfer(w, dialog.selected, dialog.batch)
+            if dialog.reordered or dialog.replans:
+                w.statusBar().showMessage(
+                    f"Przeliczenia: {dialog.replans} • odwrócona kolejność: {'tak' if dialog.reordered else 'nie'}",
+                    9000,
+                )
         dialog.deleteLater()
 
     menu.addAction("Kolory i figury", lambda: start(0))

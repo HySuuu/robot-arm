@@ -1,3 +1,4 @@
+from pathlib import Path
 import sys
 
 from PySide6.QtWidgets import QApplication
@@ -12,6 +13,18 @@ def main():
     app.setStyle("Fusion")
     from PySide6.QtCore import QSettings
 
+    if "--verify" in sys.argv:
+        from PySide6.QtWidgets import QMessageBox
+
+        from .release import verify
+
+        try:
+            count = verify(Path(sys.executable).parent)
+        except (OSError, ValueError, RuntimeError) as exc:
+            QMessageBox.critical(None, "Błąd pakietu", str(exc))
+            sys.exit(1)
+        QMessageBox.information(None, "Studio", f"Sprawdzono {count} plików. Wszystkie zgodne.")
+        return
     window = Studio(QSettings("smoke.ini", QSettings.IniFormat) if "--smoke" in sys.argv else None)
     window.show()
     if "--smoke" in sys.argv:
@@ -22,8 +35,25 @@ def main():
         window.draw()
         window.write("smoke.robotarm")
         window.load("smoke.robotarm")
+        from .vision import identify
+        from .watch import board_demo, locate
+
+        frame = board_demo()
+        objects, _ = identify(frame, locate(frame), False, wide=True)
+        if len(objects) != 3:
+            raise RuntimeError("Niepoprawna detekcja platformy")
         window.close()
+        Path("smoke.ok").write_text(__version__, encoding="ascii")
         return
+    if "--festival" in sys.argv:
+        from PySide6.QtCore import QTimer
+
+        from .festival import Festival
+
+        show = Festival(window)
+        show.setModal(True)
+        show.showFullScreen()
+        QTimer.singleShot(0, lambda: show.start(0))
     sys.exit(app.exec())
 
 

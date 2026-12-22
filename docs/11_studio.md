@@ -25,7 +25,7 @@ Złożenie wykorzystuje 19 binarnych STL i 20 instancji części, w tym dwa iden
 
 ### Osprzęt i chwytak
 
-- **Osprzęt** pokazuje sześć serw z wałami i orczykami, mocowania oraz platformę 340 × 340 mm na czterech profilach 20 × 20 mm. Przyjęto grubość płyty 3 mm. Górna powierzchnia leży na Z = 0.
+- **Osprzęt** pokazuje sześć serw z wałami i orczykami, mocowania oraz platformę 730 × 445 × 7 mm bez profili. Górna powierzchnia leży na Z = 0.
 - **Przewody** pokazują wiązkę przy włączonym osprzęcie. Przebieg zmienia się z pozą. Długość, naprężenia i promienie gięcia nie są symulowane.
 - **Zbliżenie chwytaka** śledzi nadgarstek. Obróć widok od spodu, aby zobaczyć MG90S łączące nadgarstek z płytą chwytaka i drugie MG90S napędzające zębatkę szczęk.
 

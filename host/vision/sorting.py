@@ -34,8 +34,9 @@ def example():
     return img, [[0, 0], [480, 0], [480, 600], [0, 600]]
 
 
-def scan(image, corners, *, annotate=True):
-    mat = rectify(image, corners)
+def scan(image, corners, *, annotate=True, wide=False):
+    mat = rectify(image, corners, wide=wide)
+    ox, oy = (0, mat.shape[0] / 4) if wide else (30, 150)
     hue, sat, value = cv2.split(cv2.cvtColor(mat, cv2.COLOR_BGR2HSV))
     objects = []
     for color, mask in zip(
@@ -52,8 +53,8 @@ def scan(image, corners, *, annotate=True):
             if (
                 not (24 <= small <= large <= 100)
                 or c.min() < 2
-                or c[:, :, 0].max() > 477
-                or c[:, :, 1].max() > 597
+                or c[:, :, 0].max() > mat.shape[1] - 3
+                or c[:, :, 1].max() > mat.shape[0] - 3
             ):
                 raise ValueError("Obiekt poza zakresem 12–50 mm lub przy krawędzi maty.")
             perimeter = cv2.arcLength(c, True)
@@ -70,8 +71,8 @@ def scan(image, corners, *, annotate=True):
             objects.append(
                 Item(
                     SHAPES[int(shape == SHAPES_2D[0])],
-                    30 + x / 2,
-                    150 - y / 2,
+                    ox + x / 2,
+                    oy - y / 2,
                     0,
                     large / 2,
                     small / 2,
@@ -85,5 +86,13 @@ def scan(image, corners, *, annotate=True):
     if not annotate:
         return objects, mat
     for i, obj in enumerate(objects, 1):
-        cv2.putText(mat, str(i), (round(2 * obj.x - 70), round(310 - 2 * obj.y)), 0, 0.8, (0, 0, 0), 2)
+        cv2.putText(
+            mat,
+            str(i),
+            (round(2 * obj.x - 2 * ox - 10), round(2 * oy + 10 - 2 * obj.y)),
+            0,
+            0.8,
+            (0, 0, 0),
+            2,
+        )
     return objects, mat

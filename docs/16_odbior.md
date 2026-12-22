@@ -15,7 +15,7 @@ daje 590,82 zł, z wysyłką 605,82 zł. Nie obejmują wydruków i wszystkich dr
 | M3 | 31 śrub i 19 nakrętek. M3×10 podziel na cztery do pokrywy i po dwie na każdą szczękę. Nie doliczaj zestawu zbiorczego. |
 | Czopy | Długość czopa w CAD to 2 + 9,5 + 0,3 + 3,5 = 15,3 mm. Ze ścianą 6 mm daje 21,3 mm. Przy M3×25 sprawdź wystawanie ok. 3,7 mm za ścianę przy osadzonej nakrętce i luz do osprzętu. |
 | Platforma | Cztery otwory Ø4,5 mm względem środka w mm, (45,55), (45,−55), (−45,−55), (−20,55). Rozstaw asymetryczny. Przymierz dno przed wierceniem. |
-| M4×12 | Po odjęciu dna 3 mm zostaje 9 mm na blachę, dwie podkładki, nakrętkę i wystający gwint. Grubości blachy nie podano. Potwierdź wymiar przed montażem. |
+| M4×10 | Przy dnie 3 mm i podkładce 0,8 mm śruba wchodzi nominalnie 6,2 mm w płytę 7 mm. Sprawdź rzeczywiste wymiary, brak wystawania i prześwit pod elektroniką. |
 | Orczyki | Sprawdź wielowypusty, śruby centralne oraz wkręty w kompletach. Liczba dodatkowych wkrętów dużych orczyków zależy od ich wykonania. |
 
 Dalsza kolejność to dokument 15 (przymiarka i masy), 09 (serwa), 04 (montaż),

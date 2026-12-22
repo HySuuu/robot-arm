@@ -53,5 +53,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Studio3-Windows
-          path: dist/Studio3-*.zip
+          path: |
+            dist/Studio3-*.zip
+            dist/Studio3-*.zip.sha256
+            dist/Studio3-*.zip.json
           if-no-files-found: error

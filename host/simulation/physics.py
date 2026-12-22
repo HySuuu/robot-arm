@@ -41,6 +41,7 @@ class Brick:
         self.support = None
         self.restitution = 0.0
         self.impacts = 0
+        self.peak_force_n = 0.0
         self.released = False
         self.floor = 7.5
 
@@ -82,6 +83,8 @@ class Brick:
             x, y, z = frame.T @ (self.center - tip)
             contact = (abs(y) + abs(gap / 2 - half) <= 0.15 and abs(x) < self.size[0] / 2
                        and 1 <= z <= 7.5 and abs(frame[:, 1] @ self.axes[:, 1]) > 0.9999)
+            if contact:
+                self.peak_force_n = max(self.peak_force_n, m.mass_kg * G / 1000)
             if contact and capacity < G:
                 self.slipped = True
             elif contact:
@@ -95,6 +98,8 @@ class Brick:
             velocity = (target - self.center) / dt
             demand = (velocity - self.velocity) / dt + [0, 0, G]
             opened = gap > self.size[1] + 0.1
+            if aligned and not opened:
+                self.peak_force_n = max(self.peak_force_n, float(np.linalg.norm(demand)) * m.mass_kg / 1000)
             if aligned and not opened and np.linalg.norm(demand) <= capacity:
                 self.center = target
                 self.axes = frame @ self.relative

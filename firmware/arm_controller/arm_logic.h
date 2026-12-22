@@ -30,6 +30,8 @@ class ArmController {
   explicit ArmController(const ControllerConfig& cfg = defaultConfig())
       : cfg_(cfg),
         stopped_(false),
+        armed_(false),
+        jog_(false),
         watchdogTriggered_(false),
         gripForceHold_(false),
         gripHoldPos_(cfg.restDeg[arm_cfg::GRIP_CHANNEL]),
@@ -134,6 +136,10 @@ class ArmController {
       return false;
     }
 
+    // A service step never triggers the normal automatic trip home.
+    if ((armed_ || jog_) && static_cast<uint32_t>(nowMs - lastCmdMs_) >= cfg_.watchdogMs) {
+      freeze_();
+    }
     // Watchdog 500 ms: brak ramek -> płynny powrót do spoczynku (nieaktywny przy <S>).
     // Chwytak zachowuje bieżący stan, żeby chwilowa utrata dłoni w kadrze
     // nie upuściła trzymanego klocka.
@@ -195,6 +201,13 @@ class ArmController {
       moved = true;
     }
 
+    if (jog_) {
+      bool done = true;
+      for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
+        if (fabsf(current_[i] - target_[i]) > 1e-4f) done = false;
+      }
+      if (done) freeze_();
+    }
     return moved;
   }
 
@@ -296,7 +309,56 @@ class ArmController {
              static_cast<unsigned int>(fsrFiltered_));
   }
 
+  void freeze_() {
+    stopped_ = true;
+    armed_ = jog_ = gripForceHold_ = false;
+    for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) target_[i] = current_[i];
+  }
+
   void handlePayload_(const char* buf, uint8_t len, uint32_t nowMs, Response& resp) {
+    if (len == 1 && buf[0] == 'S') {
+      freeze_();
+      return;
+    }
+    if (len == 1 && buf[0] == 'V') {
+      setMsg_(resp, jog_ ? "JOG BUSY" : armed_ ? "JOG ARMED" :
+                    stopped_ ? "JOG STOP" : "JOG RUN");
+      return;
+    }
+    if (len == 1 && buf[0] == 'A' && stopped_ && !armed_) {
+      armed_ = true;
+      lastCmdMs_ = nowMs;
+      setMsg_(resp, "JOG ARMED");
+      return;
+    }
+    if (len == 3 && buf[0] == 'J') {
+      const uint8_t axis = static_cast<uint8_t>(buf[1] - '0');
+      const bool valid = armed_ && stopped_ && axis < arm_cfg::NUM_SERVOS &&
+          (buf[2] == '+' || buf[2] == '-') &&
+          static_cast<uint32_t>(nowMs - lastCmdMs_) < cfg_.watchdogMs;
+      if (!valid) {
+        freeze_();
+        setMsg_(resp, "ERR jog");
+        return;
+      }
+      const float goal = current_[axis] + (buf[2] == '+' ? 1.0f : -1.0f);
+      if (goal < cfg_.minDeg[axis] || goal > cfg_.maxDeg[axis]) {
+        freeze_();
+        setMsg_(resp, "ERR limit");
+        return;
+      }
+      armed_ = stopped_ = watchdogTriggered_ = false;
+      jog_ = true;
+      lastCmdMs_ = nowMs;
+      target_[axis] = goal;
+      setMsg_(resp, "JOG BUSY");
+      return;
+    }
+    if ((armed_ || jog_) && !(len == 1 && buf[0] == 'P')) {
+      freeze_();
+      setMsg_(resp, "ERR service");
+      return;
+    }
     if (len == 1) {
       const char cmd = buf[0];
       if (cmd == 'H') {
@@ -304,14 +366,6 @@ class ArmController {
           lastCmdMs_ = nowMs;
           watchdogTriggered_ = false;
           commandHome_(true);
-        }
-        return;
-      }
-      if (cmd == 'S') {
-        stopped_ = true;
-        gripForceHold_ = false;
-        for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
-          target_[i] = current_[i];
         }
         return;
       }
@@ -412,6 +466,8 @@ class ArmController {
   float current_[arm_cfg::NUM_SERVOS];
   float target_[arm_cfg::NUM_SERVOS];
   bool stopped_;
+  bool armed_;
+  bool jog_;
   bool watchdogTriggered_;
   bool gripForceHold_;
   float gripHoldPos_;
