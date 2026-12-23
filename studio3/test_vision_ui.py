@@ -230,12 +230,15 @@ def test_jenga_evidence(window, monkeypatch):
     d.mode.setCurrentIndex(1)
     d.platform_demo()
     d.camera = still()
-    d.stamp = monotonic()
+    stamp = monotonic() - 0.5
+    d.stamp = stamp
     monkeypatch.setattr(QInputDialog, "getItem", lambda *_: ("1", True))
     monkeypatch.setattr(QInputDialog, "getInt", lambda *_: (2, True))
 
     def frame(image):
-        d.camera.latest = (monotonic(), image)
+        nonlocal stamp
+        stamp += 0.05
+        d.camera.latest = (stamp, image)
         d.session.poll()
 
     try:

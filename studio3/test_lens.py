@@ -298,9 +298,13 @@ def test_device_identity(tmp_path, monkeypatch):
     node = tmp_path / "v4l" / "video2"
     node.mkdir(parents=True)
     (node / "name").write_text("Kamera\n")
-    (node / "device").symlink_to(usb / "iface")
-    assert device.linux(2, tmp_path / "v4l") == Device("usb:046d:0825:A1", "Kamera")
-    assert device.linux(5, tmp_path / "v4l") == Device()
+    try:
+        (node / "device").symlink_to(usb / "iface")
+    except OSError:
+        pass  # Windows bez uprawnień do dowiązań symbolicznych
+    else:
+        assert device.linux(2, tmp_path / "v4l") == Device("usb:046d:0825:A1", "Kamera")
+        assert device.linux(5, tmp_path / "v4l") == Device()
     one = '{"DeviceID":"USB\\\\VID_1","Name":"Kamera ą"}'
     assert device.windows(one) == Device("USB\\VID_1", "Kamera ą")
     assert device.windows(f"[{one},{one}]") == Device() == device.windows("")

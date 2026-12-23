@@ -188,7 +188,11 @@ class VisionSession:
 
     @property
     def fresh(self):
-        return self.camera is not None and monotonic() - self.stamp <= FRESH_S
+        return (
+            self.camera is not None
+            and not self.camera.frozen
+            and monotonic() - self.stamp < FRESH_S
+        )
 
     @property
     def current(self):

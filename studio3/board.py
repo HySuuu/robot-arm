@@ -14,6 +14,7 @@ class Board(QLabel):
         super().__init__("Wybierz kamerę, zdjęcie albo demonstrację.")
         self.owner = parent
         self.setAlignment(Qt.AlignCenter)
+        self.setWordWrap(True)
         self.setMinimumSize(310, 380)
         self.setSizePolicy(self.sizePolicy().Policy.Ignored, self.sizePolicy().Policy.Ignored)
         self.setStyleSheet("background:#0d1722;color:#bceae5;border-radius:6px")

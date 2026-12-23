@@ -124,7 +124,7 @@ app = QApplication([]); app.setStyle("Fusion")
 w = Studio(QSettings(sys.argv[1], QSettings.IniFormat)); w.show(); w.enter(); app.processEvents()
 g = w.geometry()
 d = w.findChild(QDockWidget, "Osie")
-print("STAN", g.x(), g.y(), g.width(), g.height(), w.dockWidgetArea(d).value, len(app.screens()))
+print("STAN", g.x(), g.y(), g.width(), g.height(), w.dockWidgetArea(d).value, len(app.screens()), flush=True)
 if len(sys.argv) > 2:
     w.setGeometry(*map(int, sys.argv[2:6]))
     w.addDockWidget(Qt.DockWidgetArea(int(sys.argv[6])), d)

@@ -427,7 +427,7 @@ class Editor(Dialog):
         self.form_box = QVBoxLayout()
         box.addLayout(self.form_box)
         box.addStretch()
-        self.remove_button = button(box, "Usuń zaznaczone   /   Delete", self.remove)
+        self.remove_button = button(box, "Usuń   /   Delete", self.remove)
         self.tabs.addTab(page, "Blok")
 
     def build_function(self):
