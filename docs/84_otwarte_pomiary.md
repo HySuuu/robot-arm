@@ -6,7 +6,7 @@
 
 | Pomiar | Przyrząd | Arkusz lub polecenie | Od czego zależy wynik | Etapy |
 | --- | --- | --- | --- | --- |
-| Etykieta zasilacza | zdjęcie telefonem | wrzuć do projektu | schemat i odbiór zasilania | 253 |
+| Etykieta zasilacza | zdjęcie telefonem | [elektronika](05_elektronika.md) | schemat i odbiór zasilania | 253 |
 | GitHub Actions i paczka EXE | komputer z Windows | [wydanie](37_wydanie.md) | wydanie programu | 252, 454–456, 459, 496, 514 |
 | Kamera w Windows, FPS i opóźnienie | kamera, telefon | [kamera](52_kamera.md), [gesty](75_gesty.md) | sterowanie dłonią i wizja | 293, 296, 298, 485 |
 | Kalibracja kamery i trzy wysokości | plansza ChArUco, suwmiarka | [arkusz](pomiar_wysokosci.csv) | położenie klocków | 282, 405, 409, 411 |

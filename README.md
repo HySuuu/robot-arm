@@ -50,6 +50,7 @@ Kolejność pracy: [kompletacja](docs/16_odbior.md) → [druk](docs/03_druk.md) 
 | Poznać okna i skróty Studio | [Obsługa Studio 3](docs/81_obsluga_studio.md) |
 | Znaleźć przyczynę awarii | [Bezpieczeństwo i awarie](docs/82_bezpieczenstwo.md) |
 | Sprawdzić gotowość projektu | [Raport końcowy](docs/77_raport_koncowy.md) |
+| Zobaczyć, co zostało do zrobienia | [TODO](TODO.md) |
 
 ## Jak to działa
 

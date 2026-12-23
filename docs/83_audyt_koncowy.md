@@ -11,7 +11,7 @@ Porównano instrukcje, kosztorys R7, STL, konfigurację, firmware i program. **N
 | Wsporniki sprężyn | obrotnica nie ma czterech otworów, choć wsporniki mają | Jenalek wybrał [wiercenie po druku](04_montaz.md) |
 | Kolejność montażu | po założeniu serwa barku nie ma dostępu do śruby serwa podstawy, a po obrotnicy do śrub wsporników | poprawiona kolejność |
 | Rysunki montażu | starsza rewizja i części, których już nie ma | 15 nowych rysunków z bieżących STL |
-| Śruby | brak M3×16, M3×18, M4×20 stożkowych i M3 chwytaka adaptacyjnego | dopisane [do potwierdzenia](02_bom.md), R7 bez zmian |
+| Śruby | brak M3×16, M3×18, M4×20 stożkowych i M3 chwytaka adaptacyjnego | dopisane do [drobnych](02_bom.md) i do arkusza Drobne w kosztorysie |
 | Druk | ramię i przedramię nie mieszczą się na stole 220 × 220 mm bez obrotu, dwie części wymagają podpór | dopisane |
 | Długości przewodów | za krótkie dla nadgarstka, obrotu i chwytaka | policzone z modelu, schemat zmieniony |
 | Szybkozłącze | luz na wysokość tylko 0,05 mm, na boki 0,6 mm na stronę | próba pasowania po druku |

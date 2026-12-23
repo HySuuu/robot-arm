@@ -1,5 +1,11 @@
 # Historia zmian
 
+## Drobne części w kosztorysie i lista TODO
+
+[TODO.md](TODO.md) zawiera to, co zostało do zrobienia przed montażem, przy elektronice i po złożeniu ramienia.
+
+Plik [Botland_R7.xlsx](docs/Botland_R7.xlsx) ma drugi arkusz Drobne ze śrubami i osprzętem, razem z M3×16, M3×18 i stożkowymi M4×20, których wcześniej brakowało. Ceny są do wpisania. Arkusz Botland i jego suma 676,70 zł się nie zmieniły.
+
 ## Dokumentacja końcowa • etapy 501–520
 
 Powstała [instrukcja techniczna w PDF](docs/instrukcja_techniczna.pdf) z rozdziałów o częściach, druku, montażu, elektronice, instalacji, pierwszym uruchomieniu, kalibracji, obsłudze i awariach. Montaż ma 15 rysunków tworzonych z bieżących STL przez `python -m tools.assembly_pictures`, a obsługa Studio zrzuty z działającego programu. `python -m tools.check_prints` sprawdza, czy części mieszczą się na stole drukarki, a `python -m tools.wire_lengths` liczy długości przewodów. [Audyt](docs/83_audyt_koncowy.md) zawiera listę niezgodności.

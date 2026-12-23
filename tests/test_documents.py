@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 import shutil
+import zipfile
 
 import numpy as np
 import pytest
@@ -9,7 +10,7 @@ import yaml
 from host.config import load_config
 from host.simulation.assembly import mesh
 from host.simulation.loads import springs
-from tools.check_documents import ROOT, check, purchases
+from tools.check_documents import ROOT, check, purchases, small_parts
 from tools.load_budget import main, power_report
 
 
@@ -60,10 +61,27 @@ def test_mismatch_is_reported(copy, name, old, new):
     assert any(issue.startswith((name, "docs/schemat")) for issue in check(copy))
 
 
-def test_changed_workbook_is_reported(copy):
-    with (copy / "docs/Botland_R7.xlsx").open("ab") as stream:
-        stream.write(b"\0")
+def edit_sheet(path, number, old, new):
+    with zipfile.ZipFile(path) as z:
+        parts = {name: z.read(name) for name in z.namelist()}
+    name = f"xl/worksheets/sheet{number}.xml"
+    assert parts[name].count(old) == 1
+    parts[name] = parts[name].replace(old, new)
+    with zipfile.ZipFile(path, "w") as z:
+        for part, data in parts.items():
+            z.writestr(part, data)
+
+
+def test_changed_purchase_is_reported(copy):
+    price = b'<x:c r="D3" s="14" t="n"><x:v>99.9</x:v>'
+    edit_sheet(copy / "docs/Botland_R7.xlsx", 1, price, price.replace(b"99.9", b"89.9"))
     assert any("Botland_R7" in issue for issue in check(copy))
+
+
+def test_small_part_price_can_be_filled(copy):
+    empty = b'<x:c r="C4" s="22" />'
+    edit_sheet(copy / "docs/Botland_R7.xlsx", 2, empty, b'<x:c r="C4" s="22" t="n"><x:v>0.5</x:v></x:c>')
+    assert list(check(copy)) == []
 
 
 def test_power_limit_is_weakest_element():
@@ -132,3 +150,14 @@ def test_startup_document_matches_configuration():
     places = [sketch.index(part) for part in order]
     assert places == sorted(places)
     assert "delay(" not in sketch  # serwa włącza po kolei arm_logic.h, dopiero po <R>
+
+
+def test_small_parts_must_match_spreadsheet(copy):
+    parts = dict(small_parts(ROOT / "docs/Botland_R7.xlsx"))
+    assert parts["Śruba M3×18 + nakrętka"] == "1"
+    assert parts["Śruba stożkowa M4×20 + nakrętka"] == "4"
+    bom = copy / "docs/02_bom.md"
+    bom.write_text(
+        bom.read_text(encoding="utf-8").replace("| Śruba M3×6 | 4 |", "| Śruba M3×6 | 5 |"), encoding="utf-8"
+    )
+    assert any("Drobne" in issue for issue in check(copy))

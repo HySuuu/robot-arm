@@ -20,34 +20,32 @@ Zakupy według [kosztorysu R7](07_kosztorys.md) z 20.12.2026, źródło [Botland
 | | **Razem brutto bez dostawy** | | | **676,70 zł** |
 
 ## Do dokupienia (drobne)
+
+Te same pozycje są w arkuszu Drobne pliku [Botland_R7.xlsx](Botland_R7.xlsx). Ceny trzeba tam wpisać, bo zależą od sklepu i wielkości opakowania.
+
 | Element | Ilość | Uwagi |
 | --- | --- | --- |
-| Łożysko 608-2RS 8×22×7 | 1 | bark, poza R7 |
-| Kabel micro-USB z transmisją danych | 1 | do Maker Uno |
 | Śruba M3×25 + nakrętka | 3 | czopy przegubów |
-| Śruba M3×12 + nakrętka | 16 | uszy serw |
-| Śruba M3×10 | 4 | szczęki do listew (wkręcane w plastik) |
-| Śruba M3×10 | 4 | pokrywa do skrzynki |
+| Śruba M3×18 + nakrętka | 1 | pokrętło szybkozłącza |
+| Śruba M3×16 + podkładka i nakrętka | 1 | adapter Jengi do bazy chwytaka |
+| Śruba M3×12 + nakrętka | 16 | uszy dużych serw |
+| Śruba M3×10 | 8 | 4 pokrywa do skrzynki, 4 szczęki do listew |
 | Śruba M3×6 | 4 | Maker Uno do dystansów |
+| Śruba stożkowa M4×20 + nakrętka | 4 | wsporniki sprężyn, [otwory do wywiercenia](04_montaz.md) |
 | Śruba M4×10 + podkładka M4 | 4 | skrzynka do platformy |
+| Śruba M3 + nakrętka, długość do ustalenia | 3 | chwytak adaptacyjny, opcja |
+| Łożysko 608-2RS 8×22×7 | 1 | bark |
+| Kabel micro-USB z transmisją danych | 1 | do Maker Uno |
 | Żywica epoksydowa 2-składnikowa | 1 | orczyki dużych serw |
 | Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe | ok. 2,5 m | przedłużki serw (kanały 2–5), [długości](05_elektronika.md) |
 | Przewody zasilania serw (czerwony, czarny) | wg trasy | przekrój dobrać do zabezpieczenia i zacisków, [zasilanie](05_elektronika.md) |
 | Wkładki bezpiecznikowe 5 × 20 mm | wg doboru | wartość wymaga decyzji, [zasilanie](05_elektronika.md) |
-| Rezystor 10 kΩ | 1 | dzielnik FSR, A0; drugi czujnik z R7 nie ma przypisanego wejścia |
-| Platforma: płyta 340 × 340 × 7 mm, 4 gwinty M4 | 1 | stal, bez profili |
-| Opaski zaciskowe, guma/taśma antypoślizgowa | – | przewody, szczęki |
+| Rezystor 10 kΩ | 1 | dzielnik FSR, A0 |
+| Opaski zaciskowe, guma/taśma antypoślizgowa | wg potrzeb | przewody, szczęki |
 
-## Brakujące w projekcie, do potwierdzenia
+Długości śrub M3×16, M3×18 i M4×20 policzono z modelu. Przed zakupem sprawdź je na wydrukach. Śruby chwytaka adaptacyjnego kup dopiero po pomiarze jego części.
 
-Te otwory są w plikach STL, ale śrub do nich nie było w żadnym zestawieniu. Długości policzono z modelu, dlatego przed zakupem sprawdź je na wydrukach. Lista nie zmienia kosztorysu R7.
-
-| Element | Ilość | Miejsce |
-| --- | --- | --- |
-| Śruba M3×16 + podkładka i nakrętka | 1 | adapter Jengi do bazy chwytaka |
-| Śruba M3×18 + nakrętka | 1 | pokrętło szybkozłącza |
-| Śruba stożkowa M4×20 + nakrętka | 4 | wsporniki sprężyn, [otwory do wywiercenia](04_montaz.md) |
-| Śruby M3 z nakrętkami | 3 | osie palca i stopek chwytaka adaptacyjnego, opcja |
+Osobno kup lub zamów płytę 340 × 340 × 7 mm z 4 gwintami M4, stal, bez profili.
 
 ## Części drukowane
 | Plik | Ilość |

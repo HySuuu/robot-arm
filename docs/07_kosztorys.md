@@ -1,6 +1,6 @@
 # Kosztorys R7
 
-Źródłem jest niezmieniony arkusz [Botland_R7.xlsx](Botland_R7.xlsx), stan na 20.12.2026. Tabela poniżej jest jego kopią do czytania w repozytorium. Zgodność ilości, cen i sumy sprawdza `python -m tools.check_documents`.
+Źródłem jest arkusz Botland w pliku [Botland_R7.xlsx](Botland_R7.xlsx), stan na 20.12.2026. Tabela poniżej jest jego kopią do czytania w repozytorium. Zgodność ilości, cen i sumy sprawdza `python -m tools.check_documents`.
 
 | Pozycja | Ilość | Cena jedn. | Razem | Sklep |
 | --- | --- | --- | --- | --- |
@@ -16,9 +16,13 @@
 | Kradex Z2A W, wentylowana 178 × 147 × 90 mm | 1 | 19,90 zł | 19,90 zł | [Botland](https://botland.com.pl/obudowy/11212-obudowa-plastikowa-kradex-z2a-w-178x147x90mm-wentylowana-czarna-5905275010103.html) |
 | **Razem brutto bez dostawy** | | | **676,70 zł** | |
 
+## Drobne części
+
+Śruby, łożysko, przewody i pozostałe drobne części są w arkuszu Drobne tego samego pliku, dodanym 23.12.2026. **Nie mają jeszcze cen**, więc suma 676,70 zł ich nie obejmuje. Po wpisaniu ceny arkusz sam doliczy pozycję. Ilości powtarza [BOM](02_bom.md).
+
 ## Poza arkuszem
 
-- Łożysko 608-2RS do barku, elementy pary sprężyn i drobne części z [BOM](02_bom.md) nie mają pozycji w R7. R7 nie zawiera też płyty podstawy ani wydruków.
+- Sprężyny, pręty, płyta podstawy i wydruki nie mają pozycji w kosztorysie.
 - Przewody, wkładki bezpiecznikowe i złączki posiada lub weryfikuje wykonawca. Ich parametry nie są tu zakładane.
 
 Wcześniejszy kosztorys z 19.12.2026 (590,82 zł, z wysyłką 605,82 zł) jest historyczny. R7 zmienia zasilacz i wyłącznik, dodaje drugi czujnik nacisku, gniazda bezpiecznikowe i obudowę.
