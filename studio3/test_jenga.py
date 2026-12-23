@@ -5,7 +5,7 @@ import pytest
 from host.config import load_config
 from host.simulation.physics import Material
 
-from .jenga import build, orders
+from .jenga import build, capacity, orders
 
 
 def test_orders():
@@ -42,4 +42,4 @@ def test_cancel_and_count():
     with pytest.raises(InterruptedError):
         build(load_config(), cancel=lambda: True)
     with pytest.raises(ValueError):
-        build(load_config(), 10)
+        build(load_config(), capacity(load_config()) + 1)

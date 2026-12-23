@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 import numpy as np
 
+from host.build_info import read
 from host.config import load_config
 from host.ik import forward_kinematics_from_servos
 from host.simulation.assembly import draw_model
@@ -63,7 +64,7 @@ class Studio:
         self.draw()
 
     def _build_window(self, root):
-        root.title("Robot Arm   /   Studio")
+        root.title(f"Robot Arm   /   Studio   /   {read().short}")
         header = ttk.Frame(root, padding=(12, 6))
         header.pack(fill="x")
         ttk.Label(header, text="ROBOT ARM   /   STUDIO", style="Heading.TLabel").pack(side="left")
@@ -321,9 +322,9 @@ class Studio:
         if self.moments is not None:
             pose = forward_kinematics_from_servos(vals[:6], self.cfg.kinematics)
             a = pose.theta1_deg
-            raw, net = shoulder_load(self.moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg))
+            raw, net = shoulder_load(self.moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg), self.cfg.springs)
             self.load_info.set(
-                f"Bark   {net:+.2f} kgf·cm   •   bez sprężyn {raw:+.2f}   |   model Jenga 18 g, 65%"
+                f"Bark   {net:+.2f} kgf·cm   •   bez sprężyn {raw:+.2f}   |   model Jenga 18 g, masa z ustawień druku"
             )
         mode = "LIVE" if self.live.session else "OFFLINE"
         self.summary.set(

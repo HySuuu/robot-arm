@@ -13,6 +13,7 @@ class Session:
         self.halt = Event()
         self.commands = SimpleQueue()
         self.latest = None
+        self.latency = None
         self.gestures = False
         self.waypoints = SimpleQueue()
         self.error = None

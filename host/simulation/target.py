@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from host.ik import solve_tip_2d
+from host.ik import solve_tcp
+from host.ik.analysis import explain
 from host.simulation.assembly import assembly, risks
 from host.simulation.collision import checkpoints
 from host.simulation.scene import geometry
@@ -27,12 +28,11 @@ def target_plan(cfg, start, xyz, pitch):
     x, y, z = xyz
     if not all(map(math.isfinite, (*xyz, pitch))) or x < 0 or z < 0 or not -90 <= pitch <= 90:
         raise ValueError("Wymagane X i Z ≥ 0 oraz pochylenie od −90 do 90°.")
-    r = math.hypot(x, y)
-    ik = solve_tip_2d(r, z, desired_pitch_deg=pitch, cfg=cfg)
+    base, ik = solve_tcp(xyz, pitch_deg=pitch, roll_deg=start[4], cfg=cfg)
     if not ik.reachable or not ik.within_limits:
-        raise ValueError("Cel poza zasięgiem lub limitami serw.")
+        raise explain(xyz, pitch=pitch, roll=start[4], cfg=cfg) or ValueError("Cel poza limitami serw.")
     end = [
-        90 + math.degrees(math.atan2(y, x)),
+        base,
         ik.servo_shoulder_deg,
         ik.servo_elbow_deg,
         ik.servo_wrist_deg,

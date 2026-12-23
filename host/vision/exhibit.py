@@ -3,8 +3,10 @@
 import cv2
 import numpy as np
 
+from host.config import BLOCK
 from host.motion.mapping import fingers_up
 from host.simulation.tower import Block
+from host.stand import MAT, SIDE
 
 
 def classify(points):
@@ -44,13 +46,14 @@ class Gate:
 
 
 def rectify(image, corners, *, wide=False):
-    """Narożniki LT, RT, RB, LB. Pole X=30..270, Y=150..-150 mm."""
+    """Narożniki LT, RT, RB, LB. Pole X=180..420, Y=150..-150 mm na blacie."""
     src = np.asarray(corners, np.float32)
     if (
         src.shape != (4, 2)
         or not np.isfinite(src).all()
-        or (src < 0).any()
-        or (src > image.shape[1::-1]).any()
+        # Przy mapie ze znaczników mata wystaje poza pole kamery, a rogi są wyliczone.
+        or not wide
+        and ((src < 0).any() or (src > image.shape[1::-1]).any())
         or not cv2.isContourConvex(src)
         or cv2.contourArea(src, oriented=True) < 2500
     ):
@@ -60,9 +63,9 @@ def rectify(image, corners, *, wide=False):
         from .platform import RADIUS
 
         n = RADIUS * 2
-        dst += (60, n - 300)
+        dst += (2 * MAT[0], n - 300)
         mat = cv2.warpPerspective(image, cv2.getPerspectiveTransform(src, dst), (n, 2 * n))
-        mat[n - 150 : n + 151, :150] = 30  # enclosure and switch
+        mat[n - SIDE : n + SIDE + 1, :SIDE] = 30  # płyta, obudowa i wyłącznik
         for y in (40, 2 * n - 40):
             cv2.rectangle(mat, (n - 70, y - 30), (n - 10, y + 30), (30, 30, 30), -1)
     else:
@@ -70,22 +73,22 @@ def rectify(image, corners, *, wide=False):
     return mat
 
 
-def detect(image, corners, *, annotate=True, wide=False):
+def detect(image, corners, *, annotate=True, wide=False, size=BLOCK):
     mat = rectify(image, corners, wide=wide)
-    ox, oy = (0, mat.shape[0] / 4) if wide else (30, 150)
+    ox, oy = (0, mat.shape[0] / 4) if wide else MAT
     gray = cv2.cvtColor(mat, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     blocks = []
     for contour in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
         (x, y), (w, h), angle = cv2.minAreaRect(contour)
         small, large = sorted([w, h])
-        if not (42 <= small <= 58 and 138 <= large <= 162 and cv2.contourArea(contour) > 0.88 * w * h):
+        if not (abs(small - 2 * size.width_mm) <= 8 and abs(large - 2 * size.length_mm) <= 12 and cv2.contourArea(contour) > 0.88 * w * h):
             continue
         box = cv2.boxPoints(((x, y), (w, h), angle))
         if box.min() < 1 or box[:, 0].max() > mat.shape[1] - 2 or box[:, 1].max() > mat.shape[0] - 2:
             continue
         yaw = (-(angle if w >= h else angle + 90)) % 180
-        blocks.append(Block(ox + x / 2, oy - y / 2, yaw))
+        blocks.append(Block(ox + x / 2, oy - y / 2, yaw, size=size))
     blocks.sort(key=lambda b: (b.y, b.x))
     if not annotate:
         return blocks, mat

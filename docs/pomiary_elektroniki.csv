@@ -1,0 +1,26 @@
+﻿pomiar;punkt;wartosc;minimum;maksimum;zrodlo_limitu;uwagi
+model;serwo K0;;;;;przepisz model i rewizję z etykiety, oczekiwane MG946R
+model;serwo K1;;;;;przepisz model i rewizję z etykiety, oczekiwane LF-20MG
+model;serwo K2;;;;;przepisz model i rewizję z etykiety, oczekiwane LF-20MG
+model;serwo K3;;;;;przepisz model i rewizję z etykiety, oczekiwane MG946R
+model;serwo K4;;;;;przepisz model i rewizję z etykiety, oczekiwane MG-90S
+model;serwo K5;;;;;przepisz model i rewizję z etykiety, oczekiwane MG-90S
+model;zasilacz;;;;;przepisz całą etykietę, bez otwierania osłony zacisków
+napięcie;zacisk V+ Motorino, spoczynek [V];;4,8;6;karta Joy-IT;
+napięcie;zacisk V+ Motorino, wszystkie serwa w ruchu [V];;4,8;6;karta Joy-IT;najmniejsza wartość
+napięcie;wtyk serwa K0, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+napięcie;wtyk serwa K1, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+napięcie;wtyk serwa K2, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+napięcie;wtyk serwa K3, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+napięcie;wtyk serwa K4, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+napięcie;wtyk serwa K5, w ruchu [V];;4,8;;;najmniejsza wartość, limit górny z karty serwa
+prąd;szczyt rozruchu [A];;;6;zacisk Motorino, karta Joy-IT;sonda lub bocznik i zapis co najmniej 1000 próbek/s
+temperatura;serwo K0 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;serwo K1 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;serwo K2 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;serwo K3 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;serwo K4 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;serwo K5 [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;zacisk Motorino [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;wyłącznik [°C];;;;;po 10 min cyklu, wpisz limit z karty
+temperatura;zasilacz, obudowa [°C];;;;;po 10 min cyklu, wpisz limit z karty

@@ -1,19 +1,18 @@
-// R2 • mm • oś obrotu (0,0), przód +X. Do eksportu płyty wybierz bare.
+// RA-P02 • R2 • mm • oś obrotu (0,0) w środku płyty, przód +X, blat Z = 0. Do eksportu płyty wybierz bare.
 bare = true;
-r = 365;
-back = 80;
+side = 340;
+thick = 7;
 holes = [[45,55],[45,-55],[-45,-55],[-20,55]];
 module plate(){
     difference(){
-        translate([-back,-r,-7]) cube([back+r,2*r,7]);
+        translate([-side/2,-side/2,0]) cube([side,side,thick]);
         // 4x M4x0.7-6H THRU. Pilot representation only.
-        for(p=holes) translate([p.x,p.y,-8]) cylinder(d=3.3,h=9,$fn=48);
+        for(p=holes) translate([p.x,p.y,-1]) cylinder(d=3.3,h=thick+2,$fn=48);
     }
 }
 color("silver") plate();
 if (!bare) {
-    for(m=[[-back+20,r-20,"#ffeb00"],[r-20,r-20,"#e600c8"],
-           [r-20,20-r,"#00ebeb"],[20-back,20-r,"#ff8200"]])
+    for(m=[[-60,345,"#ffeb00"],[345,345,"#e600c8"],[345,-345,"#00ebeb"],[-60,-345,"#ff8200"]])
         color(m[2]) translate([m.x-12,m.y-12,0]) cube([24,24,0.08]);
-    %translate([-70,-70,0]) cube([140,140,52]);
+    %translate([-70,-70,thick]) cube([140,140,52]);
 }

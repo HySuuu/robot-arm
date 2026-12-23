@@ -6,22 +6,24 @@ import math
 
 import numpy as np
 
+from host import stand
+from host.config.tools import JENGA
 from host.ik import forward_kinematics_from_servos
 from host.simulation.loads import budget, springs
 from host.simulation.scene import geometry
-from host.vision.platform import HEIGHT, LEFT, TOP, WIDTH
+from host.simulation.wires import SLACK
+from host.vision.platform import LEFT, WIDTH
 
 from .planner import Planner
 
 AXES = ("Bark", "Łokieć", "Nadgarstek")
 EDGES = ("Tył", "Przód", "Prawa", "Lewa")
-PLATE = WIDTH * HEIGHT * 7 * 0.00785
 
 
 @dataclass(frozen=True)
 class Settings:
     payload: float = 18
-    plate: float = round(PLATE, 1)
+    plate: float = round(stand.MASS_G, 1)
     base: float = 400
     limits: tuple = (10.0, 10.0, 5.0)
     z: float = 7.5
@@ -35,20 +37,20 @@ class Settings:
                 for v in (self.payload, self.plate, self.base, *self.limits, self.z, self.inset)
             )
             or min(self.plate, *self.limits) <= 0
-            or self.inset * 2 >= min(WIDTH, HEIGHT)
+            or self.inset * 2 >= stand.SIDE
         ):
             raise ValueError("Niepoprawne parametry statyki")
 
 
-@lru_cache(maxsize=1)
-def distribution():
-    rows = budget(masses={"klocek": 0})[0]
+@lru_cache(maxsize=8)
+def distribution(tool=JENGA):
+    rows = budget(masses={"klocek": 0}, tool=tool)[0]
     return np.array(list(rows.values())).T
 
 
 def distances(point, inset):
     x, y = point[:2]
-    return np.array([x - LEFT, LEFT + WIDTH - x, y - (TOP - HEIGHT), TOP - y]) - inset
+    return np.array([stand.HALF + x, stand.HALF - x, stand.HALF + y, stand.HALF - y]) - inset
 
 
 def interval(offset, slope, limits, edges, arms):
@@ -77,7 +79,7 @@ def analyze(cfg, q, s):
     directions[:, 2] = np.sin(angles)
     _, shoulder, elbow, wrist, tip = geometry(q, cfg)[0]
     origins = np.array([shoulder, elbow, wrist])
-    masses, x, groups = distribution()
+    masses, x, groups = distribution(cfg.tool)
     g = groups.astype(int)
     local = x - np.array([0, k.l1_mm, k.l1_mm + k.l2_mm])[g]
     centers = origins[g] + directions[g] * local[:, None]
@@ -85,12 +87,12 @@ def analyze(cfg, q, s):
     empty = np.array(
         [np.sum(masses[g >= i] * ((centers[g >= i] - o) @ radial)) / 10000 for i, o in enumerate(origins)]
     )
-    empty[0] -= springs(pose.theta1_deg)[1]
+    empty[0] -= springs(pose.theta1_deg, cfg.springs)[1]
     slope = (load - origins) @ radial / 10000
     torque = empty + s.payload * slope
     limits = np.asarray(s.limits)
     ratio = np.abs(torque) / limits
-    fixed = s.base * np.array([0, 0, 55.0]) + s.plate * np.array([LEFT + WIDTH / 2, TOP - HEIGHT / 2, -3.5])
+    fixed = s.base * np.array([0, 0, stand.THICK + 55.0]) + s.plate * stand.BOX[0]
     mass = float(masses.sum() + s.base + s.plate)
     moment = masses @ centers + fixed
     center = (moment + s.payload * load) / (mass + s.payload)
@@ -113,8 +115,28 @@ def analyze(cfg, q, s):
     )
 
 
+def capacity(row):
+    """Szacowany limit ładunku [g] z modelu momentów i podparcia. 0 bez rozwiązania lub poza progami.
+
+    To wynik modelu dla przykładowych progów, a nie udźwig dopuszczalny.
+    """
+    span = row.get("interval_g")
+    if not span or span[0] > 0:
+        return 0.0
+    return math.inf if span[1] is None else span[1]
+
+
+def levels(rows):
+    """Podsumowanie mapy: liczba pól z limitem i jego rozkład w gramach."""
+    found = np.array([v for v in map(capacity, rows) if 0 < v < math.inf])
+    if not len(found):
+        return None
+    low, middle, high = np.percentile(found, [5, 50, 95])
+    return dict(count=len(found), p5=float(low), median=float(middle), p95=float(high))
+
+
 def grid(cfg, objects, s, cancel=lambda: False):
-    planner = Planner(cfg, objects, margin=0, cancelled=cancel, tooling=True)
+    planner = Planner(cfg, objects, margin=0, cancelled=cancel, tooling=True, slack=SLACK)
     planner.width = 25 if s.payload else None
     for x in range(0, LEFT + WIDTH + 1, 25):
         for y in range(-350, 351, 25):
@@ -123,11 +145,13 @@ def grid(cfg, objects, s, cancel=lambda: False):
             row = dict(x=x, y=y, state="IK")
             try:
                 q = planner.ik([x, y, s.z], width=25)
-            except ValueError:
+            except ValueError as exc:
+                row["reason"] = str(exc)
                 yield row
                 continue
             if not planner.check(q):
                 row["state"] = "kolizja"
+                row["reason"] = " / ".join(planner.hit)
             else:
                 row.update(analyze(cfg, q, s))
             yield row

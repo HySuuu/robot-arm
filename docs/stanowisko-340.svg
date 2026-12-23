@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="840" viewBox="0 0 1000 840">
+<rect width="1000" height="840" fill="#101e30"/>
+<g fill="#f3f8ff" font-family="DejaVu Sans, sans-serif">
+<text x="60" y="50" font-size="28" font-weight="bold">Stanowisko R2</text>
+<text x="940" y="50" text-anchor="end" fill="#9fb4ca" font-size="18">WIDOK Z GÓRY   /   mm</text>
+<rect x="135" y="155" width="730" height="445" fill="#16293c" stroke="#5c7690" stroke-dasharray="6 6"/>
+<path d="M132.8 520A367.2 367.2 0 0 1 867.2 520Z" fill="#175856" stroke="#59e5c4" stroke-width="2" stroke-dasharray="7 5"/>
+<rect x="350" y="100" width="300" height="240" fill="none" stroke="#f0d9a8" stroke-width="2" stroke-dasharray="10 5"/>
+<rect x="330" y="350" width="340" height="340" fill="#8fa3b5" stroke="#e8f1f8" stroke-width="2"/>
+<rect x="430" y="450" width="140" height="140" fill="#101e30" stroke="#deedff"/>
+<circle cx="445" cy="475" r="3" fill="#bed3e4"/>
+<circle cx="555" cy="475" r="3" fill="#bed3e4"/>
+<circle cx="555" cy="565" r="3" fill="#bed3e4"/>
+<circle cx="445" cy="540" r="3" fill="#bed3e4"/>
+<circle cx="500" cy="520" r="10" fill="none" stroke="white"/><circle cx="500" cy="520" r="3"/>
+<rect x="143" y="568" width="24" height="24" fill="#ffeb00"/>
+<rect x="143" y="163" width="24" height="24" fill="#e600c8"/>
+<rect x="833" y="163" width="24" height="24" fill="#00ebeb"/>
+<rect x="833" y="568" width="24" height="24" fill="#ff8200"/>
+<rect x="347.5" y="297.5" width="75" height="25" fill="#eac488" stroke="#101e30"/>
+<rect x="347.5" y="272.5" width="75" height="25" fill="#eac488" stroke="#101e30"/>
+<rect x="347.5" y="247.5" width="75" height="25" fill="#eac488" stroke="#101e30"/>
+<g font-size="16" text-anchor="middle">
+<text x="500" y="570" >Oś ramienia</text>
+<text x="500" y="645" fill="#101e30" font-weight="bold">Płyta 340 × 340 × 7</text>
+<text x="500" y="380" fill="#101e30">340</text>
+<text x="500" y="135" fill="#f0d9a8">Mata 240 × 300</text>
+<text x="455" y="290" >Wieża</text>
+<text x="765" y="460" fill="#9affdf">R ≈ 367 mm</text>
+<text x="755" y="588" fill="#9fb4ca">Pole kamery</text>
+</g>
+<text x="60" y="745" font-size="18">Blat stołu ma Z = 0, wierzch płyty Z = 7 mm. +X jest u góry, +Y po lewej.</text>
+<text x="60" y="775" font-size="16" fill="#afc7dc">Kwadraty 24 × 24 mm na blacie, środki X = −60 i 345 mm, Y = ±345 mm od osi ramienia.</text>
+<text x="60" y="803" font-size="16" fill="#afc7dc">Granica zasięgu dla pionowego chwytu na Z = 7,5 mm, bez kolizji i drogi przenoszenia.</text>
+</g></svg>

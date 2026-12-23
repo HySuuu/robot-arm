@@ -1,0 +1,13 @@
+# Wzór do wypełnienia. Zważ i zmierz każdy klocek, a potem układaj je w podajniku w tej kolejności.
+# Pominięte pole ma wartość z sekcji block w host/config.yaml. com_mm to środek masy względem środka
+# klocka: wzdłuż i w poprzek. Bez pomiaru zostaw [0, 0].
+blocks:
+  - {id: 1, mass_g: 18.0, length_mm: 75.0, width_mm: 25.0, height_mm: 15.0, com_mm: [0, 0]}
+  - {id: 2}
+  - {id: 3}
+  - {id: 4}
+  - {id: 5}
+  - {id: 6}
+  - {id: 7}
+  - {id: 8}
+  - {id: 9}

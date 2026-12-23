@@ -93,7 +93,7 @@ class MatPanel:
                 self.info.set(f"{exc} Kliknij Od nowa.")
 
     def analyze(self):
-        self.blocks, view = detect(self.image, self.corners)
+        self.blocks, view = detect(self.image, self.corners, size=self.app.cfg.block)
         self.picture(view)
         for i, b in enumerate(self.blocks, 1):
             self.listbox.insert(tk.END, f"{i}   X {b.x:.1f}   Y {b.y:.1f} mm   {b.yaw:.1f}°")
@@ -153,10 +153,10 @@ class Festival(MatPanel):
         self.listbox.pack(fill="x")
 
     def demo(self):
-        self.start([feeder()] * (3 * self.layers.get()), True)
+        self.start([feeder(self.app.cfg.block)] * (3 * self.layers.get()), True)
 
     def play(self):
-        self.start([feeder()] * (3 * self.layers.get()), True, True)
+        self.start([feeder(self.app.cfg.block)] * (3 * self.layers.get()), True, True)
 
     def ask(self):
         self.waiting = True
@@ -205,7 +205,7 @@ class Festival(MatPanel):
         try:
             previous = None
             for i, source in enumerate(sources):
-                previous = route(app.cfg, source, slot(i), previous)[-1]
+                previous = route(app.cfg, source, slot(i, app.cfg.block), previous)[-1]
         except ValueError as exc:
             self.info.set(f"Klocek {i + 1} • {exc}")
             return
@@ -236,7 +236,7 @@ class Festival(MatPanel):
         i = len(self.placed)
         self.target = i if target is None else target
         try:
-            self.lift = Lift(self.app.cfg, self.sources[i], slot(self.target), previous, self.placed.copy())
+            self.lift = Lift(self.app.cfg, self.sources[i], slot(self.target, self.app.cfg.block), previous, self.placed.copy())
         except ValueError as exc:
             self.stop()
             self.info.set(str(exc))
@@ -288,7 +288,7 @@ class Festival(MatPanel):
             self.min_margin = min(self.min_margin, reserve)
             self.order.append(self.target)
             self.previous = self.lift.rows[-1]
-            self.placed.append(slot(self.target).obstacle())
+            self.placed.append(slot(self.target, self.app.cfg.block).obstacle())
             if len(self.placed) < len(self.sources):
                 if self.interactive:
                     self.ask()

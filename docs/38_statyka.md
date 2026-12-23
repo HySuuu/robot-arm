@@ -4,10 +4,10 @@ Otwórz Mechanika → Statyka i mapa obciążeń. Panel zatrzymuje odtwarzanie i
 
 ## 189–192 • model i podparcie
 
-189. Ładunek można zmienić w gramach. Model mas elementów ruchomych pochodzi z host/simulation/loads.py dla domyślnej geometrii R2. Przyjęto 65% objętości części niepełnych. Wzdłuż osi narzędzia środek masy ładunku leży 6 mm za końcówką.
+189. Ładunek można zmienić w gramach. Model mas elementów ruchomych pochodzi z host/simulation/loads.py dla domyślnej geometrii R2. Masę wydruków przyjęto [z ustawień druku](58_dynamika.md) do czasu zważenia. Wzdłuż osi narzędzia środek masy ładunku leży 6 mm za końcówką.
 190. Osobne progi barku, łokcia i nadgarstka startują od 10, 10 i 5 kgf·cm. Wpisz własne zweryfikowane limity. Procent to stosunek bezwzględnego momentu do progu. Znak momentu opisuje kierunek, a bark uwzględnia model dwóch sprężyn. Model pomija przyspieszenie, tarcie, nagrzewanie, obrót podstawy, skręt i siłę zacisku.
-191. Środek masy XYZ w mm to średnia ważona środków części, płyty i ładunku. Płyta 730 × 445 × 7 mm ma nominalnie 17,85 kg. Stały zespół obudowy, elektroniki i napędów w podstawie przyjęto jako 400 g w punkcie (0, 0, 55) mm. Zastąp obie masy pomiarami. Obiekty sceny są przeszkodami, ich ciężar nie obciąża płyty w obliczeniach.
-192. Cofnięcie podpór zmniejsza prostokąt podparcia o tę samą odległość z czterech stron. Zero odpowiada podparciu całej płyty. Panel pokazuje najmniejszą odległość rzutu środka masy od krawędzi i moment względem niej. Wynik zerowy oznacza granicę, ujemny wskazuje wyjście poza podparcie. Zakładamy poziomy, sztywny stół i brak sił bocznych.
+191. Środek masy XYZ w mm to średnia ważona środków części, płyty i ładunku. Stalowa płyta 340 × 340 × 7 mm ma nominalnie 6,35 kg. Stały zespół obudowy, elektroniki i napędów w podstawie przyjęto jako 400 g w punkcie (0, 0, 62) mm. Zastąp obie masy pomiarami. Obiekty sceny są przeszkodami, ich ciężar nie obciąża płyty w obliczeniach.
+192. Cofnięcie podpór zmniejsza prostokąt podparcia o tę samą odległość z czterech stron. Zero odpowiada podparciu całej płyty. Panel pokazuje najmniejszą odległość rzutu środka masy od krawędzi i moment względem niej. W modelu z klockiem 18 g najmniejszy moment przy krawędzi wynosi 10,3 N·m w bezruchu, a przy zatrzymaniu w 0,05 s 6,8 N·m. Przy zatrzymaniu w 0,03 s z ładunkiem 100 g płyta mogłaby się przechylić. Płyta z aluminium byłaby około trzy razy lżejsza i wymaga ponownego sprawdzenia. Wynik zerowy oznacza granicę, ujemny wskazuje wyjście poza podparcie. Zakładamy poziomy, sztywny stół i brak sił bocznych.
 
 ## 193–196 • mapa i raport
 

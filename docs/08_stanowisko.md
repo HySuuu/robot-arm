@@ -2,7 +2,7 @@
 
 > **R2** · Rozpocznij od `python -m tools.audit_r2` i kontroli opisanych w [odbiorze](16_odbior.md). W protokole zapisz profil chwytaka i faktyczne odległości między osiami.
 
-Polecenia wykonuj w katalogu głównym po instalacji requirements-dev.txt. Przed pierwszym testem ruchu sprawdź mocowanie, dostęp do wyłącznika zasilania serw oraz wolną przestrzeń. Otwarcie portu USB może zresetować płytkę i rozpocząć ruch serw przed READY. Programowy STOP wymaga działającej komunikacji.
+Polecenia wykonuj w katalogu głównym po instalacji requirements-dev.txt. Przed pierwszym testem ruchu sprawdź mocowanie, dostęp do wyłącznika zasilania serw oraz wolną przestrzeń. Otwarcie portu USB może zresetować płytkę i odciąć impulsy serw. Ramię może wtedy opaść. Starszy firmware od razu porusza serwami. Programowy STOP wymaga działającej komunikacji.
 
 ## 1. Kontrola bez ruchu
 
@@ -23,7 +23,7 @@ Zacznij z odłączonym zasilaniem serw, z wgranym arm_controller. Zamknij monito
 python -m tools.diagnostics --port COM3 --samples 25
 ```
 
-Po READY program wysyła wyłącznie P. Porównaj zakres odczytów FSR bez nacisku i przy kontrolowanym nacisku. Dobierz próg zatrzymania powyżej szumu, a próg zwolnienia poniżej niego. Odczyt ADC nie jest pomiarem w niutonach. POS podaje kąty obliczane przez sterownik. Panel pokazuje również wiek odpowiedzi w sekundach i liczbę błędów. Po włączeniu --log dziennik obejmuje status, FSR, utratę i odzyskanie portu, widoczność dłoni oraz błędy kamery. Plik ma limit 1 MB i dwie kopie rotacyjne.
+Po READY program wysyła tylko STOP, próbę sesji i P. Zachowanie po resecie sprawdza osobno [próba resetu USB](46_rozruch.md). Porównaj zakres odczytów FSR bez nacisku i przy kontrolowanym nacisku. Dobierz próg zatrzymania powyżej szumu, a próg zwolnienia poniżej niego. Odczyt ADC nie jest pomiarem w niutonach. POS podaje kąty obliczane przez sterownik. Panel pokazuje również wiek odpowiedzi w sekundach i liczbę błędów. Po włączeniu --log dziennik obejmuje status, FSR, utratę i odzyskanie portu, widoczność dłoni oraz błędy kamery. Plik ma limit 1 MB i dwie kopie rotacyjne.
 
 ## 3. Ustawienia
 

@@ -5,9 +5,14 @@ import sys
 import moderngl as gl
 import numpy as np
 
+from host.ik.analysis import mobility
+from host.simulation import camera
 from host.simulation.assembly import assembly, hardware, reach, risks, spring_meshes
+from host.simulation.camera import VIEWS
 
+from .arrange import cast, local_frame, ray, shown
 from .inspection import POST, SCREEN, thermal, torques
+from .mechanics import inspect_pose
 
 VERT = """#version 330
 uniform mat4 vp;
@@ -40,6 +45,8 @@ uniform sampler2D sun;
 uniform bool shadows;
 uniform vec4 cut;
 uniform float hidden;
+uniform vec3 back;
+uniform bool ortho;
 out vec4 color;
 float shade(float incidence){
  if(!shadows) return 1.;
@@ -87,16 +94,18 @@ void main(){
   vec3 rgb=base*(.39+.68*diff*vis+.12*N.z)+tint*(mat.w+fresnel)*spec*vis+vec3(.17,.26,.34)*rim;
   if(plane>-.65)rgb=mix(rgb,vec3(1.,.48,.13),.85);
   color=vec4(rgb,id/255.);
+ // Tylna ściana widoczna przez przekrój to wnętrze materiału, więc rysujemy ją jako przecięcie.
+ vec3 way=ortho ? back : V;
+ float slope=dot(cut.xyz,way);
+ if(dot(n,way)<0. && slope>1e-4){
+  vec2 px=floor(gl_FragCoord.xy/4.);
+  color.rgb=mix(mat.rgb,vec3(1.,.48,.13),mod(px.x+px.y,4.)<1. ? .85 : .45);
+ }
  }
 }
 """
-VIEWS = {
-    "Perspektywa": (-58, 24, False),
-    "Izometria": (-45, 35.26439, True),
-    "Przód": (-90, 0, True),
-    "Bok": (0, 0, True),
-    "Góra": (-90, 90, True),
-}
+# Kolor najtrudniejszego kierunku ruchu.
+LEVELS = {"dobrze": (0.27, 0.9, 0.7), "ostrzeżenie": (1.0, 0.72, 0.2), "osobliwość": (1.0, 0.3, 0.3)}
 MATERIAL = {
     "PETG": (0.07, 0.76, 0.69, 0.25),
     "Stal": (0.4, 0.49, 0.59, 0.9),
@@ -117,6 +126,10 @@ def finish(name):
     return "PETG"
 
 
+AXES = (1.0, 0.36, 0.36), (0.4, 0.9, 0.45), (0.35, 0.65, 1.0)  # X, Y, Z
+TRIAD_MM = 60.0
+
+
 class Camera:
     def __init__(self):
         self.set("Perspektywa")
@@ -127,10 +140,7 @@ class Camera:
         self.span = 690.0
 
     def basis(self):
-        a, e = np.radians([self.az, self.el])
-        z = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
-        x = np.array([-np.sin(a), np.cos(a), 0])
-        return np.stack((x, np.cross(z, x), z))
+        return camera.basis(self.az, self.el)
 
     def matrix(self, w, h):
         basis = self.basis()
@@ -166,26 +176,63 @@ def vertices(tri, rgba, index):
     return out.reshape(-1, 11)
 
 
+def closest(parts, objects, selected=None):
+    """Najbliższa kontrolowana para siatek, a po wyborze części jej najbliższy sąsiad."""
+    from host.simulation.clearance import Scene
+
+    scene = Scene(parts, [o.box for o in objects])
+    if selected not in scene.solids:
+        selected = None
+    pairs = [p for p in scene.pairs() if selected is None or selected in p]
+    found = [scene.nearest(pairs), scene.table(None if selected is None else [selected])]
+    return min(filter(None, found), key=lambda g: g.mm, default=None)
+
+
+def conflicts(parts, objects, motion=None, wires=True):
+    """Pary w kolizji pod nazwami ze sceny: części, płyta, przeszkody, osprzęt i niesiony klocek."""
+    pairs = risks(parts, objects, getattr(motion and motion.payload, "box", None))
+    pairs += [(name, f"SC{i}") for name, i in inspect_pose(parts, [o.box for o in objects], wires=wires)]
+    review = getattr(motion, "review", None)
+    if review:
+        pairs.insert(0, review.error.conflict.pair)
+    return list(dict.fromkeys((shown(a), shown(b)) for a, b in pairs))
+
+
 class Renderer:
     def __init__(self):
         backend = {"backend": "egl"} if sys.platform.startswith("linux") else {}
         self.ctx = gl.create_standalone_context(require=330, **backend)
+        self.closed = False
+        self.targets = []
+        self.owned = []  # obiekty GL na cały czas życia renderera
+        try:
+            self.setup()
+        except BaseException:
+            self.close()  # np. błąd kompilacji shadera w sterowniku
+            raise
+
+    def keep(self, item):
+        self.owned.append(item)
+        return item
+
+    def setup(self):
         self.device = self.ctx.info["GL_RENDERER"]
-        self.program = self.ctx.program(vertex_shader=VERT, fragment_shader=FRAG)
-        self.buffer = self.ctx.buffer(reserve=1024, dynamic=True)
-        self.vao = self.ctx.vertex_array(
-            self.program, [(self.buffer, "3f 3f 4f 1f", "xyz", "normal", "paint", "part")]
+        self.program = self.keep(self.ctx.program(vertex_shader=VERT, fragment_shader=FRAG))
+        self.buffer = self.keep(self.ctx.buffer(reserve=1024, dynamic=True))
+        self.vao = self.keep(
+            self.ctx.vertex_array(
+                self.program, [(self.buffer, "3f 3f 4f 1f", "xyz", "normal", "paint", "part")]
+            )
         )
         self.ctx.enable(gl.DEPTH_TEST)
         self.fbo = None
-        self.targets = []
-        self.post = self.ctx.program(vertex_shader=SCREEN, fragment_shader=POST)
-        self.quad = self.ctx.vertex_array(self.post, [])
-        self.sun = self.ctx.depth_texture((1536, 1536))
+        self.post = self.keep(self.ctx.program(vertex_shader=SCREEN, fragment_shader=POST))
+        self.quad = self.keep(self.ctx.vertex_array(self.post, []))
+        self.sun = self.keep(self.ctx.depth_texture((1536, 1536)))
         self.sun.compare_func = ""
         self.sun.repeat_x = self.sun.repeat_y = False
         self.sun.filter = (gl.NEAREST, gl.NEAREST)
-        self.shadow_map = self.ctx.framebuffer(depth_attachment=self.sun)
+        self.shadow_map = self.keep(self.ctx.framebuffer(depth_attachment=self.sun))
         light = Camera()
         light.ortho = True
         light.az = np.degrees(np.arctan2(0.35, -0.55))
@@ -198,6 +245,12 @@ class Renderer:
         self.ghost = False
         self.cut = (0.0, 0.0, 0.0, -1.0)
         self.heat = False
+        self.gaps = False
+        self.gap = None
+        self.axes = False  # kierunki ruchu TCP z jakobianu
+        self.mobility = None
+        self.triad = False  # osie zaznaczonej części
+        self.origin = None  # środek zaznaczonej części i jej osie w kolumnach
         self.slice_z = None
         self.shadow_key = None
         self.key = None
@@ -210,21 +263,35 @@ class Renderer:
         self.warning = ""
 
     def close(self):
-        for target in self.targets:
-            target.release()
-        for obj in (self.shadow_map, self.sun, self.quad, self.post):
-            obj.release()
-        for obj in (self.vao, self.buffer, self.program, self.ctx):
-            obj.release()
+        """Zwalnia obiekty i kontekst. Kolejne wywołania nic nie robią."""
+        if self.closed:
+            return
+        self.closed = True
+        # Uchwyty GL to numery w obrębie kontekstu, więc usuwa je tylko ich własny kontekst.
+        with self.ctx:
+            self.drop_targets()
+            while self.owned:
+                self.owned.pop().release()
+        self.ctx.release()
+
+    def drop_targets(self):
+        while self.targets:
+            self.targets.pop().release()
+        self.fbo = None
 
     def scene(self, q, cfg, flags, objects, motion=None):
         key = (
             tuple(q),
+            cfg.tool,
             self.heat,
+            self.axes,
+            self.selected if self.gaps or self.triad else None,
+            (self.gaps, self.triad),
             self.slice_z,
             tuple(flags.items()),
             tuple(objects),
             self.explode,
+            getattr(motion, "review", None),
             (motion.job, motion.payload, motion.cloud is not None, motion.trajectory is not None)
             if motion
             else None,
@@ -233,19 +300,25 @@ class Renderer:
             return
         parts, tip, _ = assembly(q, cfg)
         self.tip = tip
+        self.gap = closest(parts, objects, self.selected) if self.gaps and not self.explode else None
         self.loads = torques(q, cfg) if self.heat else None
-        hits = risks(parts, objects)
+        self.mobility = mobility(q, cfg) if self.axes and not self.explode else None
+        hits = conflicts(parts, objects, motion, flags["wires"]) if not self.explode else []
         self.warning = "  •  ".join(f"{a} / {b}" for a, b in hits[:2])
         red = {n for pair in hits for n in pair} if flags["zones"] else set()
-        self.floor = -24 if flags["equipment"] and not self.explode else -1
+        self.red = red
+        self.origin = local_frame(self.selected, parts, objects) if self.triad and not self.explode else None
+        self.floor = -1
         f = self.floor
         corners = np.array([[-900, -900, f], [900, -900, f], [900, 900, f], [-900, 900, f]])
         batch = [vertices(corners[[[0, 1, 2], [0, 2, 3]]], (0, 0, 0, 0), 0)]
         self.labels = {}
         self.names = []
+        self.solids = {}
 
         def add(name, tri, paint):
             self.names.append(name)
+            self.solids[name] = tri
             batch.append(vertices(tri, (0.99, 0.23, 0.16, 0.3) if name in red else paint, len(self.names)))
 
         for i, (name, tri) in enumerate(parts.items()):
@@ -273,10 +346,10 @@ class Renderer:
                     (355, -125, 66),
                     (380, 120, 53),
                 ]
-                shift = np.array(offsets[i])
+                shift = np.array(offsets[min(i, len(offsets) - 1)])
                 tri = tri + shift
                 self.labels[name] = parts.bounds[name][0] + shift
-            paint = thermal(name, self.loads) if self.heat else None
+            paint = thermal(name, self.loads, cfg.tool) if self.heat else None
             add(name, tri, paint or MATERIAL[finish(name)])
         if not self.explode:
             extra = hardware(parts.frames, flags["wires"]) if flags["equipment"] else {}
@@ -332,6 +405,30 @@ class Renderer:
             data[:, :3] = motion.path
             data[:, 6:9] = [1, 0.76, 0.13]
             batch.append(data)
+        self.gauge = 0
+        if self.gap and self.gap.points:
+            self.gauge = 2
+            data = np.zeros((2, 11), np.float32)
+            data[:, :3] = self.gap.points
+            data[:, 6:9] = [1.0, 0.25, 0.85]
+            batch.append(data)
+        if self.mobility:
+            # Długość odcinka to ruch TCP na 1° osi, powiększony 30 razy.
+            self.gauge += 6
+            data = np.zeros((6, 11), np.float32)
+            for i, (way, gain) in enumerate(zip(self.mobility.directions, self.mobility.gains)):
+                reach_mm = 30 * max(gain, 0.2) * way
+                data[2 * i : 2 * i + 2, :3] = tip - reach_mm, tip + reach_mm
+                data[2 * i : 2 * i + 2, 6:9] = LEVELS[self.mobility.state] if i == 2 else [0.35, 0.65, 0.95]
+            batch.append(data)
+        if self.origin:
+            center, axes = self.origin
+            self.gauge += 6
+            data = np.zeros((6, 11), np.float32)
+            for i, color in enumerate(AXES):
+                data[2 * i : 2 * i + 2, :3] = center, center + TRIAD_MM * axes[:, i]
+                data[2 * i : 2 * i + 2, 6:9] = color
+            batch.append(data)
         data = np.concatenate(batch)
         if self.buffer.size < data.nbytes:
             self.buffer.orphan(data.nbytes)
@@ -339,17 +436,23 @@ class Renderer:
         self.key = key
 
     def resize(self, w, h):
-        for item in self.targets:
-            item.release()
+        self.drop_targets()
         size = (w, h)
-        self.depth = self.ctx.depth_texture(size)
+
+        def keep(item):
+            self.targets.append(item)
+            return item
+
+        self.depth = keep(self.ctx.depth_texture(size))
         self.depth.compare_func = ""
-        self.rgb = self.ctx.texture(size, 4)
-        self.back = self.ctx.texture(size, 4)
-        self.fbo = self.ctx.framebuffer([self.rgb], self.depth)
-        self.other = self.ctx.framebuffer([self.back], self.depth)
-        self.output = self.ctx.simple_framebuffer(size, components=4)
-        self.targets = [self.output, self.other, self.fbo, self.depth, self.rgb, self.back]
+        self.rgb = keep(self.ctx.texture(size, 4))
+        self.back = keep(self.ctx.texture(size, 4))
+        self.other = keep(self.ctx.framebuffer([self.back], self.depth))
+        # simple_framebuffer nie zwalnia swoich buforów, więc tworzymy je jawnie.
+        color = keep(self.ctx.renderbuffer(size, components=4))
+        depth = keep(self.ctx.depth_renderbuffer(size))
+        self.output = keep(self.ctx.framebuffer(color, depth))
+        self.fbo = keep(self.ctx.framebuffer([self.rgb], self.depth))
 
     def draw(self, w, h):
         if not self.fbo or self.fbo.size != (w, h):
@@ -358,6 +461,8 @@ class Renderer:
         p = self.program
         p["eye"].value = tuple(eye)
         p["cut"].value = self.cut
+        p["back"].value = tuple(self.camera.basis()[2])
+        p["ortho"].value = self.camera.ortho
         selected = self.names.index(self.selected) + 1 if self.selected in self.names else -1
         ghost = selected if self.ghost else -1
         p["selected"].value = selected
@@ -393,6 +498,18 @@ class Renderer:
             self.vao.render(gl.LINE_STRIP, first=self.count + self.points, vertices=self.line)
             self.ctx.point_size = 3
             self.vao.render(gl.POINTS, first=self.count + self.points, vertices=self.line)
+        if self.gauge:
+            # Linia pomiarowa ma być widoczna także za częściami.
+            first = self.count + self.points + self.line
+            self.ctx.disable(gl.DEPTH_TEST)
+            self.fbo.color_mask = True, True, True, False  # kanał alfa z numerem części zostaje do wskazywania
+            self.fbo.use()  # maska działa dopiero po ponownym wybraniu bufora
+            p["mode"].value = 3
+            self.vao.render(gl.LINES, first=first, vertices=self.gauge)
+            self.ctx.point_size = 7
+            self.vao.render(gl.POINTS, first=first, vertices=self.gauge)
+            self.fbo.color_mask = True, True, True, True
+            self.ctx.enable(gl.DEPTH_TEST)
         self.output.use()
         self.ctx.disable(gl.DEPTH_TEST)
         for unit, (name, tex) in enumerate(
@@ -407,10 +524,14 @@ class Renderer:
         self.raw = self.output.read(components=4)
         return self.raw
 
-    def pick(self, x, y):
+    def at(self, x, y):
+        """Część w pikselu obrazu, bez zmiany zaznaczenia."""
         w, h = self.fbo.size
         idx = self.raw[((h - 1 - y) * w + x) * 4 + 3] if 0 <= x < w and 0 <= y < h else 0
-        self.selected = self.names[idx - 1] if 0 < idx <= len(self.names) else None
+        return self.names[idx - 1] if 0 < idx <= len(self.names) else None
+
+    def pick(self, x, y):
+        self.selected = self.at(x, y)
         return self.selected
 
     def surface(self, x, y):
@@ -418,6 +539,14 @@ class Renderer:
         if not (0 <= x < w and 0 <= y < h and self.raw[((h - 1 - y) * w + x) * 4 + 3]):
             return None
         raw = self.fbo.read(viewport=(x, h - 1 - y, 1, 1), attachment=-1, components=1, dtype="f4")
+        if any(self.cut[:3]):
+            # Na przecięciu bufor głębi zna tylko tylną ścianę. Właściwy punkt leży na płaszczyźnie cięcia.
+            origin, way = ray(self.vp, x + 0.5, y + 0.5, w, h)
+            name = self.at(x, y)
+            found = cast({name: self.solids[name]}, origin, way, self.cut)
+            slope = float(np.dot(self.cut[:3], way))
+            if found and found.inside and abs(slope) > 1e-6:
+                return origin - (np.dot(self.cut[:3], origin) + self.cut[3]) / slope * way
         depth = float(np.frombuffer(raw, np.float32)[0])
         v = np.linalg.solve(self.vp, [2 * (x + 0.5) / w - 1, 1 - 2 * (y + 0.5) / h, 2 * depth - 1, 1])
         return v[:3] / v[3]

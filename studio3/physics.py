@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from host.ik import forward_kinematics_from_servos
+from host.simulation.actuator import Response, Servo
 from host.simulation.assembly import assembly
 from host.simulation.loads import budget, shoulder_load, springs
 from host.simulation.scene import geometry
@@ -63,6 +64,28 @@ def play_operator(output, command, backlash_deg):
     return np.clip(output, command - half, command + half)
 
 
+def chain(b, links, lengths, shapes=(-1, -1, -1)):
+    """Ramię, przedramię i narzędzie w płaszczyźnie barku, bez własnych silników."""
+    ident = [0, 0, 0, 1]
+    robot = b.createMultiBody(
+        baseMass=0,
+        linkMasses=[m for m, _, _ in links],
+        linkCollisionShapeIndices=[-1] * 3,
+        linkVisualShapeIndices=list(shapes),
+        linkPositions=[[0, 0, 0], [lengths[0], 0, 0], [lengths[1], 0, 0]],
+        linkOrientations=[ident] * 3,
+        linkInertialFramePositions=[[x, 0, 0] for _, x, _ in links],
+        linkInertialFrameOrientations=[ident] * 3,
+        linkParentIndices=[0, 1, 2],
+        linkJointTypes=[b.JOINT_REVOLUTE] * 3,
+        linkJointAxis=[[0, -1, 0]] * 3,
+    )
+    for i, (_, _, inertia) in enumerate(links):
+        b.changeDynamics(robot, i, localInertiaDiagonal=inertia)
+        b.setJointMotorControl2(robot, i, b.VELOCITY_CONTROL, force=0)
+    return robot
+
+
 def arm(
     q,
     cfg,
@@ -75,6 +98,8 @@ def arm(
     acceleration=8,
     delay_ms=0,
     backlash_deg=0,
+    lag_ms=0,
+    deadband_deg=0,
     record=None,
 ):
     check(
@@ -84,7 +109,10 @@ def arm(
         acceleration=acceleration,
         delay_ms=delay_ms,
         backlash_deg=backlash_deg,
+        lag_ms=lag_ms,
+        deadband_deg=deadband_deg,
     )
+    response = Response(lag_s=lag_ms / 1000, deadband_deg=deadband_deg)
     if delay_ms > 2000 or backlash_deg > 30:
         raise ValueError("Poza zakresem modelu napędu")
     if target is not None and (
@@ -96,10 +124,9 @@ def arm(
     pose = forward_kinematics_from_servos(q, cfg.kinematics)
     angles = np.radians([pose.theta1_deg, pose.theta2_deg, pose.theta3_deg])
     lengths = np.array([cfg.kinematics.l1_mm, cfg.kinematics.l2_mm, cfg.kinematics.l_tool_mm]) * 0.001
-    rows, moments = budget(masses={"klocek": payload})
+    rows, moments = budget(masses={"klocek": payload}, tool=cfg.tool)
     links = list(link_data(rows, lengths, cfg))
     speed = np.minimum(speed, np.radians(cfg.firmware.max_speed_deg_s[1:4]))
-    ident = [0, 0, 0, 1]
     with world() as b:
         shapes = [-1] * 3
         if record:
@@ -121,39 +148,28 @@ def arm(
                 b.GEOM_MESH, vertices=points.tolist(), indices=list(range(len(points))), rgbaColor=STEEL
             )
             b.createMultiBody(baseVisualShapeIndex=pedestal)
-        robot = b.createMultiBody(
-            baseMass=0,
-            linkMasses=[m for m, _, _ in links],
-            linkCollisionShapeIndices=[-1] * 3,
-            linkVisualShapeIndices=shapes,
-            linkPositions=[[0, 0, 0], [lengths[0], 0, 0], [lengths[1], 0, 0]],
-            linkOrientations=[ident] * 3,
-            linkInertialFramePositions=[[x, 0, 0] for _, x, _ in links],
-            linkInertialFrameOrientations=[ident] * 3,
-            linkParentIndices=[0, 1, 2],
-            linkJointTypes=[b.JOINT_REVOLUTE] * 3,
-            linkJointAxis=[[0, -1, 0]] * 3,
-        )
-        for i, (_, _, inertia) in enumerate(links):
-            b.changeDynamics(robot, i, localInertiaDiagonal=inertia)
+        robot = chain(b, links, lengths, shapes)
+        for i in range(3):
             b.resetJointState(robot, i, angles[i])
-            b.setJointMotorControl2(robot, i, b.VELOCITY_CONTROL, force=0)
         gravity = b.calculateInverseDynamics(robot, angles.tolist(), [0] * 3, [0] * 3)[0]
-        expected, net = shoulder_load(moments, np.degrees(np.cumsum(angles)))
+        expected, net = shoulder_load(moments, np.degrees(np.cumsum(angles)), cfg.springs)
         reference = angles.copy()
+        actuator = Servo(response, np.degrees(angles))
         demand = np.zeros(3)
         peak = actual = peak_speed = peak_accel = saturated = 0
         for step in range(480):
             states = b.getJointStates(robot, [0, 1, 2])
             pos, vel = np.array([s[:2] for s in states]).T
             if step * DT >= delay_ms / 1000:
-                reference = play_operator(reference, desired, backlash_deg)
+                reference = play_operator(
+                    reference, np.radians(actuator.step(np.degrees(desired), DT)), backlash_deg
+                )
             accel = np.clip(100 * (reference - pos) - 18 * vel, -acceleration, acceleration)
             accel = np.clip(
                 np.clip(accel, (-speed - vel) / DT, (speed - vel) / DT), -acceleration, acceleration
             )
             tau = np.array(b.calculateInverseDynamics(robot, pos.tolist(), vel.tolist(), accel.tolist()))
-            spring = springs(math.degrees(pos[0]))[1] * UNIT if compensate else 0
+            spring = springs(math.degrees(pos[0]), cfg.springs)[1] * UNIT if compensate else 0
             tau[0] -= spring
             demand = np.maximum(demand, np.abs(tau))
             peak = max(peak, abs(tau[0]))

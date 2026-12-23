@@ -1,4 +1,5 @@
 """Porównanie czasu renderowania CPU bez Tk i przesyłania obrazu."""
+
 from statistics import median
 from time import perf_counter
 

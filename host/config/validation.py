@@ -9,6 +9,24 @@ from host.config.models import (
     AppConfig,
 )
 
+LAYER_GAP_MM = 3.0  # różnica długości klocka i trzech szerokości
+
+
+def _validate_block(cfg: AppConfig) -> None:
+    b = cfg.block
+    if not all(math.isfinite(v) and v > 0 for v in (*b.size, b.mass_g)):
+        raise ValueError("block: wymiary i masa muszą być dodatnie.")
+    if not (math.isfinite(b.gap_mm) and b.gap_mm >= 0):
+        raise ValueError("block: odstęp nie może być ujemny.")
+    if not b.length_mm > b.width_mm >= b.height_mm >= 5:
+        raise ValueError("block: wymagane długość > szerokość >= wysokość >= 5 mm.")
+    layer = 3 * b.width_mm + 2 * b.gap_mm
+    if abs(b.length_mm - layer) > LAYER_GAP_MM:
+        raise ValueError(
+            f"block: trzy szerokości z odstępami ({layer:g} mm) muszą dać długość klocka "
+            f"({b.length_mm:g} mm) z dokładnością do {LAYER_GAP_MM:g} mm."
+        )
+
 
 def validate_config(cfg: AppConfig) -> None:
     if len(cfg.joints) != NUM_JOINTS:
@@ -26,6 +44,8 @@ def validate_config(cfg: AppConfig) -> None:
                 f"Pozycja spoczynkowa przegubu '{j.name}' ({j.rest_deg}) "
                 f"poza zakresem [{j.min_deg}, {j.max_deg}]."
             )
+
+    _validate_block(cfg)
 
     g = cfg.gripper
     if g.direction not in (-1, 1):
@@ -48,6 +68,17 @@ def validate_config(cfg: AppConfig) -> None:
         raise ValueError(f"filter.deadband_deg nie może być ujemne (jest {f.deadband_deg}).")
     if f.reset_after_lost_s < 0.0:
         raise ValueError("filter.reset_after_lost_s nie może być ujemne.")
+    if f.kind not in ("ema", "one_euro", "kalman"):
+        raise ValueError(f"filter.kind: ema, one_euro albo kalman (jest {f.kind!r}).")
+    for name, high in (("min_cutoff_hz", 100.0), ("kalman_noise_deg", 90.0), ("kalman_accel_deg_s2", 1e6)):
+        if not 0.0 < getattr(f, name) <= high:
+            raise ValueError(f"filter.{name} musi być dodatnie i nie większe niż {high:g}.")
+    if not 0.0 <= f.beta <= 10.0:
+        raise ValueError("filter.beta musi należeć do [0, 10].")
+    if not 0.0 <= f.max_deadband_deg <= 15.0:
+        raise ValueError("filter.max_deadband_deg musi należeć do [0, 15].")
+    if not 0.0 <= f.recover_deg_s <= 1000.0:
+        raise ValueError("filter.recover_deg_s musi należeć do [0, 1000].")
 
     c = cfg.camera
     if c.index < 0 or c.width <= 0 or c.height <= 0 or c.fps <= 0:
@@ -80,6 +111,30 @@ def validate_config(cfg: AppConfig) -> None:
         raise ValueError("Wymagane kinematics.z_range_mm[0] < z_range_mm[1].")
     if k.shoulder_sign not in (-1, 1) or k.elbow_sign not in (-1, 1) or k.wrist_sign not in (-1, 1):
         raise ValueError("Znaki kinematics.*_sign muszą wynosić 1 lub -1.")
+
+    p = cfg.power
+    if any(not math.isfinite(v) or v <= 0 for v in (p.voltage_v, p.supply_a, p.switch_a, p.driver_a)):
+        raise ValueError("Napięcie i prądy w sekcji power muszą być dodatnie i skończone.")
+    if not 4.8 <= p.voltage_v <= 6.0:
+        raise ValueError("power.voltage_v poza zakresem zasilania Motorino i serw 4,8–6,0 V.")
+
+    for side, s in (("a", cfg.springs.a), ("b", cfg.springs.b)):
+        if len(s.arm_mm) != 2 or len(s.bracket_mm) != 2:
+            raise ValueError(f"springs.{side}: zaczep to dwie liczby.")
+        if not all(math.isfinite(v) for v in (s.free_mm, s.force_n, s.rate_n_mm, *s.arm_mm, *s.bracket_mm)):
+            raise ValueError(f"springs.{side}: wartości muszą być skończone.")
+        if s.free_mm <= 0 or s.force_n < 0 or s.rate_n_mm <= 0:
+            raise ValueError(f"springs.{side}: długość i sztywność muszą być dodatnie, a siła nieujemna.")
+        if math.hypot(*s.arm_mm) <= math.hypot(*s.bracket_mm):
+            raise ValueError(f"springs.{side}: zaczep na ramieniu musi leżeć dalej od osi niż na wsporniku.")
+
+    d = cfg.drives
+    for name in ("armature_kg_m2", "coulomb_nm", "viscous_nm_s", "backlash_deg"):
+        values = getattr(d, name)
+        if len(values) != 5 or any(not math.isfinite(v) or v < 0 for v in values):
+            raise ValueError(f"drives.{name}: podaj 5 nieujemnych liczb dla osi 0–4.")
+    if any(not math.isfinite(v) or v <= 0 for v in cfg.masses.values()):
+        raise ValueError("masses: masa w gramach musi być dodatnia.")
 
     fw = cfg.firmware
     if fw.startup_delay_ms < 0 or fw.loop_dt_ms <= 0:

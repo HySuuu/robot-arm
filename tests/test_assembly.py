@@ -7,6 +7,7 @@ import pytest
 from host.config import load_config
 from host.runtime.session import Session
 from host.simulation.assembly import TOOL, assembly, contacts, draw_model, mesh, overlap, reach, rotation
+from host.stand import THICK
 
 CFG = load_config()
 
@@ -18,7 +19,7 @@ def test_stl_assembly():
     assert not contacts(parts)
     assert width == pytest.approx(47.5)
     assert np.isfinite(tip).all()
-    assert min(parts["podstawa_dol"][:, :, 2].flat) == 0
+    assert min(parts["podstawa_dol"][:, :, 2].flat) == THICK
 
 
 @pytest.mark.parametrize("roll", [0, 90, 180])
@@ -26,7 +27,7 @@ def test_stl_assembly():
 def test_jaw_spacing(roll, grip):
     angles = [90, 90, 90, 90, roll, grip]
     parts, tip, width = assembly(angles, CFG)
-    np.testing.assert_allclose(tip, [180 + TOOL, 0, 309.15], atol=1e-5)
+    np.testing.assert_allclose(tip, [180 + TOOL, 0, 309.15 + THICK], atol=1e-5)
     axis = rotation(0, roll - 90)[:, 1]
     front = parts["szczeka_przednia"].reshape(-1, 3)
     rear = parts["szczeka_tylna"].reshape(-1, 3)
@@ -51,7 +52,7 @@ def test_table_and_base():
 def test_cloud_and_render():
     xyz = reach(CFG.kinematics, tuple(tuple(pair) for pair in CFG.joint_limits[:4]))
     assert len(xyz) > 10000 and np.all(xyz[:, 2] >= 0)
-    assert np.max(np.linalg.norm(xyz - [0, 0, 109.15], axis=1)) <= 558.851
+    assert np.max(np.linalg.norm(xyz - [0, 0, 109.15 + THICK], axis=1)) <= 558.851
     plain, _ = draw_model(CFG.rest_angles, CFG)
     cloud, _ = draw_model(CFG.rest_angles, CFG, cloud=True)
     assert cloud.shape == (640, 860, 3) and np.count_nonzero(plain != cloud) > 1000
@@ -197,7 +198,6 @@ def test_studio_navigation_without_display(monkeypatch):
     assert app.prop is None and app.show.timer is None
     app.show.start(75)
     assert app.show.rows is None
-
 
 
 def test_live_panel_poll_schedules_after_draw_and_throttles(monkeypatch):

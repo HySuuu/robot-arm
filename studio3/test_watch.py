@@ -14,7 +14,7 @@ from .watch import Observer, board_demo, changed, locate, retry
 def test_board(jenga):
     img = board_demo(jenga)
     corners = locate(img)
-    ref, _ = identify(img, corners, jenga)
+    ref, _ = identify(img, corners, jenga, wide=True)
     warp = cv2.getPerspectiveTransform(
         np.float32([[0, 0], [890, 0], [890, 1460], [0, 1460]]),
         np.float32([[70, 80], [875, 10], [844, 1455], [20, 1343]]),
@@ -43,12 +43,12 @@ def test_lost_ambiguous_mirrored():
 
 def test_evidence():
     frame = board_demo()
-    a, b, c = identify(frame, locate(frame), False)[0]
-    target = replace(a, x=160, y=95)
+    a, b, c = identify(frame, locate(frame), False, wide=True)[0]
+    target = replace(a, x=235, y=115)
     assert changed([(1, a)], [(1, replace(a, x=a.x + 6))])
     assert changed([(1, c)], [(1, replace(c, yaw=c.yaw + 12))]) or c.shape == "koło"
     observer = Observer()
-    observer.remember([(1, a)], 1, (160, 95))
+    observer.remember([(1, a)], 1, (235, 115))
     assert "Brak" in observer.update([], False)
     for i in range(3):
         msg = observer.update([(2, target)], False)
@@ -81,7 +81,7 @@ def test_full_plate():
 
     cfg = load_config()
     assert (WIDTH, HEIGHT) == (445, 730)
-    for r, valid in [(RADIUS - 0.51, True), (RADIUS, False)]:
+    for r, valid in [(RADIUS, True), (367.2, True), (367.4, False)]:
         ik = solve_tip_2d(r, 7.5, desired_pitch_deg=-90, cfg=cfg)
         assert bool(ik.reachable and ik.within_limits) == valid
     img = board_demo()

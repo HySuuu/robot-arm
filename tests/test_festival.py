@@ -56,7 +56,7 @@ def test_perspective(angle):
     items, _ = detect(warped, corners)
     assert len(items) == 1
     b = items[0]
-    assert (b.x, b.y) == pytest.approx((130, -60), abs=1)
+    assert (b.x, b.y) == pytest.approx((280, -60), abs=1)
     assert abs((b.yaw - angle + 90) % 180 - 90) < 2
     lift = Lift(CFG, b, slot(0))
     lift.frame(30)
@@ -83,7 +83,7 @@ def test_tower():
         placed.append(t.obstacle())
         previous = lift.rows[-1]
     with pytest.raises(ValueError):
-        slot(9)
+        slot(-1)
     with pytest.raises(ValueError):
         route(CFG, Block(350, 0, 0), slot(0))
 

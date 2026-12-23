@@ -1,0 +1,29 @@
+﻿grupa;punkt;wymaganie;wynik;minimum;maksimum;osoba;data;uwagi
+Dokumenty;Kompletacja;Wszystkie pozycje kompletacja.csv odebrane i opisane;;;;;;docs/16
+Dokumenty;Zgodność etykiet;Modele serw i zasilacza zgodne z R7;;;;;;docs/59
+Mechanika;Płyta i śruby;Cztery śruby M4 dokręcone, nie wystają pod płytą;;;;;;docs/36
+Mechanika;Stateczność;Podstawa stoi przy pełnym wysięgu z ładunkiem i nie odrywa się od blatu;;;;;;docs/36, próba ręczna bez zasilania
+Mechanika;Prowadnice szczęk;Pełny ruch ręczny bez zacięć;;;;;;docs/15
+Mechanika;Gniazda i orczyki;Brak luzu śrub i pęknięć wydruku;;;;;;docs/09
+Mechanika;Czopy i łożysko;Ruch bez tarcia o wydruk na całym zakresie;;;;;;docs/15
+Mechanika;Sprężyny;Zaczepy trzymają w obu skrajnych położeniach, zmierzono siłę;;;;;;docs/57
+Mechanika;Przewody;Brak naprężenia i zaczepiania w skrajnych położeniach;;;;;;docs/55
+Mechanika;Masy części;Części zważone, wyniki wpisane do modelu;;;;;;docs/58
+Zasilanie;Strona 230 V;Protokół osoby z uprawnieniami: PE, obudowa, wyłącznik;;;;;;bez protokołu nie włączaj
+Zasilanie;Bezpiecznik 5 V;Dobrany do zacisku Motorino, przewodów i gniazda;;;;;;otwarta decyzja, docs/59
+Zasilanie;Napięcie najniższe;Najmniejsza wartość na wtykach serw podczas ruchu [V];;4,8;6;;;docs/59
+Zasilanie;Napięcie najwyższe;Największa wartość na wtykach serw [V];;4,8;6;;;docs/59
+Zasilanie;Prąd cyklu;Największy prąd w torze Motorino [A];;;6;;;zacisk Motorino, docs/59
+Zasilanie;Temperatury;Po 10 minutach w granicach z kart elementów;;;;;;docs/59
+Zasilanie;Odcięcie;Wyłącznik odcina napędy, opadanie ramienia jest zabezpieczone;;;;;;to nie jest certyfikowany E-STOP
+Sterownik;Start bez impulsów;Po resecie serwa nie ruszają do uzbrojenia;;;;;;docs/46
+Sterownik;STOP;Ramię staje i nie rusza samo;;;;;;docs/48
+Sterownik;Utrata USB;Odłączenie kabla zatrzymuje ramię w miejscu;;;;;;docs/48
+Sterownik;Kierunki i limity;Każda oś sprawdzona osobno, krokami po 1°;;;;;;docs/34
+Sterownik;FSR;Szczęki stają przy skalibrowanym progu;;;;;;docs/59
+Program;Kamera;Zasłonięcie i odłączenie zatrzymuje polecenia;;;;;;docs/52, docs/75
+Program;Zmiana operatora;Tylko przy STOP i bez samoczynnego ruchu;;;;;;docs/75
+Program;Wydanie Windows;Pakiet działa na komputerze bez Pythona;;;;;;docs/37
+Próby;Chwyt klocka;Udane pobrania na 20 prób;;19;20;;;próg do uzgodnienia, docs/59
+Próby;Powtarzalność;Zmierzono, a gap_mm dobrano do wyniku;;;;;;docs/76
+Próby;Długa praca;30 minut cyklu bez przegrzania i luzowania śrub;;;;;;docs/76

@@ -1,4 +1,5 @@
 """Przekrój przestrzeni TCP przy pionowych szczękach Jenga, bez ruchu sprzętu."""
+
 from collections import Counter
 
 from host.config import load_config
@@ -29,10 +30,10 @@ def sweep():
             counts["bez ostrzeżeń"] += 1
             p = ik.pose
             pitches = (p.theta1_deg, p.theta1_deg + p.theta2_deg, p.gripper_pitch_deg)
-            peak = max(peak, abs(shoulder_load(moments, pitches)[1]))
+            peak = max(peak, abs(shoulder_load(moments, pitches, cfg.springs)[1]))
     return counts, peak
 
 
 if __name__ == "__main__":
     counts, peak = sweep()
-    print(dict(counts), f"Maksimum barku z parą, 65%: {peak:.2f} kgf·cm")
+    print(dict(counts), f"Maksimum barku z parą, masa z ustawień druku: {peak:.2f} kgf·cm")

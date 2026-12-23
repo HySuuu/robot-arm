@@ -17,7 +17,7 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip check
-      - run: python tools/sync_config.py --check
+      - run: python -m tools.release_gate
       - run: ruff check host tests tools
       - shell: bash
         run: for i in 1 2 3; do python -m pytest -q tests || exit 1; done

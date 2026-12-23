@@ -1,26 +1,28 @@
 # Zestawienie materiałowe (BOM)
 
-> **R2** · Zestawienie dotyczy Jengi. Uwzględnij dodatkowo parę sprężyn, pręt i mocowania według [modelu obciążeń](17_R2.md). Koszt i wykonanie tych elementów wymagają potwierdzenia.
+> **R2** · Zestawienie dotyczy Jengi. Uwzględnij dodatkowo parę sprężyn, pręt i mocowania według [listy kompensacji](45_kompensacja.md). Koszt i wykonanie tych elementów wymagają potwierdzenia. R7 ich nie obejmuje.
 
-Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys z linkami: [07_kosztorys.md](07_kosztorys.md).
+Zakupy według [kosztorysu R7](07_kosztorys.md) z 20.12.2026, źródło [Botland_R7.xlsx](Botland_R7.xlsx).
 
 ## Elementy ujęte w kosztorysie
 | Poz. | Element | Ilość | Cena jedn. | Razem |
 | --- | --- | --- | --- | --- |
-| 1 | Serwo PowerHD LF-20MG, 20 kg·cm (bark, łokieć) | 2 | 99,90 zł | 199,80 zł |
-| 2 | Serwo TowerPro MG946R, metalowa przekładnia (podstawa, nadgarstek) | 2 | 69,00 zł | 138,00 zł |
-| 3 | Serwo MG-90S, metalowa przekładnia (obrót chwytaka, chwytak + zapas) | 3 | 22,90 zł | 68,70 zł |
+| 1 | Serwo PowerHD LF-20MG, 20 kg·cm, 180° (bark, łokieć) | 2 | 99,90 zł | 199,80 zł |
+| 2 | Serwo TowerPro MG946R, 13 kg·cm, 200° (podstawa, nadgarstek) | 2 | 69,00 zł | 138,00 zł |
+| 3 | Serwo MG-90S • obrót i dwa chwytaki | 3 | 22,90 zł | 68,70 zł |
 | 4 | Sterownik serw Joy-IT Motorino ARD-Moto3 (PCA9685) | 1 | 79,00 zł | 79,00 zł |
-| 5 | Cytron Maker Uno (zgodny z Arduino Uno) | 1 | 37,90 zł | 37,90 zł |
-| 6 | Zasilacz impulsowy 5 V / 4 A, wtyk 5,5/2,1 | 1 | 34,90 zł | 34,90 zł |
-| 7 | Wyłącznik IRS-201-1A | 1 | 2,90 zł | 2,90 zł |
-| 8 | Czujnik nacisku FSR Ø7,6 mm, 2 g–1,5 kg, długie wyprowadzenia (DNG-28671) | 1 | 20,00 zł | 20,00 zł |
-| 9 | Łożysko 608-2RS 8×22×7 | 1 | 9,62 zł | 9,62 zł |
-| | **Razem** | | | **590,82 zł** |
+| 5 | Cytron Maker Uno | 1 | 37,90 zł | 37,90 zł |
+| 6 | Mean Well LRS-100-5, 5 V, 18 A, 90 W | 1 | 79,90 zł | 79,90 zł |
+| 7 | Wyłącznik roboczy IRS-101-8C/D • 12 V DC, 20 A | 1 | 2,90 zł | 2,90 zł |
+| 8 | Czujnik nacisku FSR Ø7,6 mm, 2 g–1,5 kg, długie wyprowadzenia | 2 | 20,00 zł | 40,00 zł |
+| 9 | Gniazda 5 × 20 mm z przewodami, 10 szt. | 1 | 10,60 zł | 10,60 zł |
+| 10 | Kradex Z2A W, wentylowana 178 × 147 × 90 mm | 1 | 19,90 zł | 19,90 zł |
+| | **Razem brutto bez dostawy** | | | **676,70 zł** |
 
 ## Do dokupienia (drobne)
 | Element | Ilość | Uwagi |
 | --- | --- | --- |
+| Łożysko 608-2RS 8×22×7 | 1 | bark, poza R7 |
 | Kabel micro-USB z transmisją danych | 1 | do Maker Uno |
 | Śruba M3×25 + nakrętka | 3 | czopy przegubów |
 | Śruba M3×12 + nakrętka | 16 | uszy serw |
@@ -29,11 +31,23 @@ Ceny według zestawienia z 19.12.2026 (Botland, RS Components). Pełny kosztorys
 | Śruba M3×6 | 4 | Maker Uno do dystansów |
 | Śruba M4×10 + podkładka M4 | 4 | skrzynka do platformy |
 | Żywica epoksydowa 2-składnikowa | 1 | orczyki dużych serw |
-| Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe | ok. 1,5 m | przedłużki serw (kanały 3–5) |
-| Przewód 0,5 mm² (czerwony, czarny) | ok. 0,5 m | zasilanie serw przez wyłącznik |
-| Rezystor 10 kΩ | 1 | dzielnik FSR, A0 |
-| Platforma: płyta 730 × 445 × 7 mm, 4 gwinty M4 | 1 | stal, bez profili |
+| Przewód 3-żyłowy 0,2–0,35 mm², koszulki termokurczliwe | ok. 2,5 m | przedłużki serw (kanały 2–5), [długości](05_elektronika.md) |
+| Przewody zasilania serw (czerwony, czarny) | wg trasy | przekrój dobrać do zabezpieczenia i zacisków, [zasilanie](05_elektronika.md) |
+| Wkładki bezpiecznikowe 5 × 20 mm | wg doboru | wartość wymaga decyzji, [zasilanie](05_elektronika.md) |
+| Rezystor 10 kΩ | 1 | dzielnik FSR, A0; drugi czujnik z R7 nie ma przypisanego wejścia |
+| Platforma: płyta 340 × 340 × 7 mm, 4 gwinty M4 | 1 | stal, bez profili |
 | Opaski zaciskowe, guma/taśma antypoślizgowa | – | przewody, szczęki |
+
+## Brakujące w projekcie, do potwierdzenia
+
+Te otwory są w plikach STL, ale śrub do nich nie było w żadnym zestawieniu. Długości policzono z modelu, dlatego przed zakupem sprawdź je na wydrukach. Lista nie zmienia kosztorysu R7.
+
+| Element | Ilość | Miejsce |
+| --- | --- | --- |
+| Śruba M3×16 + podkładka i nakrętka | 1 | adapter Jengi do bazy chwytaka |
+| Śruba M3×18 + nakrętka | 1 | pokrętło szybkozłącza |
+| Śruba stożkowa M4×20 + nakrętka | 4 | wsporniki sprężyn, [otwory do wywiercenia](04_montaz.md) |
+| Śruby M3 z nakrętkami | 3 | osie palca i stopek chwytaka adaptacyjnego, opcja |
 
 ## Części drukowane
 | Plik | Ilość |

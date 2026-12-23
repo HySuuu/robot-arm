@@ -5,12 +5,15 @@ from itertools import accumulate
 from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
+from host.config.tools import require
 from host.simulation.assembly import draw_model
 
+from .board import Board
+from .screens import Dialog
+from .tasks import Worker
 from .vision import Held, automatic, identify, playback
-from .vision_ui import Board, Worker
 from .watch import board_demo, locate, retry
 
 MODES = (("color", "Kolory"), ("shape", "Kształty"), ("stack", "Wieża Jenga"))
@@ -27,7 +30,7 @@ def plan_show(cfg, mode, cancel):
     return frames, list(accumulate(row[1] for row in frames))
 
 
-class Festival(QDialog):
+class Festival(Dialog):
     setting = False
 
     def __init__(self, w):
@@ -180,13 +183,13 @@ class Festival(QDialog):
         self.timer.stop()
         self.delay.stop()
         if self.worker:
-            self.worker.requestInterruption()
-            self.worker.wait()
+            self.worker.shutdown()
             self.worker = None
         super().done(code)
 
 
 def launch_show(w):
+    require(w.cfg.tool, "klocek")
     w.console.halt()
     dialog = Festival(w)
     dialog.exec()

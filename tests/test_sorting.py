@@ -20,7 +20,7 @@ def test_mat_perspective():
     items, _ = scan(frame, target)
     assert [b.color for b in items] == ["niebieski", "czerwony", "zielony"]
     assert [b.shape for b in items] == ["kwadrat", "koło", "prostokąt"]
-    assert [b.x for b in items] == pytest.approx([110, 175, 231], abs=1)
+    assert [b.x for b in items] == pytest.approx([215, 265, 315], abs=1)
     assert [b.y for b in items] == pytest.approx([-100] * 3, abs=1)
 
 
@@ -45,11 +45,11 @@ def test_invalid_input():
         scan(img, corners)
 
 
-@pytest.mark.parametrize("shape,x", [(False, [235, 115, 175]), (True, [175, 115, 235])])
-def test_paths(shape, x):
+@pytest.mark.parametrize("shape,y", [(False, [15, 135, 75]), (True, [75, 135, 15])])
+def test_paths(shape, y):
     items, _ = scan(*example())
     moves = schedule(items, CFG, shape)
-    assert [m.target.x for m in moves] == x
+    assert [(m.target.x, m.target.y) for m in moves] == [(220, v) for v in y]
     for i, m in enumerate(moves):
         assert m.frame(0)[1] == m.source
         assert m.frame(m.duration)[1] == m.target
@@ -61,7 +61,7 @@ def test_paths(shape, x):
 def test_occupied_and_capacity():
     a, b, c = scan(*example())[0]
     with pytest.raises(ValueError, match="Zajęte"):
-        schedule([a, replace(b, x=235, y=115)], CFG)
+        schedule([a, replace(b, x=220, y=15)], CFG)
     with pytest.raises(ValueError, match="dwa"):
         schedule([a, replace(b, color=a.color), replace(c, color=a.color)], CFG)
     with pytest.raises(ValueError):

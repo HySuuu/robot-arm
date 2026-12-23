@@ -31,21 +31,25 @@ def check_vision(cfg, camera):
     )
     with mp.tasks.vision.HandLandmarker.create_from_options(options) as model:
         result = model.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=image), 0)
-        print("Model OK. Źródło:", "kamera" if camera else "obraz testowy",
-              "Liczba dłoni:", len(result.hand_landmarks))
+        print(
+            "Model OK. Źródło:",
+            "kamera" if camera else "obraz testowy",
+            "Liczba dłoni:",
+            len(result.hand_landmarks),
+        )
 
 
 def read_fsr(link, samples):
     link.connect()
     try:
-        print("READY")
+        print("READY,", link.firmware)
         for i in range(samples):
             if i:
                 time.sleep(0.2)
             status = link.query_status()
             if status is None or status.fsr is None:
                 raise RuntimeError("Brak POS z odczytem FSR.")
-            print("Pozycje sterownika", status.angles, "FSR", status.fsr)
+            print("Kąty zadane przez Uno", status.commanded, "FSR", status.fsr)
     finally:
         link.close(go_home=False)
 

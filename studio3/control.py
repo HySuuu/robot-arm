@@ -4,14 +4,13 @@ from dataclasses import fields
 import json
 import os
 
-from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtCore import QPointF, QSettings, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QGridLayout,
     QHBoxLayout,
@@ -26,7 +25,17 @@ from PySide6.QtWidgets import (
 )
 
 from .blocks import OPS, compile_blocks, profile, smooth
+from .projects import check_program
+from .screens import Dialog
 
+LESSON = [
+    ["Powtórz", "2"],
+    ["Otwórz", ""],
+    ["Czekaj", "400"],
+    ["Zamknij", ""],
+    ["Koniec", ""],
+    ["Startowa", ""],
+]
 KEYS = "ADSWFGRTHYJK"
 HINTS = {
     "Oś": ("Numer osi i kąt lub zmienna", "1 120"),
@@ -36,6 +45,35 @@ HINTS = {
     "Jeśli ≥": ("Zmienna i próg", "x 90"),
     "Powtórz": ("Liczba powtórzeń", "2"),
 }
+
+
+def read_profile(cfg, raw):
+    """Return checked input ranges and the resulting configuration, or raise ValueError."""
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError, RecursionError) as e:
+        raise ValueError("Nieczytelny zapis profilu") from e
+    if not isinstance(data, list) or len(data) != len(fields(cfg.mapping)):
+        raise ValueError("Nieprawidłowa liczba zakresów")
+    for pair in data:
+        if not isinstance(pair, list) or len(pair) != 2 or not all(type(x) in (int, float) for x in pair):
+            raise ValueError("Zakres musi zawierać dwie liczby")
+        # Limits of the edit boxes. NaN fails the comparison as well.
+        if not all(abs(x) <= 360 for x in pair):
+            raise ValueError("Zakres poza granicami ±360")
+    return data, profile(cfg, data)
+
+
+def read_lesson(cfg, raw):
+    """Return the checked block program and recordings, or raise ValueError."""
+    try:
+        rows, clips = json.loads(raw)
+        if isinstance(clips, list):
+            clips = {"Ruch 1": clips} if clips else {}
+        check_program(cfg, rows, clips)
+    except (TypeError, ValueError, OverflowError, RecursionError) as e:
+        raise ValueError("Nieczytelny program lub nagranie") from e
+    return rows, clips
 
 
 class Stick(QWidget):
@@ -62,9 +100,10 @@ class Stick(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         r = min(self.width(), self.height()) * 0.35
         c = QPointF(self.rect().center())
-        p.setPen(QColor("#748899"))
+        dark = self.palette().window().color().lightness() < 128
+        p.setPen(QColor("#8ea3ba" if dark else "#526578"))
         p.drawEllipse(c, r, r)
-        p.setBrush(QColor("#15b9ac"))
+        p.setBrush(QColor("#15b9ac" if dark else "#08776e"))
         p.drawEllipse(c + QPointF(self.xy[0] * r, -self.xy[1] * r), 11, 11)
 
 
@@ -88,7 +127,7 @@ def button(layout, name, fn):
     return b
 
 
-class Console(QDialog):
+class Console(Dialog):
     def __init__(self, w):
         super().__init__(w)
         self.w = w
@@ -180,7 +219,7 @@ class Console(QDialog):
         self.status = QLabel("Gotowy")
         self.status.setWordWrap(True)
         outer.addWidget(self.status)
-        button(outer, "■  Stop   /   Esc", self.halt)
+        self.pinned = [button(outer, "■  Stop   /   Esc", self.halt)]
         self.users.activated.connect(self.select)
         self.users.setCurrentText(w.settings.value("operator", "Domyślny"))
         self.select()
@@ -191,11 +230,35 @@ class Console(QDialog):
 
     def select(self):
         default = [getattr(self.w.cfg.mapping, f.name).src for f in fields(self.w.cfg.mapping)]
-        data = json.loads(self.w.settings.value("gestures/" + self.users.currentText(), json.dumps(default)))
-        for box, x in zip(self.boxes, sum(data, [])):
+        name = self.users.currentText()
+        raw = self.w.settings.value("gestures/" + name, json.dumps(default))
+        try:
+            data, cfg = read_profile(self.w.cfg, raw)
+        except ValueError as e:
+            data, cfg = default, profile(self.w.cfg, default)
+            note = self.quarantine("gestures/" + name, "gestures-damaged/" + name, raw)
+            self.warn(f"Profil {name} uszkodzony ({e}) • użyto domyślnego • {note}")
+        for box, x in zip(self.boxes, [x for pair in data for x in pair]):
             box.setValue(x)
-        self.w.gesture_cfg = profile(self.w.cfg, data)
-        self.w.settings.setValue("operator", self.users.currentText())
+        self.w.gesture_cfg = cfg
+        self.w.settings.setValue("operator", name)
+
+    def quarantine(self, key, backup, raw):
+        """Move a damaged entry aside. Drop the original only after the copy is stored."""
+        s = self.w.settings
+        n = 1
+        while s.contains(f"{backup}/{n}"):
+            n += 1
+        s.setValue(f"{backup}/{n}", raw)
+        s.sync()
+        if s.status() != QSettings.NoError:
+            return "nie zapisano kopii, oryginał pozostał bez zmian"
+        s.remove(key)
+        return f"kopia: {backup}/{n}"
+
+    def warn(self, text):
+        self.status.setText(text)
+        self.w.statusBar().showMessage(text, 20000)
 
     def apply(self):
         name = self.users.currentText().strip()
@@ -264,14 +327,13 @@ class Console(QDialog):
         self.status.setText("Zapisano program i nagranie lokalnie")
 
     def load(self):
-        rows, clips = json.loads(
-            self.w.settings.value(
-                "lesson",
-                '[[["Powtórz","2"],["Otwórz",""],["Czekaj","400"],["Zamknij",""],["Koniec",""],["Startowa",""]],[]]',
-            )
-        )
-        if isinstance(clips, list):
-            clips = {"Ruch 1": clips} if clips else {}
+        raw = self.w.settings.value("lesson", json.dumps([LESSON, {}]))
+        try:
+            rows, clips = read_lesson(self.w.cfg, raw)
+        except ValueError as e:
+            rows, clips = LESSON, {}
+            note = self.quarantine("lesson", "lesson-damaged", raw)
+            self.warn(f"{e} • użyto programu przykładowego • {note}")
         self.restore(rows, clips)
 
     def select_clip(self, name):
@@ -290,6 +352,7 @@ class Console(QDialog):
     def run(self, rows=None):
         self.halt()
         try:
+            self.w.tooling.check()
             frames = compile_blocks(self.w.cfg, self.w.q, self.rows() if rows is None else rows, self.clips)
         except ValueError as e:
             return self.status.setText(str(e))
@@ -313,6 +376,7 @@ class Console(QDialog):
             self.status.setText(f"Wygładzono {len(self.track)} próbek")
         else:
             self.w.stop()
+            self.w.tooling.begin()
             self.track = [self.w.q.copy()]
             self.library.setEnabled(False)
             self.recording = True

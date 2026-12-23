@@ -1,0 +1,27 @@
+﻿element;sztuk;masa_g;uwagi
+obrotnica;1;;wydruk bez śrub i nakrętek
+wspornik_A;1;;wydruk bez śrub i nakrętek
+wspornik_B;1;;wydruk bez śrub i nakrętek
+ramie;1;;wydruk bez śrub i nakrętek
+czop0;1;;czop z łożyskiem, plik czop_lozysko, bez łożyska
+przedramie;1;;wydruk bez śrub i nakrętek
+czop1;1;;czop łokcia, plik czop
+nadgarstek;1;;wydruk bez śrub i nakrętek
+czop2;1;;czop nadgarstka, plik czop
+chwytak_baza;1;;wydruk bez śrub i nakrętek
+zebatka;1;;wydruk bez śrub i nakrętek
+listwa_przednia;1;;wydruk bez śrub i nakrętek
+listwa_tylna;1;;wydruk bez śrub i nakrętek
+szczeka_przednia;1;;wydruk bez śrub i nakrętek
+szczeka_tylna;1;;wydruk bez śrub i nakrętek
+adapter_Jenga;1;;wydruk bez śrub i nakrętek
+gniazdo_nadgarstka;1;;wydruk bez śrub i nakrętek
+pokretlo_blokady;1;;wydruk bez śrub i nakrętek
+servo1;1;;LF20MG barku z przewodem i orczykiem
+servo2;1;;LF20MG łokcia
+servo3;1;;MG946R nadgarstka
+servo4;1;;MG90S obrotu
+servo5;1;;MG90S chwytaka
+pret;1;;pręt Ø4 z zabezpieczeniem i śrubami ramienia
+osprzet;1;;śruby, FSR i przewody przy chwytaku
+klocek;1;;klocek Jenga, zważ np. 10 sztuk razem i wpisz 10

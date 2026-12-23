@@ -24,18 +24,31 @@ struct Response {
 
 class ArmController {
  public:
-  static constexpr uint8_t RX_BUF_SIZE = 48;
+  static constexpr uint8_t RX_BUF_SIZE = 56;  // najdłuższa ramka ma 51 znaków
+  // Wersja i funkcje, wysyłane przed READY oraz po <I>. Nazwy bitów: host/serial_link/protocol.py.
+  static constexpr uint8_t PROTOCOL_VERSION = 2;
+  static constexpr uint16_t FEATURES = 0x01BF;
   static constexpr uint8_t FSR_AVG_SAMPLES = 4;
 
   explicit ArmController(const ControllerConfig& cfg = defaultConfig())
       : cfg_(cfg),
-        stopped_(false),
+        stopped_(true),
+        needArm_(true),
+        fault_(false),
         armed_(false),
         jog_(false),
         watchdogTriggered_(false),
+        homing_(false),
+        powered_(0),
+        powering_(false),
+        lastPowerMs_(0),
         gripForceHold_(false),
         gripHoldPos_(cfg.restDeg[arm_cfg::GRIP_CHANNEL]),
         lastCmdMs_(0),
+        lastLinkMs_(0),
+        session_(0),
+        lastSeq_(0),
+        ignored_(false),
         lastStepMs_(0),
         stepInitialized_(false),
         rxLen_(0),
@@ -55,11 +68,25 @@ class ArmController {
     }
   }
 
+  // Po starcie sterownik czeka na <R>. Wcześniej żaden kanał nie dostaje impulsów.
   void begin(uint32_t nowMs) {
     lastCmdMs_ = nowMs;
+    lastLinkMs_ = nowMs;
     lastStepMs_ = nowMs;
     stepInitialized_ = true;
     watchdogTriggered_ = false;
+  }
+
+  // Awaria PWM lub I2C. Blokada trwa do resetu, każda ramka dostaje ERR PWM.
+  void fault() {
+    freeze_();
+    fault_ = true;
+  }
+
+  Response identity() const {
+    Response resp;
+    formatIdentity_(resp);
+    return resp;
   }
 
   Response feedChar(char c, uint32_t nowMs) {
@@ -114,7 +141,7 @@ class ArmController {
         return resp;
       }
       rxBuf_[rxLen_] = '\0';
-      handlePayload_(rxBuf_, rxLen_, nowMs, resp);
+      handleFrame_(rxBuf_, rxLen_, nowMs, resp);
       rxLen_ = 0;
       return resp;
     }
@@ -132,6 +159,7 @@ class ArmController {
       updateFsr_(fsrRaw);
       lastStepMs_ = nowMs;
       lastCmdMs_ = nowMs;
+      lastLinkMs_ = nowMs;
       stepInitialized_ = true;
       return false;
     }
@@ -140,13 +168,28 @@ class ArmController {
     if ((armed_ || jog_) && static_cast<uint32_t>(nowMs - lastCmdMs_) >= cfg_.watchdogMs) {
       freeze_();
     }
-    // Watchdog 500 ms: brak ramek -> płynny powrót do spoczynku (nieaktywny przy <S>).
-    // Chwytak zachowuje bieżący stan, żeby chwilowa utrata dłoni w kadrze
-    // nie upuściła trzymanego klocka.
+    // Watchdog 500 ms bez celów: przeguby stają (nieaktywny przy <S>). Powrót do spoczynku
+    // zaczyna się dopiero, gdy późniejsza ramka, np. <P>, potwierdzi łączność.
+    // Chwytak zachowuje cel, żeby chwilowa utrata dłoni w kadrze nie upuściła klocka.
     if (!stopped_ && !watchdogTriggered_ &&
         static_cast<uint32_t>(nowMs - lastCmdMs_) >= cfg_.watchdogMs) {
       watchdogTriggered_ = true;
+      for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
+        if (i != arm_cfg::GRIP_CHANNEL) target_[i] = current_[i];
+      }
+    }
+    if (!stopped_ && watchdogTriggered_ && !homing_ &&
+        static_cast<uint32_t>(lastLinkMs_ - lastCmdMs_) >= cfg_.watchdogMs) {
+      homing_ = true;
       commandHome_(false);
+    }
+
+    // Cisza w porcie, także bez <P>, oznacza utratę łączności: zatrzymanie w miejscu,
+    // również w trakcie powrotu. Kolejny ruch wymaga świadomego <R>.
+    if (!stopped_ && !jog_ &&
+        static_cast<uint32_t>(nowMs - lastLinkMs_) >= cfg_.watchdogMs) {
+      freeze_();
+      needArm_ = true;
     }
 
     uint32_t dtMs = static_cast<uint32_t>(nowMs - lastStepMs_);
@@ -167,6 +210,12 @@ class ArmController {
       return false;
     }
 
+    // Pierwsze <R> po resecie włącza impulsy po kolei. Ruch zaczyna się po ostatnim kanale.
+    bool moved = powering_ && powerNext_(nowMs);
+    if (powering_) {
+      return moved;
+    }
+
     // Zabezpieczenie czujnikiem nacisku FSR podczas zamykania chwytaka
     if (cfg_.fsrThreshold > 0) {
       const float closeSign = closeDirectionSign_();
@@ -184,8 +233,6 @@ class ArmController {
     }
 
     const float dtSec = static_cast<float>(dtMs) * 0.001f;
-    bool moved = false;
-
     for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
       const float maxDelta = cfg_.maxSpeedDegS[i] * dtSec;
       const float diff = target_[i] - current_[i];
@@ -219,13 +266,38 @@ class ArmController {
     return (ch < arm_cfg::NUM_SERVOS) ? target_[ch] : 0.0f;
   }
 
+  // Kanał bez impulsów od resetu do pierwszego <R> lub kroku serwisowego tej osi.
+  bool isPowered(uint8_t ch) const { return (powered_ >> ch) & 1U; }
+
   bool isStopped() const { return stopped_; }
+  bool needsArming() const { return needArm_; }
+  bool isFault() const { return fault_; }
+  uint16_t session() const { return session_; }
   bool isWatchdogTriggered() const { return watchdogTriggered_; }
   bool isGripForceHeld() const { return gripForceHold_; }
   uint16_t fsrFiltered() const { return fsrFiltered_; }
   const ControllerConfig& config() const { return cfg_; }
 
  private:
+  static constexpr uint8_t ALL_POWERED = (1U << arm_cfg::NUM_SERVOS) - 1U;
+
+  // Zwraca true po włączeniu kanału. Odstęp obowiązuje także po ostatnim.
+  bool powerNext_(uint32_t nowMs) {
+    bool changed = false;
+    while (static_cast<uint32_t>(nowMs - lastPowerMs_) >= cfg_.startupDelayMs) {
+      if (powered_ == ALL_POWERED) {
+        powering_ = false;
+        break;
+      }
+      uint8_t ch = 0;
+      while (isPowered(ch)) ++ch;
+      powered_ = static_cast<uint8_t>(powered_ | (1U << ch));
+      lastPowerMs_ = nowMs;
+      changed = true;
+    }
+    return changed;
+  }
+
   float closeDirectionSign_() const {
     // GRIP_DIRECTION = +1 => otwarcie 90mm (~171°), zamknięcie 5mm (~9°), więc zamykanie to kierunek -1
     return (cfg_.gripDirection >= 0) ? -1.0f : 1.0f;
@@ -311,8 +383,131 @@ class ArmController {
 
   void freeze_() {
     stopped_ = true;
-    armed_ = jog_ = gripForceHold_ = false;
+    armed_ = jog_ = gripForceHold_ = powering_ = false;
     for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) target_[i] = current_[i];
+  }
+
+  // Cztery znaki 0-9 i A-F. Zwraca false dla innego znaku.
+  static bool hexWord_(const char* text, uint16_t& value) {
+    value = 0;
+    for (uint8_t i = 0; i < 4; ++i) {
+      const char c = text[i];
+      uint8_t digit;
+      if (c >= '0' && c <= '9') {
+        digit = static_cast<uint8_t>(c - '0');
+      } else if (c >= 'A' && c <= 'F') {
+        digit = static_cast<uint8_t>(c - 'A' + 10);
+      } else {
+        return false;
+      }
+      value = static_cast<uint16_t>((value << 4) | digit);
+    }
+    return true;
+  }
+
+  // CRC-16/CCITT-FALSE, w Pythonie binascii.crc_hqx(dane, 0xFFFF).
+  static uint16_t crc16_(const char* text, uint8_t len) {
+    uint16_t crc = 0xFFFFU;
+    for (uint8_t i = 0; i < len; ++i) {
+      crc = static_cast<uint16_t>(crc ^ (static_cast<uint16_t>(static_cast<uint8_t>(text[i])) << 8));
+      for (uint8_t bit = 0; bit < 8; ++bit) {
+        crc = static_cast<uint16_t>((crc & 0x8000U) ? ((crc << 1) ^ 0x1021U) : (crc << 1));
+      }
+    }
+    return crc;
+  }
+
+  void reject_(Response& resp, const char* msg) {
+    if (armed_ || jog_) freeze_();
+    setMsg_(resp, msg);
+  }
+
+  // Dopisuje numer żądania, np. "ACK #0001".
+  static void tag_(Response& resp, uint16_t seq) {
+    const size_t used = strlen(resp.text);
+    snprintf(resp.text + used, sizeof(resp.text) - used, " #%04X", static_cast<unsigned int>(seq));
+  }
+
+  void formatIdentity_(Response& resp) const {
+    resp.hasMessage = true;
+    snprintf(resp.text, sizeof(resp.text), "PROTO %u %04X", static_cast<unsigned int>(PROTOCOL_VERSION),
+             static_cast<unsigned int>(FEATURES));
+  }
+
+  // Koperta: <N5A3C> otwiera sesję, <@5A3C0001:R*CRC4> to polecenie numer 1 tej sesji.
+  // Bez <N....> sterownik przyjmuje ramki w dotychczasowym formacie.
+  void handleFrame_(const char* buf, uint8_t len, uint32_t nowMs, Response& resp) {
+    if (fault_) {
+      setMsg_(resp, "ERR PWM");
+      return;
+    }
+    if (buf[0] == 'N') {
+      uint16_t id = 0;
+      if (len != 5 || !hexWord_(buf + 1, id) || id == 0) {
+        reject_(resp, "ERR format");
+        return;
+      }
+      freeze_();
+      needArm_ = true;
+      session_ = id;
+      lastSeq_ = 0;
+      lastLinkMs_ = nowMs;
+      resp.hasMessage = true;
+      snprintf(resp.text, sizeof(resp.text), "SESSION %04X", static_cast<unsigned int>(session_));
+      return;
+    }
+    if (buf[0] == '@') {
+      handleNumbered_(buf, len, nowMs, resp);
+      return;
+    }
+    const bool passive =
+        len == 1 && (buf[0] == 'S' || buf[0] == 'P' || buf[0] == 'V' || buf[0] == 'I');
+    if (session_ != 0 && !passive) {
+      reject_(resp, "ERR session");
+      return;
+    }
+    lastLinkMs_ = nowMs;
+    handlePayload_(buf, len, nowMs, resp);
+  }
+
+  // @SSSSNNNN:polecenie*CCCC
+  void handleNumbered_(const char* buf, uint8_t len, uint32_t nowMs, Response& resp) {
+    uint16_t id = 0, seq = 0, crc = 0;
+    const bool shape = len > 15 && buf[9] == ':' && buf[len - 5] == '*' && hexWord_(buf + 1, id) &&
+                       hexWord_(buf + 5, seq) && hexWord_(buf + len - 4, crc);
+    if (!shape) {
+      reject_(resp, "ERR format");
+      return;
+    }
+    const char* inner = buf + 10;
+    const uint8_t innerLen = static_cast<uint8_t>(len - 15);
+    const bool intact = crc16_(buf, static_cast<uint8_t>(len - 5)) == crc;
+    const uint16_t ahead = static_cast<uint16_t>(seq - lastSeq_);
+    const bool fresh = intact && session_ != 0 && id == session_ && ahead != 0 && ahead < 0x8000U;
+    // STOP działa mimo obcej sesji, starego numeru i błędnej sumy.
+    if (innerLen == 1 && inner[0] == 'S') {
+      if (fresh) lastSeq_ = seq;
+      lastLinkMs_ = nowMs;
+      freeze_();
+      setMsg_(resp, "ACK");
+      tag_(resp, seq);
+      return;
+    }
+    if (!intact) {
+      reject_(resp, "ERR crc");
+      return;
+    }
+    if (!fresh) {
+      reject_(resp, (session_ == 0 || id != session_) ? "ERR session" : "ERR stale");
+      tag_(resp, seq);
+      return;
+    }
+    lastSeq_ = seq;
+    lastLinkMs_ = nowMs;
+    ignored_ = false;
+    handlePayload_(inner, innerLen, nowMs, resp);
+    if (!resp.hasMessage) setMsg_(resp, ignored_ ? "ERR stop" : "ACK");
+    tag_(resp, seq);
   }
 
   void handlePayload_(const char* buf, uint8_t len, uint32_t nowMs, Response& resp) {
@@ -347,8 +542,9 @@ class ArmController {
         setMsg_(resp, "ERR limit");
         return;
       }
-      armed_ = stopped_ = watchdogTriggered_ = false;
+      armed_ = stopped_ = watchdogTriggered_ = homing_ = false;
       jog_ = true;
+      powered_ = static_cast<uint8_t>(powered_ | (1U << axis));  // tylko ta oś
       lastCmdMs_ = nowMs;
       target_[axis] = goal;
       setMsg_(resp, "JOG BUSY");
@@ -362,21 +558,33 @@ class ArmController {
     if (len == 1) {
       const char cmd = buf[0];
       if (cmd == 'H') {
-        if (!stopped_) {
+        if (needArm_) {
+          setMsg_(resp, "ERR arm");
+        } else if (stopped_) {
+          ignored_ = true;
+        } else {
           lastCmdMs_ = nowMs;
-          watchdogTriggered_ = false;
+          watchdogTriggered_ = homing_ = false;
           commandHome_(true);
         }
         return;
       }
       if (cmd == 'R') {
-        stopped_ = false;
+        stopped_ = needArm_ = false;
         lastCmdMs_ = nowMs;
-        watchdogTriggered_ = false;
+        watchdogTriggered_ = homing_ = false;
+        if (powered_ != ALL_POWERED && !powering_) {
+          powering_ = true;
+          lastPowerMs_ = nowMs - cfg_.startupDelayMs;  // pierwszy kanał od razu
+        }
         return;
       }
       if (cmd == 'P') {
         formatPos_(resp);
+        return;
+      }
+      if (cmd == 'I') {
+        formatIdentity_(resp);
         return;
       }
       setMsg_(resp, "ERR cmd");
@@ -444,13 +652,18 @@ class ArmController {
       return;
     }
 
+    if (needArm_) {
+      setMsg_(resp, "ERR arm");
+      return;
+    }
     if (stopped_) {
       // Zgodnie ze specyfikacją: w stanie STOP (<S>) ignorujemy kąty
+      ignored_ = true;
       return;
     }
 
     lastCmdMs_ = nowMs;
-    watchdogTriggered_ = false;
+    watchdogTriggered_ = homing_ = false;
     for (uint8_t i = 0; i < arm_cfg::NUM_SERVOS; ++i) {
       const float clamped =
           clampFloat(parsed[i] / (precise ? 100.0f : 1.0f), cfg_.minDeg[i], cfg_.maxDeg[i]);
@@ -466,12 +679,22 @@ class ArmController {
   float current_[arm_cfg::NUM_SERVOS];
   float target_[arm_cfg::NUM_SERVOS];
   bool stopped_;
+  bool needArm_;  // po starcie, <N..> i utracie łączności, do <R>
+  bool fault_;
   bool armed_;
   bool jog_;
   bool watchdogTriggered_;
+  bool homing_;       // powrót po watchdogu już zadany
+  uint8_t powered_;   // maska kanałów z impulsami
+  bool powering_;
+  uint32_t lastPowerMs_;
   bool gripForceHold_;
   float gripHoldPos_;
   uint32_t lastCmdMs_;
+  uint32_t lastLinkMs_;
+  uint16_t session_;  // 0 = brak sesji, ramki bez numerów
+  uint16_t lastSeq_;
+  bool ignored_;  // ostatnie polecenie pominięte w STOP
   uint32_t lastStepMs_;
   bool stepInitialized_;
 

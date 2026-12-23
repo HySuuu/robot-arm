@@ -38,7 +38,7 @@ def test_perspective_profile():
     p = Profile((650, 690), dst.tolist())
     p = Profile.loads(p.dumps(), frame)
     items, _ = identify(p.correct(frame), p.corners, False)
-    assert [i.x for i in items] == pytest.approx([110, 175, 231], abs=1)
+    assert [i.x for i in items] == pytest.approx([215, 265, 315], abs=1)
     with pytest.raises(ValueError):
         p.correct(img)
     with pytest.raises(ValueError):
@@ -65,9 +65,9 @@ def test_video_ids(tmp_path):
         ok, img = cap.read()
         assert ok
         tracked = dict(tracker.update(identify(img, corners, False)[0]))
-        assert tracked[2].x == pytest.approx(170 - i * 7.5, abs=1.5)
+        assert tracked[2].x == pytest.approx(320 - i * 7.5, abs=1.5)
         if i not in (5, 6):
-            assert tracked[1].x == pytest.approx(67.5 + i * 7.5, abs=1.5)
+            assert tracked[1].x == pytest.approx(217.5 + i * 7.5, abs=1.5)
     cap.release()
     for _ in range(5):
         tracker.update([])
@@ -92,15 +92,15 @@ def test_end_to_end(mode):
     final = batches[-1][-1][2]
     if mode == "stack":
         assert [b.z for b in final] == [0, 15]
-        assert all(b.x == 160 and b.y == 95 for b in final)
+        assert all(b.x == 235 and b.y == 115 for b in final)
     else:
-        assert [o.x for o in final] == ([235, 115, 175] if mode == "color" else [175, 115, 235])
-        assert all(o.y == 115 for o in final)
+        assert [o.y for o in final] == ([15, 135, 75] if mode == "color" else [75, 135, 15])
+        assert all(o.x == 220 for o in final)
 
 
 def test_rejection():
     items, _ = identify(*demo(True), True)
     with pytest.raises(ValueError):
-        automatic([items[0], replace(items[1], x=160, y=95)], load_config(), "stack")
+        automatic([items[0], replace(items[1], x=235, y=115)], load_config(), "stack")
     with pytest.raises(InterruptedError):
         automatic(items, load_config(), "stack", lambda: True)

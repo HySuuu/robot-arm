@@ -174,7 +174,7 @@ class Target:
                 if self.app.moments is not None:
                     pose = forward_kinematics_from_servos(sample(self.rows, t)[1], self.app.cfg.kinematics)
                     a = pose.theta1_deg
-                    net = shoulder_load(self.app.moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg))[1]
+                    net = shoulder_load(self.app.moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg), self.app.cfg.springs)[1]
                     self.loads.append((t, net))
                 if pairs:
                     self.blocked = True

@@ -6,22 +6,12 @@ import shutil
 from studio3 import __version__
 from studio3.release import INDEX, inventory
 
+# Cały katalog docs, bo instrukcje odwołują się do siebie i do arkuszy.
 FILES = (
-    "docs/33_platforma.md",
-    "docs/platforma-730.svg",
-    "docs/34_sprzet.md",
-    "docs/35_pokaz.md",
-    "docs/36_plyta.md",
-    "docs/37_wydanie.md",
-    "docs/38_statyka.md",
-    "docs/39_dynamika.md",
-    "docs/40_jenga.md",
-    "docs/41_wieza.md",
-    "docs/42_obserwacja.md",
-    "docs/43_wznowienie.md",
-    "docs/44_os_wiezy.md",
-    "hardware/production/RA-P01-A.pdf",
-    "hardware/production/RA-P01-A.dxf",
+    "README.md",
+    "CHANGELOG.md",
+    "hardware/production/RA-P02-A.pdf",
+    "hardware/production/RA-P02-A.dxf",
     "hardware/cad/platforma.scad",
     "firmware/arm_controller/arm_controller.ino",
     "firmware/arm_controller/arm_logic.h",
@@ -36,6 +26,7 @@ def assemble(root, windows):
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(name, target)
+    shutil.copytree("docs", root / "docs", dirs_exist_ok=True)
     if windows:
         for name, flags in COMMANDS.items():
             (root / (name + ".cmd")).write_bytes(

@@ -2,7 +2,9 @@
 
 Otwórz Sprzęt → Stanowisko serwisowe. Panel zatrzymuje odtwarzanie symulacji. Trasy z kamery i symulatora pozostają offline.
 
-**Przed podłączeniem** podeprzyj mechanizm, odłącz zasilanie napędów i zapewnij niezależny wyłącznik ich zasilania. Otwarcie portu USB może zresetować Uno. Zwykła sekwencja rozruchowa firmware przebiega jeszcze przed READY i programowym STOP. Pierwszą próbę komunikacji wykonaj bez zasilania napędów. Pozycja rzeczywista może odbiegać od POS, a po podaniu zasilania serwo może wykonać większy ruch niż zadany krok.
+**Przed podłączeniem** podeprzyj mechanizm, odłącz zasilanie napędów i zapewnij niezależny wyłącznik ich zasilania. Otwarcie portu USB może zresetować Uno. Po resecie serwa nie dostają impulsów i ramię może opaść. Pierwszy krok włącza impulsy tylko wybranej osi, serwo dojeżdża wtedy do kąta obliczonego bez rampy. Pierwszą próbę komunikacji wykonaj bez zasilania napędów. Pozycja rzeczywista może odbiegać od POS, a po podaniu zasilania serwo może wykonać większy ruch niż zadany krok.
+
+Po READY sterownik czeka na uzbrojenie. Panel serwisowy nie wysyła `<R>`, a pojedynczy krok zatwierdza osobno. Zobacz [stany sterownika](47_stany.md). Pasek stanu podaje wersję protokołu, a kolumna Zmierzone pozostaje pusta bez czujnika na wale.
 
 Do nowego panelu potrzebny jest sterownik z tej wersji projektu. W Arduino IDE wybierz Uno i wgraj szkic firmware/arm_controller/arm_controller.ino wraz z nagłówkami z tego samego katalogu. Studio nie aktualizuje płytki. Samą kompilację można sprawdzić poleceniem `arduino-cli compile -b arduino:avr:uno firmware/arm_controller`. Zamknij monitor portu Arduino IDE przed połączeniem.
 

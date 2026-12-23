@@ -55,7 +55,7 @@ def schedule(items, cfg, by_shape=False):
         col = groups.index(src.shape if by_shape else src.color)
         if counts[col] >= 2:
             raise ValueError("Każda grupa mieści dwa elementy.")
-        dst = replace(src, x=(115, 175, 235)[col], y=115 - 60 * counts[col], yaw=0.0)
+        dst = replace(src, x=220 + 75 * counts[col], y=(135, 75, 15)[col], yaw=0.0)
         counts[col] += 1
         others = placed + items[i + 1 :]
         if any(overlap(obj.box, other.box) for obj in (src, dst) for other in others):

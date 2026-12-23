@@ -1,4 +1,10 @@
 -r requirements-studio3.txt
 -r requirements-gl.txt
+-r requirements-geometry.txt
 pytest>=8,<10
 ruff>=0.9,<1
+import-linter>=2.18,<3
+mypy>=2.5,<3
+hypothesis>=6,<7
+# Tylko tools.long_session
+psutil>=6,<8

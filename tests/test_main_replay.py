@@ -45,10 +45,7 @@ def test_format_frame_default_and_per_channel_limits():
     assert format_frame([-5, 90.4, 90.6, 185, 0, 180]) == "<0,90,91,180,0,180>"
 
     cfg = load_config()
-    assert (
-        format_frame([-10, 5, 160, 190, -3, 180], limits=cfg.joint_limits)
-        == "<0,15,135,180,0,171>"
-    )
+    assert format_frame([-10, 5, 160, 190, -3, 180], limits=cfg.joint_limits) == "<0,15,135,180,0,171>"
     with pytest.raises(ValueError):
         format_frame([90, 90], limits=cfg.joint_limits)
 
@@ -100,12 +97,8 @@ def test_replay_headless_smoothing_limits_and_gripper(tmp_path: Path):
             assert joint.min_deg <= v <= joint.max_deg
 
     # Filtr EMA + deadband zmniejsza sumaryczną zmienność (drgania) podstawy
-    tv_filtered = sum(
-        abs(res_filtered[i].angles[0] - res_filtered[i - 1].angles[0]) for i in range(1, 12)
-    )
-    tv_raw = sum(
-        abs(res_raw[i].angles[0] - res_raw[i - 1].angles[0]) for i in range(1, 12)
-    )
+    tv_filtered = sum(abs(res_filtered[i].angles[0] - res_filtered[i - 1].angles[0]) for i in range(1, 12))
+    tv_raw = sum(abs(res_raw[i].angles[0] - res_raw[i - 1].angles[0]) for i in range(1, 12))
     assert tv_filtered < tv_raw
 
     # Chwytak przełącza się po 5 kolejnych klatkach pięści (klatki 4..8 -> zamknięty w klatce 8)
@@ -151,7 +144,9 @@ def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
         advance(ms / 1000)
         return next(key_iter, ord("q"))
 
-    monkeypatch.setattr("host.runtime.replay.time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
+    monkeypatch.setattr(
+        "host.runtime.replay.time", types.SimpleNamespace(monotonic=lambda: clock[0], sleep=advance)
+    )
     fake = types.SimpleNamespace(
         rectangle=lambda *a, **k: None,
         line=lambda *a, **k: None,
@@ -167,9 +162,7 @@ def _install_fake_cv2(monkeypatch: pytest.MonkeyPatch, keys: list[int]) -> None:
     monkeypatch.setitem(sys.modules, "cv2", fake)
 
 
-def test_replay_gui_step_does_not_skip_or_repeat_frames(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
+def test_replay_gui_step_does_not_skip_or_repeat_frames(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     cfg = load_config()
     frames = [_make_hand(x_wrist=0.2 + 0.06 * i) for i in range(8)]
     rec_path = tmp_path / "steps.npy"
@@ -252,7 +245,9 @@ def test_timed_recording(tmp_path, monkeypatch):
         delays.append(delay)
         clock[0] += delay
 
-    monkeypatch.setattr("host.runtime.replay.time", SimpleNamespace(monotonic=lambda: clock[0], sleep=advance))
+    monkeypatch.setattr(
+        "host.runtime.replay.time", SimpleNamespace(monotonic=lambda: clock[0], sleep=advance)
+    )
     recording = tmp_path / "test.npz"
     frames = [_make_hand()] * 3
     save_recorded_landmarks(frames, recording, times=[0, 0.1, 1.6])

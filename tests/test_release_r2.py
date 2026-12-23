@@ -23,7 +23,13 @@ def test_jenga_parts():
     cfg = load_config()
     parts, _, _ = assembly(cfg.rest_angles, cfg)
     assert len(parts) == 20
-    assert {"gniazdo_nadgarstka", "adapter_Jenga", "wspornik_A", "wspornik_B", "pokretlo_blokady"} <= parts.keys()
+    assert {
+        "gniazdo_nadgarstka",
+        "adapter_Jenga",
+        "wspornik_A",
+        "wspornik_B",
+        "pokretlo_blokady",
+    } <= parts.keys()
 
 
 def test_installed_model(monkeypatch, tmp_path):
@@ -43,7 +49,9 @@ def test_package_resources_and_digest(tmp_path):
     folder.mkdir()
     resources(folder)
     archive = package(folder, tmp_path)
-    assert archive.with_suffix(".sha256").read_text().strip() == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert (
+        archive.with_suffix(".sha256").read_text().strip() == hashlib.sha256(archive.read_bytes()).hexdigest()
+    )
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
         assert b"--festival" in z.read("RobotArm/TFNIS.cmd")

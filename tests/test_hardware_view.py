@@ -9,9 +9,9 @@ def test_accessories():
     cfg = load_config()
     parts, _, _ = assembly(cfg.rest_angles, cfg)
     bare = hardware(parts.frames, False)
-    assert np.allclose(np.ptp(bare["platforma"][0].reshape(-1, 3), axis=0), [445, 730, 7])
+    assert np.allclose(np.ptp(bare["platforma"][0].reshape(-1, 3), axis=0), [340, 340, 7])
     assert not any(key.startswith("profil_") for key in bare)
-    assert bare["platforma"][0].reshape(-1, 3)[:, 2].max() == 0
+    assert bare["platforma"][0].reshape(-1, 3)[:, 2].max() == 7
     assert "chwytak_kabel" not in bare
     for i in range(6):
         assert f"servo{i}_wal" in bare
@@ -46,7 +46,7 @@ def test_plate_matches_enclosure_and_dxf():
         offset=84,
     )["v"].reshape(-1, 3)
     # Read POINT entities without adding a CAD dependency to the simulator.
-    data = (root / "production/RA-P01-A.dxf").read_text().splitlines()
+    data = (root / "production/RA-P02-A.dxf").read_text().splitlines()
     points = set()
     for i in range(0, len(data), 2):
         if data[i].strip() == "0" and data[i + 1] == "POINT":
@@ -58,12 +58,12 @@ def test_plate_matches_enclosure_and_dxf():
                 entity[key] = data[j + 1]
             assert entity["8"] == "TAP_M4x0.7_THRU_CENTERS"
             points.add((float(entity["10"]), float(entity["20"])))
-    assert points == {(310, 125), (420, 125), (420, 35), (310, 60)}
+    assert points == {(215, 225), (215, 115), (125, 115), (150, 225)}
     for index in range(4):
         screw = model[f"M4_{index}"][0].reshape(-1, 3)
         x, y = (screw.max(axis=0) + screw.min(axis=0))[:2] / 2
-        assert (365 - y, 80 + x) in points
-        assert np.isclose(screw[:, 2].min(), -6.2)
+        assert (170 + x, 170 + y) in points
+        assert np.isclose(screw[:, 2].min(), 0.8)
         r = np.linalg.norm(vertices[:, :2] - [x, y], axis=1)
         assert np.isclose(r.min(), 2.25)
         assert set(vertices[r < 2.26, 2]) == {0, 3}

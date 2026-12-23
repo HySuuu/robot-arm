@@ -1,11 +1,13 @@
-"""Statyka poziomych klocków Jenga o równych masach. Wymiary w mm."""
+"""Statyka poziomych klocków wieży o równych masach. Wymiary w mm z samych klocków."""
 
 import cv2
 import numpy as np
 
+LEVEL = 0.01  # różnica wysokości w jednej warstwie [mm]
+
 
 def footprint(block):
-    return cv2.boxPoints(((float(block.x), float(block.y)), (75.0, 25.0), float(block.yaw)))
+    return cv2.boxPoints(((float(block.x), float(block.y)), (float(block.length), float(block.width)), float(block.yaw)))
 
 
 def contact(a, b):
@@ -14,12 +16,12 @@ def contact(a, b):
 
 
 def margin(blocks):
-    """Najmniejsza odległość środka masy od krawędzi podparcia."""
+    """Najmniejsza odległość środka masy od krawędzi podparcia. Różne masy i wysokości liczy stacking.py."""
     result = float("inf")
-    for z in sorted({b.z for b in blocks}):
-        layer = [b for b in blocks if b.z == z]
-        lower = [b for b in blocks if b.z == z - 15]
-        above = [b for b in blocks if b.z >= z]
+    for z in sorted({round(b.z, 3) for b in blocks}):
+        layer = [b for b in blocks if abs(b.z - z) < LEVEL]
+        lower = [b for b in blocks if abs(b.z + b.height - z) < LEVEL]
+        above = [b for b in blocks if b.z > z - LEVEL]
         patches = []
         for i, b in enumerate(layer):
             if any(contact(b, c) is not None for c in layer[:i]):

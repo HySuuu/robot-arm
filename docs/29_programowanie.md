@@ -4,6 +4,8 @@
 
 Uruchom STUDIO3.cmd i wybierz **Programowanie → Bloki i sterowanie**. Przesuń okno obok modelu. Po pierwszym otwarciu uruchom przykładową pętlę chwytaka. Esc zatrzymuje ruch. Edytor steruje wyłącznie symulatorem. Sprawdza limity kątów, ale nie wykonuje kontroli kolizji ani obciążenia.
 
+Diagram z warunkami, podprogramami i jednostkami opisuje [edytor graficzny](73_program_blokowy.md).
+
 ## Bloki
 
 Kliknij nazwę, żeby dodać blok na końcu. Przeciągaj bloki, aby ustalić kolejność, a parametry zmieniaj dwuklikiem. **Zapisz** zastępuje jeden lokalny program z nagraniem. **Wczytaj** przywraca ostatni zapis. Program jest wspólny dla profili gestów i niezależny od pliku projektu.

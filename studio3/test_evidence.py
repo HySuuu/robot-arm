@@ -36,6 +36,48 @@ def test_perspective():
         plane(corners, (0, 0, 15))
 
 
+@pytest.mark.parametrize(
+    "height,top,scale",
+    [(800, 15, 1), (800, 45, 755 / 785), (800, 0, 800 / 785), (15.5, 15, 1), (46, 45, 1 / 31)],
+)
+def test_reprojection_height(height, top, scale):
+    item = replace(GOAL, x=100.0, y=40.0)
+    out = reproject(item, (0, 0, height), top)
+    assert (out.x, out.y) == pytest.approx((100 * scale, 40 * scale))
+    assert replace(out, x=item.x, y=item.y) == item
+
+
+@pytest.mark.parametrize(
+    "camera,top",
+    [
+        ((0, 0, 15), 15),
+        ((0, 0, 15), 0),
+        ((0, 0, 14), 0),
+        ((0, 0, 0), 15),
+        ((0, 0, -800), 15),
+        ((0, 0, 45), 45),
+        ((0, 0, 30), 45),
+        ((0, 0, 800), -1),
+        ((0, 0, float("nan")), 15),
+        ((0, 0, float("inf")), 15),
+        ((float("nan"), 0, 800), 15),
+        ((0, 0, 800), float("nan")),
+    ],
+)
+def test_reprojection_rejects_height(camera, top):
+    with pytest.raises(ValueError, match="Kamera"):
+        reproject(GOAL, camera, top)
+
+
+def test_reprojection_without_camera():
+    assert reproject(GOAL, None, 45) is GOAL
+
+
+def test_evidence_rejects_camera_before_first_frame():
+    with pytest.raises(ValueError, match="Kamera"):
+        Evidence([(1, A), (2, B)], 1, (GOAL.x, GOAL.y), GOAL.yaw, 15, (0, 0, 15), MAT)
+
+
 def test_ids_and_obstruction():
     e = observer()
     tracks = [(11, B), (19, GOAL)]
@@ -70,8 +112,8 @@ def test_scene(items, result):
 
 
 def test_recovery():
-    a = Block(240, 145, 80).obstacle()
-    b = Block(245, 30, 90).obstacle()
+    a = Block(240, -145, 80).obstacle()
+    b = Block(245, -30, 90).obstacle()
     _, r = plan_scattered(load_config(), [(1, a), (2, b)], defer=1)
     assert [s["id"] for s in r["steps"]] == [2, 1]
     assert r["deferred_id"] == 1

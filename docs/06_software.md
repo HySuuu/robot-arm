@@ -8,24 +8,30 @@ Kamera ─▶ Laptop (Python)                 ─USB─▶  Maker Uno           
           ├ OpenCV: klatki 640×480          115200  ├ parsowanie ramek
           ├ MediaPipe Hands: 21 punktów     ~30/s   ├ limity kątów + rampa
           ├ mapowanie → 6 kątów                     └ watchdog 500 ms
-          ├ filtr EMA + martwa strefa
+          ├ filtr (EMA, One Euro lub Kalman) + martwa strefa
           └ wysyłka ramki
 ```
-Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: przycina kąty do limitów, wygładza ruch i po 500 ms bez ramek wraca do spoczynku. Watchdog **nie rusza chwytaka** – chwilowa utrata dłoni w kadrze nie upuszcza trzymanego klocka. Jawne `<H>` wraca do spoczynku razem z chwytakiem.
+Cała „inteligencja” jest w Pythonie; Arduino jest proste, ale bezpieczne: przycina kąty do limitów, wygładza ruch i po 500 ms bez ramek zatrzymuje ramię w miejscu. Gdy brakuje tylko celów, a program nadal odpytuje `<P>`, wraca do spoczynku. Watchdog **nie rusza chwytaka** – chwilowa utrata dłoni w kadrze nie upuszcza trzymanego klocka. Jawne `<H>` wraca do spoczynku razem z chwytakiem.
 
 ## Protokół szeregowy (115200 8N1)
 | Laptop → Arduino | Znaczenie |
 | --- | --- |
 | `<a0,a1,a2,a3,a4,a5>` | kąty kanałów 0–5 (całkowite, 0–180) |
 | `<H>` | pozycja spoczynkowa (również chwytak) |
-| `<S>` / `<R>` | stop (ignoruj kąty) / wznów |
+| `<S>` / `<R>` | stop (ignoruj kąty) / uzbrój lub wznów |
 | `<P>` | odczyt pozycji i nacisku (`POS a0,...,a5 F=123`) |
+| `<I>` | wersja protokołu i funkcje |
+| `<N5A3C>`, `<@5A3C0001:R*CRC4>` | nowa sesja, polecenie z sesją, numerem i sumą kontrolną |
 
 | Arduino → laptop | Znaczenie |
 | --- | --- |
 | `READY` | po starcie (otwarcie portu resetuje Uno – czekać na READY) |
-| `ERR <opis>` | odrzucona ramka |
+| `ERR <opis>` | odrzucona ramka, np. `ERR arm` przed uzbrojeniem |
+| `PROTO 2 01BF` | wersja i funkcje, przed READY i po `<I>` |
+| `SESSION 5A3C`, `ACK #0001` | potwierdzenie sesji i polecenia |
 | `POS a0,...,a5 F=123` | odpowiedź na `<P>` (kąty i odczyt FSR z A0) |
+
+Po READY i po utracie łączności ruch wymaga `<R>`. Przejścia opisują [stany sterownika](47_stany.md), a format ramek [protokół 2](49_protokol.md).
 
 ## Limity i pozycja spoczynkowa (wstępne, do kalibracji)
 | Kanał | Przegub | Min | Max | Spoczynek |
@@ -73,7 +79,7 @@ Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliż
 ## Klawisze
 | Klawisz | Kamera | Replay |
 | --- | --- | --- |
-| `s` | STOP / wznów | STOP / wznów |
+| `s` | uzbrój, STOP / wznów | uzbrój, STOP / wznów |
 | `Spacja` | STOP / wznów | pauza |
 | `n` | – | krok o klatkę |
 | `i` | tryb bezpośredni / IK | tryb bezpośredni / IK |
@@ -81,14 +87,14 @@ Gdy rozwiązanie wychodzi poza limity barku lub łokcia, wybierany jest najbliż
 | `r` | nagrywanie `.npz` | od początku |
 | `q`, `Esc` | wyjście | wyjście |
 
-Po utracie portu aplikacja okienkowa podejmuje próby połączenia w odstępach co najmniej 2 s. Po odzyskaniu USB lub kolejnym READY na otwartym porcie host wysyła STOP i blokuje ruch do ręcznego wznowienia klawiszem s. W replay najpierw wyłącz pauzę. Tryb bez okna przerywa odtwarzanie przy utracie łączności lub wykrytym resecie. Bez połączenia nie ma potwierdzenia stanu sprzętu. Po resecie płytka wykonuje własną sekwencję rozruchu przed READY.
+Po utracie portu ramię stoi, a aplikacja okienkowa czeka na klawisz s, potem próbuje połączyć się co najmniej co 2 s. Ze starszym firmware próbuje od razu. Po odzyskaniu USB lub kolejnym READY na otwartym porcie host wysyła STOP i blokuje ruch do ręcznego wznowienia klawiszem s. W replay najpierw wyłącz pauzę. Tryb bez okna przerywa odtwarzanie przy utracie łączności lub wykrytym resecie. Bez połączenia nie ma potwierdzenia stanu sprzętu. Po resecie serwa nie mają impulsów do uzbrojenia, więc przed połączeniem podeprzyj ramię.
 
 ### Nagrania i sterowanie
 
 - Domyślny NPZ zawiera `frames` o wymiarach (N, 21, 3), `times` w sekundach i `gaps` oznaczające przerwy przed klatką. Pierwsza widoczna dłoń rozpoczyna odtwarzanie. Odstępy między kolejnymi próbkami obejmują zanik śledzenia. Przerwa przerywa liczenie gestu. Długa przerwa może uruchomić watchdog.
 - NPY przechowuje tylko punkty. Odtwarzanie korzysta z FPS kamery w konfiguracji. Opcja `--replay-fps` narzuca stałe dodatnie tempo w obu formatach.
-- Replay bez okna z aktywnym portem uwzględnia odstępy czasowe. Do symulacji czasu bez urządzenia służy `--realtime`. Wysyłka jest ograniczona przez `serial.send_hz`. Zbyt gęste cele pośrednie mogą zostać pominięte. W pętli historia wyników obejmuje najwyżej jeden przebieg.
-- Spacja w replay wstrzymuje odtwarzanie i wysyła STOP. Klawisz n przesuwa tylko podgląd. Ręczny STOP dodatkowo zatrzymuje automatyczne przesuwanie nagrania. Po wznowieniu odtwarzanie nie nadrabia opuszczonego czasu. Przy zatrzymaniu wyjście nie wysyła H. Koniec nagrania bez pauzy pozostawia powrót watchdogowi, a zwykłe zamknięcie poza STOP wysyła H, co obejmuje chwytak.
+- Replay bez okna z portem wymaga opcji `--arm`, która uzbraja ramię od razu po połączeniu. Uwzględnia odstępy czasowe. Do symulacji czasu bez urządzenia służy `--realtime`. Wysyłka jest ograniczona przez `serial.send_hz`. Zbyt gęste cele pośrednie mogą zostać pominięte. W pętli historia wyników obejmuje najwyżej jeden przebieg.
+- Spacja w replay wstrzymuje odtwarzanie i wysyła STOP. Klawisz n przesuwa tylko podgląd. Ręczny STOP dodatkowo zatrzymuje automatyczne przesuwanie nagrania. Po wznowieniu odtwarzanie nie nadrabia opuszczonego czasu. Przy zatrzymaniu wyjście nie wysyła H. Koniec nagrania bez pauzy pozostawia powrót watchdogowi, a zwykłe zamknięcie poza STOP wysyła H, co obejmuje chwytak. Program czeka do 6 s na koniec powrotu, zanim zamknie port.
 - Po nieudanym odczycie obrazu program ponawia odczyt. Po drugim błędzie żąda STOP i raz otwiera kamerę ponownie. Po odzyskaniu obrazu wznów klawiszem s. Po kolejnym błędzie program kończy pracę. Brak dłoni w poprawnym obrazie nadal obsługuje watchdog.
 
 ## Plan prac
@@ -96,15 +102,15 @@ Po utracie portu aplikacja okienkowa podejmuje próby połączenia w odstępach 
 | --- | --- | --- |
 | 1 | wizja + mapowanie, tryb `--dry-run` | ≥ 20 FPS, kąty zmieniają się płynnie |
 | 2 | firmware na jednym serwie | reaguje na ramki z Serial Monitora, złe ramki odrzucone |
-| 3 | połączenie Python ↔ Arduino | zasłonięcie kamery → powrót do spoczynku po 0,5 s |
+| 3 | połączenie Python ↔ Arduino | zasłonięcie kamery → powrót do spoczynku po 0,5–0,75 s |
 | 4 | kalibracja na złożonym ramieniu | pełny ruch dłoni bez uderzeń i buczenia |
 | 5 | IK i chwytanie | klocek Jenga przeniesiony 5 razy z rzędu |
 | 6 | oddanie | README, scenariusz pokazu |
 
 ## Awarie i nagrania
 
-- Przy błędzie inicjalizacji PCA9685 lub zapisu PWM program wyłącza wyjścia przez OE i zgłasza `ERR PWM`. Ramię może opaść po utracie momentu. Po wykryciu tego błędu host blokuje automatyczne ponowne połączenie. Przed resetem sprawdź układ przy odłączonym zasilaniu serw, następnie uruchom program ponownie.
-- STOP w oknie oznacza żądanie zatrzymania. Protokół nie potwierdza fizycznego położenia. Uruchomienie Uno nadal ustawia pozycję spoczynkową przed READY.
+- Przy błędzie inicjalizacji PCA9685 lub zapisu PWM program wyłącza wyjścia przez OE i zgłasza `ERR PWM`. Do resetu odrzuca każdą ramkę. Ramię może opaść po utracie momentu. Po wykryciu tego błędu host blokuje automatyczne ponowne połączenie. Przed resetem sprawdź układ przy odłączonym zasilaniu serw, następnie uruchom program ponownie.
+- STOP w oknie oznacza żądanie zatrzymania. Protokół nie potwierdza fizycznego położenia. Pozycję spoczynkową ustawia dopiero uzbrojenie, bez rampy.
 - Nagranie na żywo dzieli się na pliki po 9000 widocznych klatek (około 5 minut przy 30 FPS). Kolejne części otrzymują osobne nazwy i własny czas początkowy. Nagła utrata procesu może usunąć ostatnią niezapisaną część.
 - Opcja `--loop` wymaga okna. Przerwy w pliku NPZ są zachowywane, w trybie bez okna z USB host sprawdza port w czasie oczekiwania co najwyżej co 50 ms plus czas obsługi.
 

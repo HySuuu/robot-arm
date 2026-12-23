@@ -1,0 +1,37 @@
+﻿wielkosc;sprezyna;x;y;uwagi
+swobodna;A;;;x = długość swobodna między środkami uch [mm]
+dopuszczalna;A;;;x = największa długość według sprzedawcy [mm], może zostać pusta
+zaczep_ramie;A;;;x = wzdłuż ramienia, y = w poprzek, od osi barku [mm]
+zaczep_wspornik;A;;;x = do przodu (za osią ze znakiem minus), y = w górę od osi barku [mm]
+sila;A;;;rozciąganie, około 90 mm: x = długość [mm], y = siła [N]
+sila;A;;;rozciąganie, około 100 mm: x = długość [mm], y = siła [N]
+sila;A;;;rozciąganie, około 110 mm: x = długość [mm], y = siła [N]
+sila;A;;;rozciąganie, około 120 mm: x = długość [mm], y = siła [N]
+sila;A;;;rozciąganie, około 130 mm: x = długość [mm], y = siła [N]
+sila;A;;;rozciąganie, około 136 mm: x = długość [mm], y = siła [N]
+sila;A;;;zwalnianie, około 130 mm: x = długość [mm], y = siła [N]
+sila;A;;;zwalnianie, około 120 mm: x = długość [mm], y = siła [N]
+sila;A;;;zwalnianie, około 110 mm: x = długość [mm], y = siła [N]
+sila;A;;;zwalnianie, około 100 mm: x = długość [mm], y = siła [N]
+sila;A;;;zwalnianie, około 90 mm: x = długość [mm], y = siła [N]
+rozstaw;A;75;;y = zmierzona długość założonej sprężyny [mm] przy barku 75°
+rozstaw;A;90;;y = zmierzona długość założonej sprężyny [mm] przy barku 90°
+rozstaw;A;120;;y = zmierzona długość założonej sprężyny [mm] przy barku 120°
+swobodna;B;;;x = długość swobodna między środkami uch [mm]
+dopuszczalna;B;;;x = największa długość według sprzedawcy [mm], może zostać pusta
+zaczep_ramie;B;;;x = wzdłuż ramienia, y = w poprzek, od osi barku [mm]
+zaczep_wspornik;B;;;x = do przodu (za osią ze znakiem minus), y = w górę od osi barku [mm]
+sila;B;;;rozciąganie, około 90 mm: x = długość [mm], y = siła [N]
+sila;B;;;rozciąganie, około 100 mm: x = długość [mm], y = siła [N]
+sila;B;;;rozciąganie, około 110 mm: x = długość [mm], y = siła [N]
+sila;B;;;rozciąganie, około 120 mm: x = długość [mm], y = siła [N]
+sila;B;;;rozciąganie, około 130 mm: x = długość [mm], y = siła [N]
+sila;B;;;rozciąganie, około 136 mm: x = długość [mm], y = siła [N]
+sila;B;;;zwalnianie, około 130 mm: x = długość [mm], y = siła [N]
+sila;B;;;zwalnianie, około 120 mm: x = długość [mm], y = siła [N]
+sila;B;;;zwalnianie, około 110 mm: x = długość [mm], y = siła [N]
+sila;B;;;zwalnianie, około 100 mm: x = długość [mm], y = siła [N]
+sila;B;;;zwalnianie, około 90 mm: x = długość [mm], y = siła [N]
+rozstaw;B;75;;y = zmierzona długość założonej sprężyny [mm] przy barku 75°
+rozstaw;B;90;;y = zmierzona długość założonej sprężyny [mm] przy barku 90°
+rozstaw;B;120;;y = zmierzona długość założonej sprężyny [mm] przy barku 120°

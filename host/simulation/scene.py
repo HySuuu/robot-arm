@@ -3,7 +3,9 @@
 import cv2
 import numpy as np
 
+from host.config.fitting import opening
 from host.ik import forward_kinematics_from_servos
+from host.simulation.camera import SCREEN, basis
 
 
 def geometry(angles, cfg):
@@ -16,20 +18,22 @@ def geometry(angles, cfg):
     )
     forward = radial * np.cos(pitch) + up * np.sin(pitch)
     side = np.cross(up, radial) * np.cos(roll) + (up * np.cos(pitch) - radial * np.sin(pitch)) * np.sin(roll)
-    g = cfg.gripper
-    width = np.clip(g.w_center + (angles[5] - 90) * g.mm_per_deg * g.direction, g.w_min, g.w_max)
+    _, y, z = cfg.tool.offset
+    if y or z:
+        points[-1] += y * side + z * np.cross(forward, side)
+    width = opening(cfg, angles[5])
     ends = points[-1] + np.outer([-width / 2, width / 2], side)
     return points, ends, ends - 25 * forward
 
 
 def render(angles, cfg, azimuth=35, elevation=24, trail=()):
     points, ends, roots = geometry(angles, cfg)
-    a, e = np.deg2rad([azimuth, elevation])
-    basis = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a) * np.sin(e), np.cos(a) * np.sin(e), -np.cos(e)]])
+    right, up, _ = basis(azimuth - SCREEN, elevation)
+    screen = np.stack((right, -up))
     img = np.full((640, 860, 3), (30, 24, 17), np.uint8)
 
     def xy(p):
-        return tuple(np.rint([430, 320] + 0.83 * (basis @ (np.asarray(p) - [0, 0, 110]))).astype(int))
+        return tuple(np.rint([430, 320] + 0.83 * (screen @ (np.asarray(p) - [0, 0, 110]))).astype(int))
 
     def line(p, q, color, w=1):
         cv2.line(img, xy(p), xy(q), color, w, cv2.LINE_AA)

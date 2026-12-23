@@ -2,4 +2,5 @@
 *.stl binary
 *.png binary
 *.pdf binary
+*.xlsx binary
 *.cmd text eol=crlf

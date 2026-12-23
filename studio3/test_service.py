@@ -125,7 +125,7 @@ int main(){
  }
 }
 """)
-    exe = tmp_path / "bridge"
+    exe = tmp_path / "bridge.exe"
     subprocess.run(
         [compiler, "-std=c++11", "-I" + str(root / "firmware/arm_controller"), str(src), "-o", str(exe)],
         check=True,
@@ -160,3 +160,24 @@ int main(){
             assert p.closed and p.tx[-1] == "<S>"
         finally:
             child.stdin.close()
+
+
+def test_firmware_version(bench):
+    s, p = bench
+    boot(s, p)
+    assert s.firmware.version == 1
+
+
+@pytest.mark.parametrize("line,text", [(b"PROTO 3 003F", "Zaktualizuj"), (b"PROTO 2 000F", "nie obsługuje")])
+def test_incompatible_firmware_is_refused(bench, line, text):
+    s, p = bench
+    p.data = line + b"\nREADY\n"
+    s.tick()
+    assert p.closed and text in s.error and p.tx == ["<S>"]
+
+
+def test_features_are_recognised(bench):
+    s, p = bench
+    p.data = b"PROTO 2 003F\nREADY\n"
+    s.tick()
+    assert s.firmware.version == 2 and s.state == "STOP?" and not s.error

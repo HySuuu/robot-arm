@@ -16,7 +16,7 @@ Okluzja otoczenia (SSAO) przyciemnia zagłębienia na podstawie głębokości wi
 
 ## 147–148 • obciążenia i zasięg
 
-**Momenty statyczne ogniw** pokazują wartości bezwzględne dla barku, łokcia i nadgarstka. Model R2 przyjmuje udział 65%, klocek 18 g i parę sprężyn barku. Zielony odpowiada 0, żółty 10, czerwony 20 lub więcej kgf·cm. Zaznaczenie oraz ostrzeżenia mogą przesłaniać kolory. To skala momentów statycznych. Nie wyznacza naprężeń materiału ani dopuszczalnego udźwigu.
+**Momenty statyczne ogniw** pokazują wartości bezwzględne dla barku, łokcia i nadgarstka. Model R2 przyjmuje [masę z ustawień druku](58_dynamika.md), klocek 18 g i parę sprężyn barku. Zielony odpowiada 0, żółty 10, czerwony 20 lub więcej kgf·cm. Zaznaczenie oraz ostrzeżenia mogą przesłaniać kolory. To skala momentów statycznych. Nie wyznacza naprężeń materiału ani dopuszczalnego udźwigu.
 
 **Przestrzeń robocza • warstwa Z** włącza chmurę końcówki w paśmie ±10 mm wokół zadanej wysokości. Przykład dla Z = 100 mm obejmuje wysokości od 90 do 110 mm. Kolor chmury geometrycznej przechodzi od turkusowego na dole do pomarańczowego na górze. Próbki nie uwzględniają kolizji. Przy aktywnej mapie planera filtr zachowuje jej kolory obciążenia i kolizji. Brak próbek w warstwie nie dowodzi nieosiągalności. **Usuń przekrój i filtr Z** przywraca pełny zakres. Chmurę wyłączysz w Widok → Zasięg R2.
 

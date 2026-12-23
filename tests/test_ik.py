@@ -54,9 +54,7 @@ def test_forward_kinematics_matches_cad_pose():
 
 def test_servo_geom_roundtrip_and_rest_pose():
     cfg = load_config()
-    t1, t2, t3 = servo_to_geom(
-        cfg.rest_angles[1], cfg.rest_angles[2], cfg.rest_angles[3], cfg.kinematics
-    )
+    t1, t2, t3 = servo_to_geom(cfg.rest_angles[1], cfg.rest_angles[2], cfg.rest_angles[3], cfg.kinematics)
     assert (t1, t2, t3) == pytest.approx((75.0, -110.0, 0.0))
     assert geom_to_servo(t1, t2, t3, cfg.kinematics) == pytest.approx((75.0, 110.0, 90.0))
 

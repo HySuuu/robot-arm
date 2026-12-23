@@ -1,18 +1,21 @@
 """Versioned offline documents and crash copies. Views and previews stay separate."""
 
-from dataclasses import asdict
 import json
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QIODevice, QSaveFile, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QTabBar
 
+from host.config.tools import parse
 from host.simulation.show import validate
-from host.simulation.workbench import Obstacle, read_scene
+from host.simulation.tooling import verify
+from host.simulation.workbench import Obstacle, read_scene, record
 from host.vision.sorting import COLORS, SHAPES_2D, Item
 
 from .blocks import OPS
+from .export import write
+from .flow import Sensors, from_data
 from .trajectory import check_pose
 
 LIMIT = 32_000_000
@@ -26,9 +29,7 @@ def atomic(path, raw):
     data = raw.encode()
     if len(data) > LIMIT:
         raise ValueError("Projekt przekracza 32 MB")
-    f = QSaveFile(str(path))
-    if not f.open(QIODevice.WriteOnly) or f.write(data) != len(data) or not f.commit():
-        raise OSError(f.errorString())
+    write(path, [data])
 
 
 def objects(data):
@@ -60,6 +61,40 @@ def blank(cfg, delay):
     )
 
 
+def check_program(cfg, blocks, clips):
+    """Validate the block program and the recorded motions it may use."""
+    if not isinstance(blocks, list):
+        raise ValueError("Wymagana lista")
+    if not isinstance(clips, dict):
+        raise ValueError("Błędna biblioteka")
+    for name, clip in clips.items():
+        if not name or not isinstance(clip, list) or not clip:
+            raise ValueError("Błędne nagranie")
+        for q in clip:
+            if not isinstance(q, list):
+                raise ValueError("Błędna pozycja")
+            check_pose(cfg, q)
+    for row in blocks:
+        if not isinstance(row, list) or len(row) != 2 or row[0] not in OPS or not isinstance(row[1], str):
+            raise ValueError("Nieznany blok")
+
+
+def read_tool(data):
+    """Profil narzędzia z projektu i skrót narzędzia, dla którego powstała sekwencja."""
+    if not isinstance(data, dict) or set(data) != {"profile", "made"} or not isinstance(data["made"], str):
+        raise ValueError("Błędne narzędzie projektu")
+    tool = parse(data["profile"])
+    verify(tool)
+    return tool, data["made"]
+
+
+def read_flow(data):
+    """Program graficzny z projektu i przebiegi symulowanych czujników."""
+    if not isinstance(data, dict) or set(data) != {"program", "sensors"} or not isinstance(data["sensors"], dict):
+        raise ValueError("Błędny program graficzny")
+    return from_data(data["program"]), Sensors(data["sensors"])
+
+
 def decode(path, cfg, delay):
     path = Path(path)
     if path.stat().st_size > LIMIT:
@@ -73,9 +108,17 @@ def decode(path, cfg, delay):
             return base
         if not isinstance(d, dict):
             raise ValueError("Nieznany dokument")
+        # Pole istnieje tylko wtedy, gdy projekt nie używa domyślnego profilu Jenga.
+        tool = d.pop("tool", None)
+        if tool is not None:
+            read_tool(tool)
+        # Pole istnieje tylko wtedy, gdy projekt ma program graficzny.
+        flow = d.pop("flow", None)
+        if flow is not None:
+            read_flow(flow)
         if "format" not in d:
             if "objects" in d and "pose" not in d:
-                base["objects"] = [asdict(o) for o in read_scene(path)]
+                base["objects"] = [record(o) for o in read_scene(path)]
                 return base
             if set(d) != {"pose", "rows"}:
                 raise ValueError("Nieznana wersja projektu")
@@ -107,19 +150,16 @@ def decode(path, cfg, delay):
         ):
             raise ValueError("Błędne ustawienia kamery")
         objects(d["objects"])
-        if not isinstance(d["clips"], dict):
-            raise ValueError("Błędna biblioteka")
-        for name, clip in d["clips"].items():
-            if not name or not isinstance(clip, list) or not clip:
-                raise ValueError("Błędne nagranie")
-        for row in d["blocks"]:
-            if not isinstance(row, list) or len(row) != 2 or row[0] not in OPS or not isinstance(row[1], str):
-                raise ValueError("Nieznany blok")
-        for group in ([d["pose"]], d["rows"], *d["clips"].values()):
+        check_program(cfg, d["blocks"], d["clips"])
+        for group in ([d["pose"]], d["rows"]):
             for q in group:
                 if not isinstance(q, list):
                     raise ValueError("Błędna pozycja")
                 check_pose(cfg, q)
+        if tool is not None:
+            d["tool"] = tool
+        if flow is not None:
+            d["flow"] = flow
         return d
     except (TypeError, KeyError, OverflowError, RecursionError) as e:
         raise ValueError("Uszkodzony projekt") from e
@@ -143,10 +183,9 @@ class Projects:
         bar = w.addToolBar("Projekty")
         bar.setObjectName("projects")
         w.panels.addAction(bar.toggleViewAction())
-        bar.addAction("+", self.new)
+        w.commands.add("project.new", "Nowy projekt", self.new, w.actions, bar, key="Ctrl+N").setIconText("+")
         bar.addWidget(self.tabs)
-        w.actions.addAction("Nowy projekt", self.new).setShortcut("Ctrl+N")
-        w.actions.addAction("Odzyskaj autosave…", self.recover)
+        w.commands.add("project.recover", "Odzyskaj autosave…", self.recover, w.actions)
         self.docs = []
         self.index = -1
         self.add(w.snapshot(), "Nowy")
@@ -194,11 +233,13 @@ class Projects:
         data = json.loads(doc["raw"])
         w.motion.clear()
         w.history.clear()
+        w.tooling.restore(data.get("tool"))
         w.delay = data["delay"]
         w.populate(data["rows"], data["times"])
         w.pose(data["pose"])
         w.objects = objects(data["objects"])
         w.console.restore(data["blocks"], data["clips"])
+        w.flow.restore(data.get("flow"))
         for key, action in w.options.items():
             action.setChecked(data["layers"].get(key, key in ("stl", "equipment", "wires", "zones")))
         w.cad.restore_camera(data["camera"])

@@ -2,7 +2,7 @@
 
 from time import monotonic
 
-from host.serial_link.protocol import parse_response
+from host.serial_link.protocol import Feature, Firmware, parse_response
 
 
 class Session:
@@ -14,6 +14,7 @@ class Session:
         self.status = self.goal = self.pending = None
         self.error = ""
         self.locked = False
+        self.firmware = self.announced = None
 
     def open(self, device, factory=None):
         if self.port is not None or not device:
@@ -28,6 +29,7 @@ class Session:
         self.state = "READY?"
         self.error = ""
         self.locked = False
+        self.firmware = self.announced = None
         self.deadline = self.clock() + 7
         self.log(f"Otwarto {device} • oczekiwanie na READY")
 
@@ -82,7 +84,7 @@ class Session:
     def jog(self, axis, sign):
         if not self.available or axis not in range(6) or sign not in (-1, 1):
             raise ValueError("Brak aktualnego potwierdzenia STOP i POS")
-        goal = list(self.status.angles)
+        goal = list(self.status.commanded)
         goal[axis] += sign
         lim = self.cfg.joints[axis]
         if not lim.min_deg <= goal[axis] <= lim.max_deg:
@@ -101,9 +103,17 @@ class Session:
         self.log("← " + ev.raw)
         if ev.kind == "error":
             raise ValueError(ev.raw)
+        if ev.kind == "proto":
+            self.announced = ev.firmware
+            return
         if ev.kind == "ready":
             if self.state != "READY?":
                 raise ValueError("Reset Arduino • sprawdź pozycję przed ponownym połączeniem")
+            self.firmware = self.announced or Firmware()
+            if not self.firmware.supported:
+                raise ValueError(f"Zaktualizuj Studio • {self.firmware}")
+            if self.firmware.version > 1 and Feature.JOG not in self.firmware.features:
+                raise ValueError("Ten firmware nie obsługuje kroków serwisowych")
             self.state = "Start"
             self.stop()
             return

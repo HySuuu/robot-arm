@@ -90,6 +90,7 @@ void setup() {
   Serial.begin(SERIAL_BAUDRATE);
   digitalWrite(MOTORINO_OE_PIN, HIGH);
   pinMode(MOTORINO_OE_PIN, OUTPUT);
+  Wire.setWireTimeout(25000, true);  // zwarta linia I2C nie zawiesza programu
   if (!pwm.begin()) fault();
   pwm.setOscillatorFrequency(25000000);
   pwm.setPWMFreq(50);

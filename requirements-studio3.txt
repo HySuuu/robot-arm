@@ -5,3 +5,4 @@ pyyaml>=6
 ruamel.yaml>=0.18,<0.20
 pyserial>=3.5
 pygame-ce>=2.5,<3
+python-fcl>=0.7,<0.8

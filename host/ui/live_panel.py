@@ -12,7 +12,9 @@ import cv2
 from host.runtime.session import Session
 from host.serial_link import list_serial_ports
 from host.ui.servo_panel import open_panel
-from host.vision.tracking import load_profile
+from host.vision.tracking import load_operator
+
+FILTERS = ("ema", "one_euro", "kalman")
 
 
 class LivePanel:
@@ -31,7 +33,7 @@ class LivePanel:
         self.info = tk.StringVar(value="Bez połączenia USB")
         ttk.Label(panel, textvariable=self.info, justify="left", wraplength=345).pack(anchor="w")
         self.reported = tk.BooleanVar(value=False)
-        ttk.Checkbutton(panel, text="Model według POS (do 1 s)", variable=self.reported).pack(anchor="w")
+        ttk.Checkbutton(panel, text="Model według kątów Uno (do 1 s)", variable=self.reported).pack(anchor="w")
         self.force = ttk.Progressbar(panel, maximum=1023)
         self.force.pack(fill="x", pady=4)
         self.settings = ttk.Frame(panel)
@@ -42,7 +44,11 @@ class LivePanel:
         self.gain = tk.StringVar(value="1.0")
         self.alpha = tk.StringVar(value=str(studio.cfg.filter.ema_alpha))
         self.dead = tk.StringVar(value=str(studio.cfg.filter.deadband_deg))
+        self.kind = tk.StringVar(value=studio.cfg.filter.kind)
+        self.adaptive = tk.StringVar(value="1" if studio.cfg.filter.adaptive_deadband else "0")
         self.fields = {
+            "filter": self.kind,
+            "adaptive": self.adaptive,
             "camera": self.cam,
             "hand": self.hand,
             "gain": self.gain,
@@ -91,6 +97,13 @@ class LivePanel:
         self.extended = tk.BooleanVar(value=False)
         ttk.Checkbutton(self.settings, text="Gesty TFNiS • tylko podgląd", variable=self.extended).grid(row=7, column=0, columnspan=3)
         ttk.Button(self.settings, text="Kalibracja serw…", command=lambda: open_panel(self)).grid(row=8,column=0,columnspan=3,sticky="ew")
+        ttk.Label(self.settings, text="Wygładzanie").grid(row=9, column=0, sticky="w")
+        ttk.Combobox(self.settings, textvariable=self.kind, values=list(FILTERS), width=17, state="readonly").grid(
+            row=9, column=1, sticky="ew", pady=2
+        )
+        ttk.Checkbutton(
+            self.settings, text="Martwa strefa według drżenia dłoni", variable=self.adaptive, onvalue="1", offvalue="0"
+        ).grid(row=10, column=0, columnspan=3, sticky="w")
         self.start_bar = ttk.Frame(panel)
         self.start_bar.pack(fill="x", pady=5)
         for label, hardware in [("Podgląd", False), ("Połącz z Uno", True)]:
@@ -111,6 +124,10 @@ class LivePanel:
                 ttk.Button(bar, text=title, command=lambda c=cmd: self.send(c)).pack(
                     side="left", expand=True, fill="x"
                 )
+        bar = ttk.Frame(panel)
+        bar.pack(fill="x")
+        for title, action in [("Zmień profil…", self.change_profile), ("Zmień dłoń", lambda: self.send("hand"))]:
+            ttk.Button(bar, text=title, command=action).pack(side="left", expand=True, fill="x")
         studio.root.bind("<space>", self.space)
         studio.root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -130,6 +147,27 @@ class LivePanel:
         name = filedialog.askopenfilename(filetypes=[("Profil", "*.json")])
         self.profile = Path(name) if name else None
         self.profile_btn.configure(text=self.profile.name if self.profile else "Profil JSON")
+
+    def change_profile(self):
+        """Zmiana operatora w trakcie sesji. Wymaga STOP, a ruch zaczyna dopiero „Wznów”."""
+        if not self.session:
+            self.choose()
+            return
+        sample = self.session.latest
+        if not sample or not sample[4]:
+            self.session.notice = "Najpierw STOP, potem zmiana operatora."
+            return
+        name = filedialog.askopenfilename(filetypes=[("Profil", "*.json")])
+        if not name or not self.session:
+            return
+        try:
+            operator = load_operator(Path(name))
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Profil", str(exc))
+            return
+        self.session.commands.put(operator)
+        self.profile = Path(name)
+        self.profile_btn.configure(text=self.profile.name)
 
     def calibrate(self):
         name = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("Profil", "*.json")])
@@ -154,14 +192,29 @@ class LivePanel:
             if not (0 < alpha <= 1 and 0 <= dead <= 15 and self.hand.get() in ("auto", "left", "right")):
                 raise ValueError("Sprawdź dłoń, EMA (0–1 bez zera) oraz martwą strefę (0–15°).")
             cfg = self.app.cfg
-            cfg = replace(cfg, filter=replace(cfg.filter, ema_alpha=alpha, deadband_deg=dead))
-            profile = load_profile(self.profile) if self.profile and calibration is None else None
+            if self.kind.get() not in FILTERS:
+                raise ValueError("Wybierz rodzaj wygładzania.")
+            cfg = replace(
+                cfg,
+                filter=replace(
+                    cfg.filter,
+                    ema_alpha=alpha,
+                    deadband_deg=dead,
+                    kind=self.kind.get(),
+                    adaptive_deadband=self.adaptive.get() == "1",
+                ),
+            )
+            operator = load_operator(self.profile) if self.profile and calibration is None else None
+            hand = self.hand.get()
+            if hand == "auto" and operator and operator.hand:
+                hand = operator.hand
         except (ValueError, OSError) as exc:
             messagebox.showerror("Ustawienia", str(exc))
             return
         if hardware and not messagebox.askokcancel(
             "Rozruch Uno",
-            f"Otwarcie {port} może poruszyć serwami przed READY. Upewnij się, że obszar ruchu jest wolny. Kontynuować?",
+            f"Otwarcie {port} może zresetować Uno. Serwa tracą wtedy impulsy do uzbrojenia i ramię może opaść, "
+            "a ze starszym firmware od razu ruszają. Podeprzyj ramię i opróżnij obszar ruchu. Kontynuować?",
         ):
             return
         try:
@@ -188,9 +241,9 @@ class LivePanel:
             port,
             calibrate=calibration,
             cam_index=cam,
-            hand=self.hand.get(),
+            hand=hand,
             sensitivity=gain,
-            profile=profile,
+            profile=operator.zone if operator else None,
             use_ik=self.app.ik.get(),
         )
         self.poll()
@@ -202,7 +255,7 @@ class LivePanel:
             else:
                 if cmd == "resume":
                     sample = self.session.latest
-                    if not sample or not sample[4] or sample[3] not in ("USB", "Podgląd"):
+                    if not sample or not sample[4] or sample[3] not in ("USB", "Podgląd", "Rozłączono"):
                         return
                 self.session.commands.put(cmd)
 
@@ -235,7 +288,7 @@ class LivePanel:
                 return
             self.app.set_live_navigation(False)
             self.corners.pack_forget()
-            self.info.set(session.error or "Sesja zakończona")
+            self.info.set(session.error or f"Sesja zakończona\n{session.latency or ''}".strip())
             if self.calibration and not session.error and session.saved:
                 self.profile = self.calibration
                 self.profile_btn.configure(text=self.profile.name)
@@ -270,7 +323,7 @@ class LivePanel:
                 v.set(a)
             pos = "Brak danych POS"
             if status:
-                pos = "POS  " + " ".join(map(str, status.angles)) + f"   ({monotonic() - status.timestamp:.1f} s)"
+                pos = "Uno zadane  " + " ".join(map(str, status.angles)) + f"   ({monotonic() - status.timestamp:.1f} s)"
             fsr = status.fsr if status else None
             self.force["value"] = fsr or 0
             if session.notice:
@@ -293,6 +346,9 @@ class LivePanel:
                 self._draw_cost = min(0.5, monotonic() - t0)
                 self._last_draw = monotonic()
                 self._drawn_angles = target_angles
+                timing = getattr(sample, "timing", None)
+                if timing is not None and not use_pos:
+                    timing.mark("model")
             self.app.data.history.add(angles, state, self.app.warning.get() if self.app.has_warning else "",
                                       stopped, fps, status)
             if self.app.tabs.select() == str(self.app.data.panel):

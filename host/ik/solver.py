@@ -13,6 +13,7 @@ from host.ik.geometry import (
     geom_to_servo,
     servo_to_geom,
 )
+from host.units import Deg, Mm, Rad, ServoDeg, to_deg
 
 
 def _nearest_feasible_shoulder_elbow(
@@ -24,7 +25,7 @@ def _nearest_feasible_shoulder_elbow(
     *,
     coarse_step_deg: float = 1.0,
     fine_step_deg: float = 0.05,
-) -> tuple[float, float]:
+) -> tuple[ServoDeg, ServoDeg]:
     """Znajduje kąty serw barku i łokcia (w limitach), dla których nadgarstek jest najbliżej celu.
 
     Pozycja nadgarstka zależy tylko od barku i łokcia, więc przy przekroczeniu limitów
@@ -40,12 +41,12 @@ def _nearest_feasible_shoulder_elbow(
         z = kin.z_base_mm + kin.l1_mm * np.sin(t1) + kin.l2_mm * np.sin(t1 + t2)
         return (r - r_target) ** 2 + (z - z_target) ** 2
 
-    def search(lo1: float, hi1: float, lo2: float, hi2: float, step: float) -> tuple[float, float]:
+    def search(lo1: float, hi1: float, lo2: float, hi2: float, step: float) -> tuple[ServoDeg, ServoDeg]:
         g1 = np.append(np.arange(lo1, hi1, step), hi1)
         g2 = np.append(np.arange(lo2, hi2, step), hi2)
         m1, m2 = np.meshgrid(g1, g2, indexing="ij")
         idx = np.unravel_index(int(np.argmin(wrist_dist2(m1, m2))), m1.shape)
-        return float(m1[idx]), float(m2[idx])
+        return ServoDeg(float(m1[idx])), ServoDeg(float(m2[idx]))
 
     b1, b2 = search(s1_lim[0], s1_lim[1], s2_lim[0], s2_lim[1], coarse_step_deg)
     span = 2.0 * coarse_step_deg
@@ -112,16 +113,16 @@ def solve_ik_2d(
         k.l1_mm + k.l2_mm * math.cos(q2),
     )
 
-    theta1_deg = math.degrees(q1)
-    theta2_deg = math.degrees(q2)
+    theta1_deg = to_deg(Rad(q1))
+    theta2_deg = to_deg(Rad(q2))
 
     target_pitch = k.level_pitch_deg if desired_pitch_deg is None else float(desired_pitch_deg)
-    theta3_deg = target_pitch - (theta1_deg + theta2_deg)
+    theta3_deg = Deg(target_pitch - (theta1_deg + theta2_deg))
 
     s1_raw, s2_raw, s3_raw = geom_to_servo(theta1_deg, theta2_deg, theta3_deg, k)
     j1, j2, j3 = eff_cfg.joints[1], eff_cfg.joints[2], eff_cfg.joints[3]
-    s1 = j1.clamp(s1_raw)
-    s2 = j2.clamp(s2_raw)
+    s1 = ServoDeg(j1.clamp(s1_raw))
+    s2 = ServoDeg(j2.clamp(s2_raw))
 
     arm_within = abs(s1 - s1_raw) <= 1e-6 and abs(s2 - s2_raw) <= 1e-6
     if not arm_within:
@@ -133,10 +134,10 @@ def solve_ik_2d(
             (j2.min_deg, j2.max_deg),
             k,
         )
-        t1_new, t2_new, _ = servo_to_geom(s1, s2, 0.0, k)
-        theta3_deg = target_pitch - (t1_new + t2_new)
+        t1_new, t2_new, _ = servo_to_geom(s1, s2, ServoDeg(0.0), k)
+        theta3_deg = Deg(target_pitch - (t1_new + t2_new))
         _, _, s3_raw = geom_to_servo(t1_new, t2_new, theta3_deg, k)
-    s3 = j3.clamp(s3_raw)
+    s3 = ServoDeg(j3.clamp(s3_raw))
 
     within_limits = arm_within and abs(s3 - s3_raw) <= 1e-6
 
@@ -145,10 +146,10 @@ def solve_ik_2d(
     pose = forward_kinematics_2d(t1_eff, t2_eff, t3_eff, k)
 
     return IKResult(
-        target_r_mm=r_in,
-        target_z_mm=z_in,
-        clamped_r_mm=clamped_r,
-        clamped_z_mm=clamped_z,
+        target_r_mm=Mm(r_in),
+        target_z_mm=Mm(z_in),
+        clamped_r_mm=Mm(clamped_r),
+        clamped_z_mm=Mm(clamped_z),
         theta1_deg=t1_eff,
         theta2_deg=t2_eff,
         theta3_deg=t3_eff,
@@ -162,7 +163,7 @@ def solve_ik_2d(
 
 
 def solve_tip_2d(r_mm: float, z_mm: float, *, desired_pitch_deg: float, cfg: AppConfig) -> IKResult:
-    """Cel w środku między końcami szczęk. Wynik IK opisuje nadgarstek."""
+    """Cel w środku między końcami szczęk. Wynik IK opisuje nadgarstek. Pomija boczne przesunięcie TCP."""
     if not all(map(math.isfinite, (r_mm, z_mm, desired_pitch_deg))):
         raise ValueError("Cel i kąt muszą być skończone.")
     pitch = math.radians(desired_pitch_deg)
@@ -172,3 +173,28 @@ def solve_tip_2d(r_mm: float, z_mm: float, *, desired_pitch_deg: float, cfg: App
         raise ValueError("Cel wymaga nadgarstka za osią podstawy.")
     return solve_ik_2d(max(0, wrist_r), z_mm - length * math.sin(pitch),
                        desired_pitch_deg=desired_pitch_deg, cfg=cfg)
+
+
+def solve_tcp(xyz, *, pitch_deg: float, roll_deg: float, cfg: AppConfig) -> tuple[float, IKResult]:
+    """Kąt podstawy i IK dla TCP w punkcie xyz, razem z bocznym przesunięciem z profilu narzędzia."""
+    x, y, z = map(float, xyz)
+    _, side, up = cfg.tool.offset
+    if side == up == 0:
+        ik = solve_tip_2d(math.hypot(x, y), z, desired_pitch_deg=pitch_deg, cfg=cfg)
+        return 90 + math.degrees(math.atan2(y, x)), ik
+    if not all(map(math.isfinite, (x, y, z, pitch_deg, roll_deg))):
+        raise ValueError("Cel i kąt muszą być skończone.")
+    roll, pitch = math.radians(roll_deg - 90), math.radians(pitch_deg)
+    # Obrót osi 5 rozkłada przesunięcie na kierunek boczny i leżący w płaszczyźnie ramienia.
+    side, up = side * math.cos(roll) - up * math.sin(roll), side * math.sin(roll) + up * math.cos(roll)
+    distance = math.hypot(x, y)
+    if distance <= abs(side):
+        raise ValueError("Cel zbyt blisko osi podstawy dla tego narzędzia.")
+    r = math.sqrt(distance**2 - side**2)
+    length = cfg.kinematics.l_tool_mm
+    wrist_r = r - length * math.cos(pitch) + up * math.sin(pitch)
+    wrist_z = z - length * math.sin(pitch) - up * math.cos(pitch)
+    if wrist_r < -1e-8:
+        raise ValueError("Cel wymaga nadgarstka za osią podstawy.")
+    ik = solve_ik_2d(max(0, wrist_r), wrist_z, desired_pitch_deg=pitch_deg, cfg=cfg)
+    return 90 + math.degrees(math.atan2(y, x) - math.atan2(side, r)), ik

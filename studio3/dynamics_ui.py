@@ -4,7 +4,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
-    QDialog,
+    QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
@@ -16,9 +16,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .dynamics import NAMES, study
+from .dynamics import MODELS, NAMES, study
 from .projects import atomic
-from .vision_ui import Worker
+from .screens import Dialog
+from .tasks import Worker
 
 INK = ("#62b0ff", "#37d7aa", "#ffbe57", "#ea86e9")
 
@@ -46,7 +47,7 @@ class Plot(QWidget):
 
         p.setRenderHint(QPainter.Antialiasing)
         for level in (0, 50, 100, ceiling):
-            p.setPen(QColor("#fd7272" if level == 100 else "#617485"))
+            p.setPen(QColor("#fd7272" if level == 100 else "#8ea3ba"))
             p.drawLine(52, y(level), 52 + w, y(level))
             p.drawText(4, y(level) + 4, f"{level:.0f}%")
         for vals, color in zip(values.T, INK):
@@ -69,7 +70,7 @@ class Plot(QWidget):
         p.end()
 
 
-class Dynamics(QDialog):
+class Dynamics(Dialog):
     def __init__(self, w):
         super().__init__(w)
         self.setWindowTitle("Dynamika sekwencji • offline")
@@ -79,7 +80,7 @@ class Dynamics(QDialog):
         self.result = None
         layout = QVBoxLayout(self)
         layout.addWidget(
-            QLabel("Stały ładunek [g] i przykładowe progi momentów [kgf·cm]   •   model mas punktowych R2")
+            QLabel("Ładunek [g] i przykładowe progi momentów [kgf·cm]")
         )
         fields = QHBoxLayout()
         layout.addLayout(fields)
@@ -92,6 +93,24 @@ class Dynamics(QDialog):
             box.valueChanged.connect(self.clear)
             fields.addWidget(box)
             self.inputs.append(box)
+        options = QHBoxLayout()
+        layout.addLayout(options)
+        options.addWidget(QLabel("Model"))
+        self.model = QComboBox()
+        for key, title in MODELS.items():
+            self.model.addItem(title, key)
+        self.model.setToolTip("Bezwładność przekładni i tarcie są założeniami z sekcji drives w config.yaml")
+        self.model.currentIndexChanged.connect(self.clear)
+        options.addWidget(self.model)
+        options.addWidget(QLabel("Ładunek po chwycie na szerokości"))
+        self.width = QDoubleSpinBox()
+        self.width.setRange(0, w.cfg.gripper.w_max)
+        self.width.setSuffix(" mm")
+        self.width.setSpecialValueText("stały")
+        self.width.setToolTip("Masa pojawia się po zamknięciu szczęk do tej szerokości i znika po ich otwarciu")
+        self.width.valueChanged.connect(self.clear)
+        options.addWidget(self.width)
+        options.addStretch(1)
         self.head = QLabel()
         layout.addWidget(self.head)
         self.plot = Plot()
@@ -101,7 +120,7 @@ class Dynamics(QDialog):
         layout.addWidget(self.slider)
         self.detail = QLabel()
         layout.addWidget(self.detail)
-        self.detail.setMinimumHeight(104)
+        self.detail.setMinimumHeight(122)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         self.controls = []
@@ -144,11 +163,12 @@ class Dynamics(QDialog):
         self.clear()
         self.controls[0].setEnabled(False)
         self.head.setText("Obliczanie obciążeń…")
-        for b in self.inputs:
+        for b in (*self.inputs, self.model, self.width):
             b.setEnabled(False)
         mass, *limits = [b.value() for b in self.inputs]
         args = (self.w.cfg, list(self.w.q), [list(q) for q in self.w.rows], list(self.w.times), mass, limits)
-        self.job = Worker(lambda _: study(*args))
+        extra = dict(model=self.model.currentData(), width=self.width.value() or None)
+        self.job = Worker(lambda cancel: study(*args, cancel=cancel, **extra))
         self.job.finished.connect(self.ready)
         self.job.start()
 
@@ -157,7 +177,7 @@ class Dynamics(QDialog):
         if not job:
             return
         job.deleteLater()
-        for b in self.inputs:
+        for b in (*self.inputs, self.model, self.width):
             b.setEnabled(True)
         self.controls[0].setEnabled(True)
         if job.result is None:
@@ -207,7 +227,7 @@ class Dynamics(QDialog):
         r = self.result
         rows = [
             f"<table cellspacing='4'><tr><th>{times[i]:.3f} s</th><th>°/s</th><th>°/s²</th>"
-            "<th>Statyka</th><th>Bezwładność</th><th>Suma [kgf·cm]</th><th>Próg [%]</th><th>Faza</th></tr>"
+            "<th>Statyka</th><th>Bezwładność</th><th>Tarcie</th><th>Suma [kgf·cm]</th><th>Próg [%]</th><th>Faza</th></tr>"
         ]
         for j, (color, name) in enumerate(zip(INK, NAMES)):
             v = r.speed[i, j] / self.scale
@@ -216,9 +236,10 @@ class Dynamics(QDialog):
             rows.append(
                 f"<tr><td style='color:{color}'><b>{name}</b></td><td>{v:+.1f}</td><td>{a:+.1f}</td>"
                 f"<td>{r.static[i, j]:+.2f}</td><td>{r.inertia[i, j] / self.scale**2:+.2f}</td>"
+                f"<td>{r.dry[i, j] + r.viscous[i, j] / self.scale:+.2f}</td>"
                 f"<td>{self.total[i, j]:+.2f}</td><td><b>{percent[i, j]:.1f}%</b></td><td>{phase}</td></tr>"
             )
-        self.detail.setText("".join(rows) + "</table>")
+        self.detail.setText("".join(rows) + f"</table>Ładunek w tej chwili: {r.load[i]:g} g")
 
     def save(self):
         path = QFileDialog.getSaveFileName(self, "Dynamika", "dynamika.csv", "CSV (*.csv)")[0]
@@ -230,7 +251,7 @@ class Dynamics(QDialog):
 
     def done(self, code):
         if self.job:
-            self.job.wait()
+            self.job.shutdown()
             self.job = None
         super().done(code)
 

@@ -9,8 +9,10 @@ from host.vision.tracking import HandTracker, WristControl, load_profile, save_p
 
 
 def hands(*names, x=0.5, score=0.98):
-    return Obj(hand_landmarks=[[Obj(x=x, y=0.5, z=0.0)] * 21 for _ in names],
-               handedness=[[Obj(category_name=name, score=score)] for name in names])
+    return Obj(
+        hand_landmarks=[[Obj(x=x, y=0.5, z=0.0)] * 21 for _ in names],
+        handedness=[[Obj(category_name=name, score=score)] for name in names],
+    )
 
 
 def test_select_stable_side():
@@ -35,8 +37,16 @@ def test_reject_jump_and_recover():
     assert result is not None
 
 
-@pytest.mark.parametrize("sample", [hands("Right", "Left"), hands("Right", "Right"),
-                                    hands("Left", score=0.2), hands("Right", x=np.nan), hands()])
+@pytest.mark.parametrize(
+    "sample",
+    [
+        hands("Right", "Left"),
+        hands("Right", "Right"),
+        hands("Left", score=0.2),
+        hands("Right", x=np.nan),
+        hands(),
+    ],
+)
 def test_ambiguous_or_missing(sample):
     t = HandTracker("auto", True, 0.5)
     for i in range(6):
@@ -65,8 +75,9 @@ def test_profile_precision(tmp_path):
     assert ctrl.transform(lm)[1]
 
 
-@pytest.mark.parametrize("args", [["--sensitivity", "nan"], ["--calibrate", "p.json"],
-                                  ["--hand", "right", "--replay", "test.npy"]])
+@pytest.mark.parametrize(
+    "args", [["--sensitivity", "nan"], ["--calibrate", "p.json"], ["--hand", "right", "--replay", "test.npy"]]
+)
 def test_bad_flags_before_usb(args, monkeypatch):
     monkeypatch.setattr("host.main.SerialLink.connect", lambda *a, **k: pytest.fail("USB"))
     with pytest.raises(SystemExit) as exc:

@@ -5,14 +5,14 @@
 ## 1. Kompletacja
 
 Otwórz kompletacja.csv w arkuszu z separatorem średnikowym. Zapisz liczbę
-odebranych sztuk i uwagi. Ceny pochodzą z dokumentów 02 i 07. Dziewięć pozycji
-daje 590,82 zł, z wysyłką 605,82 zł. Nie obejmują wydruków i wszystkich drobnych części.
+odebranych sztuk i uwagi. Ceny pochodzą z kosztorysu R7. Dziesięć pozycji
+daje 676,70 zł brutto bez dostawy. Nie obejmują łożyska, sprężyn, wydruków i drobnych części.
 
 | Kontrola | Wynik porównania BOM, instrukcji i ramie_robota.scad |
 |---|---|
 | Druk | 19 nazw STL, 20 sztuk dla Jengi. Dwa zwykłe czopy, jeden do łożyska 608-2RS w barku. |
 | Serwa | 6 osi, 7 kupowanych serw z zapasowym MG-90S. Cztery duże serwa mają po cztery mocowania, dwa małe po dwa otwory pilotowe Ø1,8 mm. |
-| M3 | 31 śrub i 19 nakrętek. M3×10 podziel na cztery do pokrywy i po dwie na każdą szczękę. Nie doliczaj zestawu zbiorczego. |
+| M3 | 31 śrub i 19 nakrętek oraz M3×16 i M3×18 z nakrętkami do adaptera i szybkozłącza. M3×10 podziel na cztery do pokrywy i po dwie na każdą szczękę. Nie doliczaj zestawu zbiorczego. |
 | Czopy | Długość czopa w CAD to 2 + 9,5 + 0,3 + 3,5 = 15,3 mm. Ze ścianą 6 mm daje 21,3 mm. Przy M3×25 sprawdź wystawanie ok. 3,7 mm za ścianę przy osadzonej nakrętce i luz do osprzętu. |
 | Platforma | Cztery otwory Ø4,5 mm względem środka w mm, (45,55), (45,−55), (−45,−55), (−20,55). Rozstaw asymetryczny. Przymierz dno przed wierceniem. |
 | M4×10 | Przy dnie 3 mm i podkładce 0,8 mm śruba wchodzi nominalnie 6,2 mm w płytę 7 mm. Sprawdź rzeczywiste wymiary, brak wystawania i prześwit pod elektroniką. |

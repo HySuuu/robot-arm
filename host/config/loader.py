@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,9 @@ import yaml
 from host.config.models import (
     AppConfig,
     AxisRange,
+    BlockConfig,
     CameraConfig,
+    DrivesConfig,
     FilterConfig,
     FirmwareConfig,
     GripperConfig,
@@ -18,7 +21,10 @@ from host.config.models import (
     KinematicsConfig,
     MappingConfig,
     MediaPipeConfig,
+    PowerConfig,
     SerialConfig,
+    SpringConfig,
+    SpringsConfig,
     default_joints,
 )
 from host.config.validation import validate_config
@@ -127,6 +133,16 @@ def _parse_filter(raw: dict[str, Any]) -> FilterConfig:
         deadband_deg=float(raw_f.get("deadband_deg", f_def.deadband_deg)),
         filter_gripper=_as_bool(raw_f.get("filter_gripper", f_def.filter_gripper), "filter.filter_gripper"),
         reset_after_lost_s=float(raw_f.get("reset_after_lost_s", f_def.reset_after_lost_s)),
+        kind=str(raw_f.get("kind", f_def.kind)),
+        min_cutoff_hz=float(raw_f.get("min_cutoff_hz", f_def.min_cutoff_hz)),
+        beta=float(raw_f.get("beta", f_def.beta)),
+        kalman_noise_deg=float(raw_f.get("kalman_noise_deg", f_def.kalman_noise_deg)),
+        kalman_accel_deg_s2=float(raw_f.get("kalman_accel_deg_s2", f_def.kalman_accel_deg_s2)),
+        adaptive_deadband=_as_bool(
+            raw_f.get("adaptive_deadband", f_def.adaptive_deadband), "filter.adaptive_deadband"
+        ),
+        max_deadband_deg=float(raw_f.get("max_deadband_deg", f_def.max_deadband_deg)),
+        recover_deg_s=float(raw_f.get("recover_deg_s", f_def.recover_deg_s)),
     )
 
 
@@ -163,6 +179,9 @@ def _parse_serial(raw: dict[str, Any]) -> SerialConfig:
     port_val = raw_s.get("port", s_def.port)
     return SerialConfig(
         precise_angles=_as_bool(raw_s.get("precise_angles", False), "serial.precise_angles"),
+        numbered_commands=_as_bool(
+            raw_s.get("numbered_commands", s_def.numbered_commands), "serial.numbered_commands"
+        ),
         port=None if port_val is None else str(port_val),
         baudrate=_as_int(raw_s.get("baudrate", s_def.baudrate), "serial.baudrate"),
         send_hz=float(raw_s.get("send_hz", s_def.send_hz)),
@@ -225,6 +244,87 @@ def _parse_firmware(raw: dict[str, Any]) -> FirmwareConfig:
     )
 
 
+def _parse_power(raw: dict[str, Any]) -> PowerConfig:
+    raw_p = raw.get("power") or {}
+    p_def = PowerConfig()
+    if not isinstance(raw_p, dict):
+        raise ValueError("Sekcja 'power' musi być mapowaniem.")
+    unknown = set(raw_p) - {f.name for f in fields(PowerConfig)}
+    if unknown:
+        raise ValueError(f"Nieznane pola power: {', '.join(sorted(map(str, unknown)))}.")
+    return PowerConfig(
+        supply=str(raw_p.get("supply", p_def.supply)),
+        voltage_v=float(raw_p.get("voltage_v", p_def.voltage_v)),
+        supply_a=float(raw_p.get("supply_a", p_def.supply_a)),
+        switch_a=float(raw_p.get("switch_a", p_def.switch_a)),
+        driver_a=float(raw_p.get("driver_a", p_def.driver_a)),
+    )
+
+
+def _parse_springs(raw: dict[str, Any]) -> SpringsConfig:
+    section = raw.get("springs") or {}
+    if not isinstance(section, dict):
+        raise ValueError("Sekcja 'springs' musi być mapowaniem.")
+    unknown = set(section) - {"measured", "a", "b"}
+    if unknown:
+        raise ValueError(f"Nieznane pola springs: {', '.join(sorted(map(str, unknown)))}.")
+    measured = section.get("measured", False)
+    if not isinstance(measured, bool):
+        raise ValueError("springs.measured musi mieć wartość true lub false.")
+    parsed = {}
+    for side in ("a", "b"):
+        values = section.get(side) or {}
+        names = {f.name for f in fields(SpringConfig)}
+        if not isinstance(values, dict) or set(values) - names:
+            raise ValueError(f"springs.{side}: dozwolone pola to {', '.join(sorted(names))}.")
+        try:
+            parsed[side] = SpringConfig(
+                **{
+                    name: tuple(float(v) for v in value) if name in ("arm_mm", "bracket_mm") else float(value)
+                    for name, value in values.items()
+                }
+            )
+        except TypeError as exc:
+            raise ValueError(f"springs.{side}: podaj liczby, a zaczepy jako dwie liczby.") from exc
+    return SpringsConfig(**parsed, measured=measured)
+
+
+def _parse_drives(raw: dict[str, Any]) -> DrivesConfig:
+    section = raw.get("drives") or {}
+    names = {f.name for f in fields(DrivesConfig)}
+    if not isinstance(section, dict) or set(section) - names:
+        raise ValueError(f"drives: dozwolone pola to {', '.join(sorted(names))}.")
+    values = dict(section)
+    measured = values.pop("measured", False)
+    if not isinstance(measured, bool):
+        raise ValueError("drives.measured musi mieć wartość true lub false.")
+    try:
+        return DrivesConfig(**{k: tuple(float(x) for x in v) for k, v in values.items()}, measured=measured)
+    except TypeError as exc:
+        raise ValueError("drives: podaj listy liczb dla osi 0–4.") from exc
+
+
+def _parse_block(raw: dict[str, Any]) -> BlockConfig:
+    section = raw.get("block") or {}
+    names = {f.name for f in fields(BlockConfig)}
+    if not isinstance(section, dict) or set(section) - names:
+        raise ValueError(f"block: dozwolone pola to {', '.join(sorted(names))}.")
+    try:
+        return BlockConfig(**{name: float(value) for name, value in section.items()})
+    except (TypeError, ValueError) as exc:
+        raise ValueError("block: podaj wymiary w mm i masę w gramach.") from exc
+
+
+def _parse_masses(raw: dict[str, Any]) -> dict[str, float]:
+    section = raw.get("masses") or {}
+    if not isinstance(section, dict):
+        raise ValueError("Sekcja 'masses' musi być mapowaniem.")
+    try:
+        return {str(name): float(mass) for name, mass in section.items()}
+    except TypeError as exc:
+        raise ValueError("masses: podaj masę w gramach.") from exc
+
+
 def load_config(path: str | Path | None = None) -> AppConfig:
     """Wczytuje i waliduje konfigurację z pliku YAML."""
     cfg_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
@@ -261,6 +361,11 @@ def load_config(path: str | Path | None = None) -> AppConfig:
         serial=serial,
         kinematics=kinematics,
         firmware=firmware,
+        power=_parse_power(raw),
+        springs=_parse_springs(raw),
+        drives=_parse_drives(raw),
+        masses=_parse_masses(raw),
+        block=_parse_block(raw),
     )
     validate_config(cfg)
     return cfg

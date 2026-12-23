@@ -4,7 +4,7 @@
 
 Wizja → Kolory i figury lub Klocki Jenga → Demo platformy sprawdza cały proces na obrazie testowym. Włącz kamerę lub otwórz zdjęcie. Studio próbuje rozpoznać narożniki przy pierwszym kadrze. Po zmianie oświetlenia lub ustawienia wybierz Mapuj 4 kolory. Kalibruj matę przywraca ręczne wskazywanie czterech rogów pola detekcji. Po wczytaniu statycznego profilu wybierz ponownie Mapuj 4 kolory, aby śledzić znaczniki na każdej klatce.
 
-[Płyta R2](35_pokaz.md) ma 730 × 445 mm. W układzie kamery X rośnie w prawo, Y do góry. Kontur płyty ma X od −80 do 365 i Y od −365 do 365 mm. Rozstaw mocowań względem osi pozostaje taki sam. Przed wykonaniem sprawdź wymiary, otwory, wyprowadzenie przewodów i miejsce na profile. Parametry modelu i detekcji są wspólne w host/vision/platform.py.
+Miejscem pracy jest blat stołu, a [płyta 340 × 340 mm](36_plyta.md) tylko trzyma ramię. W układzie kamery X rośnie w prawo, Y do góry. Pole kamery na blacie ma X od −80 do 365 i Y od −365 do 365 mm względem osi ramienia. Jego wymiary są w host/vision/platform.py, a płyty w host/stand.py.
 
 | Róg | Kolor | Środek X, Y [mm] | RGB |
 |---|---|---|---|
@@ -13,9 +13,9 @@ Wizja → Kolory i figury lub Klocki Jenga → Demo platformy sprawdza cały pro
 | Prawy dolny | Cyjan | 345, −345 | #00EBEB |
 | Lewy dolny | Pomarańczowy | −60, −345 | #FF8200 |
 
-Kwadraty mają bok 24 mm, ich krawędzie leżą 8 mm od krawędzi płyty. Użyj matowych powierzchni i równomiernego światła. Ustaw kamerę nad środkiem platformy, bez lustrzanego odbicia. Wszystkie kwadraty muszą mieścić się w kadrze. Program sprawdza liczbę, kolejność i kształt znaczników. Przy utracie znacznika blokuje użycie poprzednich współrzędnych. Podobnie zabarwione kwadratowe przedmioty mogą zakłócić rozpoznanie.
+Kwadraty mają bok 24 mm i leżą na blacie, nie na płycie. Boki płyty wyznaczają kierunki osi: środki kwadratów są 175 mm od jej lewego i prawego boku, dwa 110 mm w przód od tylnego boku, a dwa 175 mm przed przednim. Zmierz też obie przekątne, powinny mieć po 800,2 mm. Po przesunięciu płyty ułóż znaczniki ponownie. Użyj matowych powierzchni i równomiernego światła. Ustaw kamerę nad środkiem pola, bez lustrzanego odbicia. Wszystkie kwadraty muszą mieścić się w kadrze. Program sprawdza liczbę, kolejność i kształt znaczników. Przy utracie znacznika blokuje użycie poprzednich współrzędnych. Podobnie zabarwione kwadratowe przedmioty mogą zakłócić rozpoznanie.
 
-Automatyczne mapowanie obejmuje X od 0 do 365 i Y od −365 do 365 mm. Program zasłania obszar obudowy i przednich znaczników. Łuk wyznacza granicę zasięgu geometrycznego. Ręczna kalibracja małej maty zachowuje pole 240 × 300 mm, X od 30 do 270 i Y od −150 do 150. Przed testem odsuń ramię z pola widzenia, sprawdź odczyt na znanym przedmiocie i zachowaj kontrastowe tło. Kamera mierzy jedną płaszczyznę. Wysokość klocka i dystorsja mogą przesuwać odczyt.
+Automatyczne mapowanie obejmuje X od 0 do 365 i Y od −365 do 365 mm. Program pomija obszar płyty i przednich znaczników, więc klocka na płycie nie wykryje. Łuk wyznacza granicę zasięgu geometrycznego. Ręczna kalibracja małej maty zachowuje pole 240 × 300 mm, X od 180 do 420 i Y od −150 do 150. Przed testem odsuń ramię z pola widzenia, sprawdź odczyt na znanym przedmiocie i zachowaj kontrastowe tło. Kamera mierzy jedną płaszczyznę. Wysokość klocka i dystorsja mogą przesuwać odczyt.
 
 ## 151–156 • obserwacja i planowanie offline
 

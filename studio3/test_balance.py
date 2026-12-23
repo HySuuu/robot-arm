@@ -28,7 +28,7 @@ def test_load_boundary():
 
 def test_support():
     cfg = load_config()
-    s = Settings(plate=1, base=0, inset=210, payload=2000)
+    s = Settings(plate=1, base=0, inset=160, payload=2000)
     r = analyze(cfg, cfg.rest_angles, s)
     assert r["state"] == "podparcie" and r["restoring_nm"] < 0
     q = cfg.rest_angles.copy()

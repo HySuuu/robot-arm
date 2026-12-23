@@ -1,6 +1,6 @@
 """Przeszkody statyczne w mm i programy offline w formacie sekwencji Studio."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 
 import numpy as np
@@ -22,6 +22,7 @@ class Obstacle:
     width: float
     height: float
     yaw: float
+    group: int = field(default=0, kw_only=True)  # 0 oznacza obiekt bez grupy
 
     def __post_init__(self):
         if self.kind not in SHAPES or any(
@@ -29,12 +30,14 @@ class Obstacle:
             for v in (self.x, self.y, self.z, self.length, self.width, self.height, self.yaw)
         ):
             raise ValueError("Sprawdź typ i wartości w zakresie ±1000.")
+        if type(self.group) is not int or not 0 <= self.group <= 99:
+            raise ValueError("Numer grupy musi być całkowity, od 0 do 99.")
         if self.z < 0 or min(self.length, self.width, self.height) < 1:
             raise ValueError("Dno musi leżeć nad stołem lub na nim. Minimalny wymiar to 1 mm.")
         if self.kind == SHAPES[1] and self.length != self.width:
             raise ValueError("Walec wymaga jednakowej długości i szerokości (średnicy).")
-        if self.kind == SHAPES[2] and (self.length, self.width, self.height) != (75, 25, 15):
-            raise ValueError("Wymiary klocka to 75 × 25 × 15 mm.")
+        if self.kind == SHAPES[2] and not self.length > self.width >= self.height:
+            raise ValueError("Klocek wieży: długość > szerokość >= wysokość.")
 
     @property
     def box(self):
@@ -53,8 +56,16 @@ class Obstacle:
         return points @ frame.T + center
 
 
+def record(item):
+    """Pola do zapisu. Obiekt bez grupy ma ten sam zapis co w starszych wersjach."""
+    fields = asdict(item)
+    if not item.group:
+        del fields["group"]
+    return fields
+
+
 def scene_json(items):
-    return json.dumps({"version": 1, "objects": [asdict(i) for i in items]}, ensure_ascii=False, indent=2)
+    return json.dumps({"version": 1, "objects": [record(i) for i in items]}, ensure_ascii=False, indent=2)
 
 
 def read_scene(path):

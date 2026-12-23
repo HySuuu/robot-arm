@@ -22,12 +22,15 @@ def wire_metrics(points):
     return float(lengths.sum()), float(radius.min(initial=np.inf))
 
 
-def inspect_pose(parts, boxes, paths=None):
-    extras = hardware(parts.frames, paths=paths)
-    extras.update(spring_meshes(parts.frames))
+def inspect_pose(parts, boxes, paths=None, wires=True):
+    extras = hardware(parts.frames, wires, paths=paths)
     hits = []
     if not boxes:
         return hits
+    # Sprężyny z prętem mieszczą się w kuli wokół barku: hypot(125, 75) mm i promień pręta.
+    shoulder = parts.frames[1][0][0]
+    if any(np.linalg.norm(np.maximum(0, np.abs(axes.T @ (shoulder - c)) - h)) < 150 for c, axes, h in boxes):
+        extras.update(spring_meshes(parts.frames))
     # One vectorized broad phase for all hardware meshes.
     # The table supports the objects. Their margin may extend below z=0.
     names = [name for name in extras if not name.startswith(("platforma", "profil_", "M4_"))]

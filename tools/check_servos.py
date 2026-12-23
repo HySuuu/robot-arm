@@ -20,7 +20,7 @@ def audit(cfg, precise, pwm, margin, dynamic=False):
     worst = 0
     minimum = math.inf
     for i in range(9):
-        rows = route(cfg, feeder(), slot(i), previous)
+        rows = route(cfg, feeder(cfg.block), slot(i, cfg.block), previous)
         previous = rows[-1]
         samples = (
             ramp(rows, cfg, precise, pwm)
@@ -39,7 +39,7 @@ def audit(cfg, precise, pwm, margin, dynamic=False):
             hits += collision
             low += height < margin
             count += 1
-        placed.append(slot(i).obstacle())
+        placed.append(slot(i, cfg.block).obstacle())
     print(
         f"{count} próbek, kolizje ramienia: {hits}, poniżej marginesu: {low}, "
         f"min. Z szczęk: {minimum:.3f} mm, maks. błąd TCP: {worst:.3f} mm"

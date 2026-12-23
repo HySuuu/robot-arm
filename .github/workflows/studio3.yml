@@ -26,16 +26,40 @@ jobs:
       - run: python -m ruff check studio3
       - if: matrix.suite == 'qt-gl'
         run: |
+          python -m mypy
+          lint-imports
           python -c "import PySide6.QtWidgets, moderngl"
           python -m pytest studio3 --ignore=studio3/test_physics.py -k 'not physics_report' --junitxml=results.xml
       - if: matrix.suite == 'physics'
         run: |
           python -c "import pybullet, PySide6.QtWidgets"
-          python -m pytest studio3/test_physics.py studio3/test_qt.py::test_physics_report studio3/test_qt.py::test_physics_report_suite --junitxml=results.xml
+          python -m pytest studio3/test_physics.py studio3/test_flow_world.py studio3/test_checker.py studio3/test_springs.py studio3/test_rigid.py tests/test_stops.py studio3/test_panels.py::test_physics_report studio3/test_panels.py::test_physics_report_suite --junitxml=results.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tests-${{ matrix.suite }}
+          path: results.xml
+  # OpenGL 3.3 is not guaranteed on this runner and PyBullet has no Windows wheels, so this job covers the CPU path.
+  windows-tests:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements-studio3.txt "pytest>=8,<10" "ruff>=0.9,<1" "hypothesis>=6,<7"
+      - run: python -m pip check
+      - run: python -m ruff check studio3
+      - run: python -c "import PySide6.QtWidgets"
+      - run: python -m pytest studio3 -rs --junitxml=results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-windows
           path: results.xml
   windows:
     runs-on: windows-latest
@@ -58,3 +82,30 @@ jobs:
             dist/Studio3-*.zip.sha256
             dist/Studio3-*.zip.json
           if-no-files-found: error
+  # Osobna maszyna bez źródeł i zależności. Runner GitHuba ma jednak własne biblioteki, więc nie jest to czysty Windows.
+  windows-install:
+    needs: windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Studio3-Windows
+      - name: Rozpakuj i uruchom bez Pythona w PATH
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-Item .\Studio3-*.zip
+          $expected = (Get-Content ($zip.FullName + '.sha256') -Raw).Trim()
+          if ((Get-FileHash $zip.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Uszkodzone archiwum' }
+          $target = Join-Path $env:RUNNER_TEMP 'Próba instalacji'
+          Expand-Archive $zip.FullName $target
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Get-ChildItem Env: | Where-Object Name -match '^(PYTHON|VIRTUAL_ENV|pythonLocation|Python)' | ForEach-Object { Remove-Item "Env:$($_.Name)" }
+          $p = Start-Process "$target\Studio3\Studio3.exe" -ArgumentList '--cpu', '--smoke' -WorkingDirectory $target -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Studio nie zakończyło próby w 120 s' }
+          if ($p.ExitCode -ne 0) { throw "Kod wyjścia $($p.ExitCode)" }
+          $build = Get-Content "$target\smoke.json" -Raw | ConvertFrom-Json
+          if ($build.commit -ne $env:GITHUB_SHA) { throw "Pakiet z innego commita: $($build.commit)" }
+          Get-Content "$target\smoke.ok"

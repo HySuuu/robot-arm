@@ -8,7 +8,7 @@ Uruchom `python -m host.studio`. Wybierz **Sortuj → Demo**. Na liście pojawi�
 
 ## Kalibracja względem podstawy
 
-Mata 240 × 300 mm powinna być neutralna i matowa. Lewy górny róg obrazu maty odpowiada X=30, Y=150 mm względem osi podstawy, prawy dolny X=270, Y=−150 mm. Oś X biegnie w prawo, Y w górę. Macierz perspektywy przelicza płaszczyznę na 2 piksele/mm. Nie kompensuje dystorsji ani paralaksy wynikającej z wysokości obiektu.
+Mata 240 × 300 mm powinna być neutralna i matowa. Lewy górny róg obrazu maty odpowiada X=180, Y=150 mm względem osi podstawy, prawy dolny X=420, Y=−150 mm. Oś X biegnie w prawo, Y w górę. Macierz perspektywy przelicza płaszczyznę na 2 piksele/mm. Nie kompensuje dystorsji ani paralaksy wynikającej z wysokości obiektu.
 
 1. Zakończ sesję USB. Wybierz zdjęcie albo jedną klatkę z kamery o indeksie ustawionym w zakładce USB.
 2. Klikaj narożniki od lewego górnego zgodnie z ruchem wskazówek zegara. Możesz użyć pustej maty. **Od nowa** pozwala ponowić wskazanie.

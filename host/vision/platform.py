@@ -1,6 +1,6 @@
-"""Studio reference plate, all coordinates in robot mm. Colours are OpenCV BGR."""
+"""Pole kamery ze znacznikami na blacie, w mm robota. Kolory w BGR dla OpenCV. Płytę opisuje host/stand.py."""
 
-RADIUS = 365  # 364.4997 mm rounded outwards at Z=7.5 mm
+RADIUS = 365  # pole kamery, ramię na Z=7,5 mm sięga 367,2 mm
 WIDTH, HEIGHT = 80 + RADIUS, 2 * RADIUS
 LEFT, TOP = -80, RADIUS
 SIDE = 24

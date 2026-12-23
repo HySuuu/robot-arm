@@ -18,7 +18,7 @@ Pasek główny grupuje symulator, cel, scenę i program, następnie pokazy, a po
 
 Program zachowuje obrót i rozwarcie. Interpoluje kąty serw, więc ścieżka w przestrzeni może być zakrzywiona. Nie wyznacza objazdu. Sprawdza model STL co najwyżej co 3° na oś i kontroluje wyświetlane klatki. Strefy to graficzne oznaczenia przeszkód SC, bez gwarantowanego bufora w mm. Kontrola jest próbkowana, z ograniczeniami modelu opisanymi w 18_studio_r2.md. Nie chroni fizycznego robota.
 
-Wskaźnik pod modelem podaje statyczny moment barku przy bieżących kątach, z kompensacją i bez niej. Wykres w Cel XYZ przedstawia przebieg z parą sprężyn, maksimum wartości bezwzględnej i kursor odtwarzania. Przyjęto stały scenariusz Jenga, klocek 18 g i 65% udziału materiału. Obliczenie nie uwzględnia bezwładności ani masy konkretnego sortowanego obiektu. Nie jest pomiarem prądu, temperatury lub dopuszczalnego obciążenia.
+Wskaźnik pod modelem podaje statyczny moment barku przy bieżących kątach, z kompensacją i bez niej. Wykres w Cel XYZ przedstawia przebieg z parą sprężyn, maksimum wartości bezwzględnej i kursor odtwarzania. Przyjęto stały scenariusz Jenga, klocek 18 g i [masa wydruków z ustawień druku](58_dynamika.md). Obliczenie nie uwzględnia bezwładności ani masy konkretnego sortowanego obiektu. Nie jest pomiarem prądu, temperatury lub dopuszczalnego obciążenia.
 
 ## Kontrola wydajności
 

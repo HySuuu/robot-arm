@@ -3,12 +3,11 @@
 import json
 
 import numpy as np
-from PySide6.QtCore import QIODevice, QSaveFile, Qt, QThread, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -20,8 +19,19 @@ from PySide6.QtWidgets import (
     QTextBrowser,
 )
 
+from host.simulation.materials import SURFACES
+
 from . import __version__
+from .export import write
+from .grasp import Trial, grasp
 from .physics import DT, arm, grip, stability, tower, transport
+from .screens import Dialog
+from .tasks import Task
+
+
+def lift(cfg, record=None, pad="guma", **params):
+    return grasp(cfg, Trial(pad=pad, **params), record)
+
 
 # key, label, default, minimum, maximum
 CASES = [
@@ -30,6 +40,8 @@ CASES = [
         arm,
         [
             ("delay_ms", "Opóźnienie [ms]", 40, 0, 2000),
+            ("lag_ms", "Stała czasowa serwa [ms]", 0, 0, 1000),
+            ("deadband_deg", "Martwa strefa serwa [°]", 0, 0, 15),
             ("backlash_deg", "Luz całkowity [°]", 1, 0, 15),
             ("limit", "Moment na oś [Nm]", 2.2, 0, 10),
             ("payload", "Ładunek [g]", 18, 0, 500),
@@ -68,6 +80,19 @@ CASES.extend(
             ],
         ),
         ("Jenga • cztery kierunki", stability, CASES[2][2]),
+        (
+            "Chwyt • ze stołu",
+            lift,
+            [
+                ("torque_ncm", "Moment na zębatce [N·cm]", 1.8, 0, 50),
+                ("close_mm", "Zadane rozwarcie [mm]", 20, 5, 37),
+                ("mass_g", "Masa [g]", 18, 1, 500),
+                ("acceleration", "Przyspieszenie [m/s²]", 4, 0, 100),
+                ("delay_ms", "Opóźnienie serwa [ms]", 40, 0, 2000),
+                ("lag_ms", "Stała czasowa serwa [ms]", 50, 0, 1000),
+                ("deadband_deg", "Martwa strefa serwa [°]", 1, 0, 15),
+            ],
+        ),
     ]
 )
 LABELS = {
@@ -99,6 +124,15 @@ LABELS = {
     "spadlo": "Klocki obniżone o ponad 20 mm",
     "wysokosc_mm": "Najwyższy środek [mm]",
     "impuls_Ns": "Impuls [Ns]",
+    "nacisk_N": "Nacisk po zamknięciu [N]",
+    "nacisk_limit_N": "Nacisk z momentu serwa [N]",
+    "szczyt_nacisku_N": "Szczyt nacisku [N]",
+    "ugiecie_mm": "Ugięcie okładziny [mm]",
+    "tarcie": "Tarcie okładzina–drewno",
+    "uniesienie_mm": "Uniesienie [mm]",
+    "poslizg_s": "Początek poślizgu [s]",
+    "poslizg_faza": "Faza poślizgu",
+    "utrzymany": "Klocek utrzymany",
 }
 TRACES = [
     ("Kąt barku [°]", "Moment napędu [Nm]"),
@@ -106,10 +140,11 @@ TRACES = [
     ("Spadło", "Punkty kontaktu"),
     ("Poślizg [mm]", "Przyspieszenie TCP [m/s²]"),
     ("Spadło • 270°", "Kontakty • 270°"),
+    ("Nacisk szczęki [N]", "Poślizg [mm]"),
 ]
 
 
-class Run(QThread):
+class Run(Task):
     def __init__(self, index, params, cfg):
         super().__init__()
         self.index = index
@@ -134,7 +169,7 @@ class Run(QThread):
     def run(self):
         try:
             args = dict(self.params)
-            if self.index in (0, 3):
+            if self.index in (0, 3, 5):
                 args["cfg"] = self.cfg
             self.result = CASES[self.index][1](record=self.record, **args)
         except ImportError as exc:
@@ -143,7 +178,7 @@ class Run(QThread):
             self.error = str(exc)
 
 
-class Lab(QDialog):
+class Lab(Dialog):
     def __init__(self, w):
         super().__init__(w)
         self.w = w
@@ -211,6 +246,10 @@ class Lab(QDialog):
             spin.setSingleStep(0.1 if hi <= 10 else 1)
             self.inputs[key] = spin
             self.form.addRow(title, spin)
+        if i == 5:
+            self.pad = QComboBox()
+            self.pad.addItems([name for name in SURFACES if name not in ("drewno", "stół")])
+            self.form.addRow("Okładzina", self.pad)
         if i == 0:
             self.spring = QCheckBox("Sprężyny barku")
             self.spring.setChecked(True)
@@ -225,12 +264,15 @@ class Lab(QDialog):
                 "Siła działa przez 0,2 s na górną część wieży po 0,5 s osiadania.",
                 "Ustaw chwytak na ≤25 mm i zaznacz cel w sekwencji. Klocek 25 mm, stała orientacja szczęk.",
                 "Cztery próby. Limit dryfu 5 mm i przechyłu 10°. Podgląd i dane pojedynczej próby dotyczą 270°.",
+                "Klocek 25 mm leży na stole. Szczęki zamykają się, unoszą go o 60 mm, a potem rozpędzają i hamują.",
             ][i]
         )
 
     def controls(self, on):
         for widget in (self.mode, self.start, *self.inputs.values()):
             widget.setEnabled(on)
+        if self.mode.currentIndex() == 5:
+            self.pad.setEnabled(on)
         if self.mode.currentIndex() == 0:
             self.spring.setEnabled(on)
             self.move.setEnabled(on and self.w.listing.currentRow() >= 0)
@@ -249,6 +291,8 @@ class Lab(QDialog):
                 self.results.setPlainText("Zaznacz pozycję docelową w sekwencji przed otwarciem próby.")
                 return
             params.update(q=list(self.w.q), target=list(self.w.rows[row]))
+        if i == 5:
+            params["pad"] = self.pad.currentText()
         if i in (2, 4):
             params["levels"] = int(params["levels"])
         self.controls(False)
@@ -272,6 +316,8 @@ class Lab(QDialog):
                 if value is None
                 else ("tak" if value else "nie")
                 if isinstance(value, bool)
+                else value or "—"
+                if isinstance(value, str)
                 else f"{value:.5g}"
             )
             rows.append(f"<tr><td>{LABELS[key]}</td><td align=right><b>{val}</b></td></tr>")
@@ -331,10 +377,10 @@ class Lab(QDialog):
         path = QFileDialog.getSaveFileName(self, "Raport", "fizyka.json", "JSON (*.json)")[0]
         if not path:
             return
-        f = QSaveFile(path)
-        raw = self.report()
-        if not f.open(QIODevice.WriteOnly) or f.write(raw) != len(raw) or not f.commit():
-            QMessageBox.warning(self, "Raport", f.errorString())
+        try:
+            write(path, [self.report()])
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Raport", str(exc))
 
     def report(self):
         j = self.job
@@ -354,14 +400,13 @@ class Lab(QDialog):
 
     def done(self, code):
         self.timer.stop()
-        if self.job and self.job.isRunning():
-            self.job.requestInterruption()
-            self.job.wait()
+        if self.job:
+            self.job.shutdown()
         super().done(code)
 
 
 def install(w):
-    menu = w.menuBar().addMenu("Fizyka")
+    menu = w.commands.menu("Fizyka")
 
     def launch(index):
         w.stop()
@@ -376,6 +421,6 @@ def install(w):
         w.stop()
         QMessageBox.information(w, "Osprzęt i przewody", audit_scene(w.cfg, w.q, w.motion.objects))
 
-    menu.addAction("Sprawdź osprzęt i przewody", lambda: w.guard(audit))
+    w.commands.add("physics.audit", "Sprawdź osprzęt i przewody", audit, menu)
     for i, case in enumerate(CASES):
-        menu.addAction(case[0], lambda checked=False, index=i: launch(index))
+        w.commands.add(f"physics.{i}", case[0], lambda index=i: launch(index), menu)

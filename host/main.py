@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from dataclasses import replace
 import logging
 from logging.handlers import RotatingFileHandler
 import math
 from pathlib import Path
 import sys
+import time
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from host.config import DEFAULT_CONFIG_PATH, load_config
+from host.build_info import read
+from host.config import DEFAULT_CONFIG_PATH, AppConfig, load_config
 from host.motion.processing import LandmarkProcessor as LandmarkProcessor
 from host.motion.processing import ProcessResult as ProcessResult
 from host.runtime.live import resolve_model_path as resolve_model_path
@@ -23,8 +26,11 @@ from host.runtime.recording import read_recording
 from host.runtime.recording import save_recorded_landmarks as save_recorded_landmarks
 from host.runtime.replay import run_replay, validate_fps
 from host.serial_link import SerialLink
+from host.serial_link.journal import Journal
+from host.serial_link.protocol import Feature
 from host.serial_link.protocol import format_frame as format_frame
-from host.vision.tracking import load_profile
+from host.vision.hand_latency import HandLatency
+from host.vision.tracking import load_operator
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,8 +42,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=str(DEFAULT_CONFIG_PATH),
         help="Ścieżka do pliku konfiguracyjnego YAML (domyślnie host/config.yaml)",
     )
+    parser.add_argument("--version", action="version", version=f"Robot Arm, commit {read().short}")
     parser.add_argument("--dry-run", action="store_true", help="Tylko wypisuj ramki (bez serialu)")
-    parser.add_argument("--no-filter", action="store_true", help="Wyłącz filtr EMA i martwą strefę")
+    parser.add_argument("--no-filter", action="store_true", help="Wyłącz wygładzanie i martwą strefę")
+    parser.add_argument("--filter", choices=("ema", "one_euro", "kalman"), help="Wygładzanie kątów zamiast filter.kind")
+    parser.add_argument(
+        "--adaptive-deadband", action="store_true", help="Martwa strefa dopasowana do zmierzonego drżenia"
+    )
+    parser.add_argument("--latency", type=Path, help="Nowy plik CSV z opóźnieniem dłoń–model (tylko kamera)")
     parser.add_argument(
         "--ik",
         action="store_true",
@@ -110,13 +122,33 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Zachowaj odstępy czasowe między klatkami w trybie --replay --no-gui",
     )
+    parser.add_argument(
+        "--arm",
+        action="store_true",
+        help="Uzbrój ramię od razu po połączeniu. Wymagane dla --replay --no-gui z portem; "
+        "w oknie ruch uruchamia klawisz s",
+    )
+    parser.add_argument("--serial-log", type=Path, help="Dziennik ramek USB w JSONL (nowy lub dopisywany)")
     parser.add_argument("--log", type=Path, help="Plik dziennika zdarzeń")
-    parser.add_argument("--hand", choices=("auto", "left", "right"), default="auto", help="Strona operatora")
+    parser.add_argument(
+        "--hand", choices=("auto", "left", "right"), default="auto", help="Dłoń operatora, przed dłonią z profilu"
+    )
     parser.add_argument("--sensitivity", type=float, default=1.0, help="Czułość XY od 0.1 do 2")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--profile", type=Path, help="Profil zakresu ruchu XY w JSON")
+    group.add_argument("--profile", type=Path, help="Profil operatora w JSON: zakres ruchu XY i dłoń")
     group.add_argument("--calibrate", type=Path, help="Nowy profil JSON, tylko z --dry-run")
     return parser
+
+
+def wait_for_servos(link: SerialLink, cfg: AppConfig) -> None:
+    """Czeka, aż sterownik włączy serwa po kolei, żeby początek nagrania nie przepadł."""
+    if Feature.PULSES_ON_ARM not in link.firmware.features:
+        return
+    deadline = time.monotonic() + 6 * cfg.firmware.startup_delay_ms / 1000 + 0.1
+    while time.monotonic() < deadline:
+        if link.query_status() is None:
+            raise RuntimeError("Brak odpowiedzi sterownika podczas włączania serw.")
+        time.sleep(0.1)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -139,13 +171,20 @@ def _main(argv: Sequence[str] | None = None) -> None:
         parser.error("Opcje śledzenia wymagają kamery.")
     if args.calibrate and (not args.dry_run or args.calibrate.suffix != ".json" or args.calibrate.exists()):
         parser.error("Kalibracja wymaga --dry-run oraz nowej ścieżki .json.")
-    profile = load_profile(args.profile) if args.profile else None
+    if args.no_filter and (args.filter or args.adaptive_deadband):
+        parser.error("--no-filter wyklucza --filter i --adaptive-deadband.")
+    if args.latency and (args.replay or args.latency.suffix != ".csv" or args.latency.exists()):
+        parser.error("--latency wymaga kamery i nowej ścieżki .csv.")
+    operator = load_operator(args.profile) if args.profile else None
+    hand = operator.hand if operator and operator.hand and args.hand == "auto" else args.hand
     if args.replay_fps is not None:
         validate_fps(args.replay_fps)
     if not math.isfinite(args.ready_timeout) or args.ready_timeout <= 0:
         parser.error("Niepoprawny czas oczekiwania na READY.")
     if not math.isfinite(args.status_hz) or args.status_hz < 0:
         parser.error("Niepoprawna częstotliwość statusu.")
+    if args.serial_log and (args.dry_run or args.serial_log.suffix != ".jsonl"):
+        parser.error("--serial-log wymaga portu i rozszerzenia .jsonl.")
     if args.log:
         if args.log.suffix != ".log":
             parser.error("Dziennik wymaga rozszerzenia .log.")
@@ -153,7 +192,14 @@ def _main(argv: Sequence[str] | None = None) -> None:
                             handlers=[RotatingFileHandler(args.log, maxBytes=1000000, backupCount=2, encoding="utf-8")])
         logging.info("Start programu, dry_run=%s", args.dry_run)
     cfg = load_config(args.config)
+    options = cfg.filter
+    if args.filter:
+        options = replace(options, kind=args.filter)
+    if args.adaptive_deadband:
+        options = replace(options, adaptive_deadband=True)
+    cfg = replace(cfg, filter=options)
     use_filter = not args.no_filter
+    latency = HandLatency()
 
     if args.replay is None and args.no_gui:
         parser.error("Flaga --no-gui wymaga podania --replay.")
@@ -163,6 +209,10 @@ def _main(argv: Sequence[str] | None = None) -> None:
         parser.error("Nagranie wymaga rozszerzenia .npz lub .npy.")
     if args.no_gui and args.loop:
         parser.error("--loop wymaga okna replay.")
+    if args.arm and (args.dry_run or not args.no_gui):
+        parser.error("--arm dotyczy tylko --replay --no-gui z portem. W oknie użyj klawisza s.")
+    if args.no_gui and not args.dry_run and not args.arm:
+        parser.error("Ruch ramienia bez okna wymaga --arm. Zabezpiecz stanowisko albo użyj --dry-run.")
     recording_data = read_recording(args.replay) if args.replay is not None else None
     if not args.dry_run:
         if args.replay is None:
@@ -172,15 +222,24 @@ def _main(argv: Sequence[str] | None = None) -> None:
             port=args.port,
             baudrate=args.baudrate,
             ready_timeout=args.ready_timeout,
+            journal=Journal(args.serial_log) if args.serial_log else None,
         )
         print("[SERIAL] Łączenie z Maker Uno i oczekiwanie na READY...")
         link.connect(wait_for_ready=True)
         logging.info("Połączono z %s", link.port_name)
-        print(f"[SERIAL] Połączono z {link.port_name} @ {link.baudrate} (READY).")
+        print(f"[SERIAL] Połączono z {link.port_name} @ {link.baudrate} (READY, STOP), {link.firmware}.")
+        if not link.firmware.supported:
+            print("[SERIAL] Firmware jest nowszy niż program. Działa tylko odczyt i STOP.")
 
     keep_level = False if args.no_level else None
 
     try:
+        if link is not None and args.arm and not link.send_resume():
+            raise RuntimeError("Nie udało się uzbroić sterownika.")
+        if link is not None and args.arm:
+            wait_for_servos(link, cfg)
+        if link is not None and not args.arm:
+            print("[SERIAL] Ramię czeka na uzbrojenie. Zabezpiecz stanowisko i naciśnij s w oknie.")
         if args.replay is not None:
             run_replay(
                 args.replay,
@@ -205,9 +264,9 @@ def _main(argv: Sequence[str] | None = None) -> None:
                 dry_run=args.dry_run,
                 model_path=args.model,
                 cam_index=args.cam,
-                profile=profile,
+                profile=operator.zone if operator else None,
                 calibrate=args.calibrate,
-                hand=args.hand,
+                hand=hand,
                 sensitivity=args.sensitivity,
                 out_path=args.out,
                 use_filter=use_filter,
@@ -217,10 +276,17 @@ def _main(argv: Sequence[str] | None = None) -> None:
                 viz_3d=args.viz_3d,
                 serial_link=link,
                 status_hz=args.status_hz,
+                latency=latency,
             )
     finally:
+        if latency.rows:
+            print(f"[POMIAR] {latency}")
+            if args.latency:
+                latency.save(args.latency)
         if link is not None:
             link.close(go_home=sys.exc_info()[0] is None)
+            if link.journal is not None:
+                link.journal.close()
 
 
 if __name__ == "__main__":

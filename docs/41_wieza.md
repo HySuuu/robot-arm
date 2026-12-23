@@ -4,10 +4,10 @@ Wybierz Wizja → Klocki Jenga → Demo 9 klocków → Wieża z obrazu. Podgląd
 
 ## 213–216 • obraz i plan
 
-213. Zamiast demonstracji możesz otworzyć zdjęcie lub uruchomić kamerę. Wymagane są [cztery znaczniki](33_platforma.md) na płycie 730 × 445 mm. Tryb ręcznej maty obsługuje dotychczasowe układanie małego stosu. Wybierz Mapuj 4 kolory po wczytaniu statycznego profilu.
-214. Rozłóż osobno 1–9 jasnych klocków 75 × 25 × 15 mm na ciemnym, kontrastowym tle w jednej warstwie. Pozostaw wolny obrys wieży. Sprawdź liczbę, położenie, orientację i ID w tabeli. Kamera nie rozpoznaje pewnie elementów stykających się, zasłoniętych i już ułożonych jeden na drugim. Obiekty niewykryte nie trafią do modelu przeszkód.
+213. Zamiast demonstracji możesz otworzyć zdjęcie lub uruchomić kamerę. Wymagane są [cztery znaczniki](33_platforma.md) na blacie. Tryb ręcznej maty obsługuje dotychczasowe układanie małego stosu. Wybierz Mapuj 4 kolory po wczytaniu statycznego profilu.
+214. Rozłóż osobno jasne klocki 75 × 25 × 15 mm (najwyżej tyle, ile mieści [wieża w zasięgu ramienia](68_wieza_wielowarstwowa.md)) na ciemnym, kontrastowym tle w jednej warstwie. Pozostaw wolny obrys wieży. Sprawdź liczbę, położenie, orientację i ID w tabeli. Kamera nie rozpoznaje pewnie elementów stykających się, zasłoniętych i już ułożonych jeden na drugim. Obiekty niewykryte nie trafią do modelu przeszkód.
 215. Wieża z obrazu sprawdza pozycje i rezerwuje całą podstawę wieży. Do każdego ruchu symulator bierze rzeczywistą pozycję z detekcji oraz kierunek dłuższej osi. Pozostałe źródła i odłożone klocki są przeszkodami. Symulacja zaczyna się nad pierwszym wybranym klockiem, bez dojazdu z bieżącej pozycji robota.
-216. Docelowe warstwy po trzy klocki zmieniają kierunek o 90°. Planer preferuje stabilną, wycentrowaną warstwę i bliższe źródła. Gdy próba się nie powiedzie, sprawdza inne pary ID i pola oraz cofa wcześniejsze wybory. Budżet to 36 prób. Po jego wyczerpaniu możliwy jest plan częściowy. Nie jest to dowód, że dłuższa trasa nie istnieje.
+216. Docelowe warstwy po trzy klocki zmieniają kierunek o 90°. Planer preferuje stabilną, wycentrowaną warstwę i bliższe źródła. Gdy próba się nie powiedzie, sprawdza inne pary ID i pola oraz cofa wcześniejsze wybory. Budżet to 36 prób, a przy więcej niż 9 klockach po 4 na klocek. Po jego wyczerpaniu możliwy jest plan częściowy. Nie jest to dowód, że dłuższa trasa nie istnieje.
 
 ## 217–220 • kontrola i odtwarzanie
 

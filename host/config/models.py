@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from host.config.tools import JENGA, ToolProfile
+
 NUM_JOINTS = 6
 ARM_MM = 200.0
 FOREARM_MM = 180.0
@@ -57,6 +59,14 @@ class FilterConfig:
     deadband_deg: float = 1.0
     filter_gripper: bool = False
     reset_after_lost_s: float = 0.5
+    kind: str = "ema"  # ema | one_euro | kalman
+    min_cutoff_hz: float = 1.0  # One Euro: pasmo w spoczynku
+    beta: float = 0.02  # One Euro: wzrost pasma [Hz] na każdy °/s
+    kalman_noise_deg: float = 1.0  # odchylenie pomiaru kąta
+    kalman_accel_deg_s2: float = 100.0  # odchylenie przyspieszenia dłoni
+    adaptive_deadband: bool = False
+    max_deadband_deg: float = 4.0  # górna granica martwej strefy adaptacyjnej
+    recover_deg_s: float = 60.0  # dojazd do dłoni po przerwie, 0 = wyłączony
 
 
 @dataclass(frozen=True)
@@ -83,6 +93,7 @@ class SerialConfig:
     send_hz: float = 30.0
     watchdog_ms: int = 500
     precise_angles: bool = False
+    numbered_commands: bool = True
 
 
 @dataclass(frozen=True)
@@ -90,7 +101,7 @@ class KinematicsConfig:
     l1_mm: float = ARM_MM
     l2_mm: float = FOREARM_MM
     z_shoulder_mm: float = 30.0
-    z_base_mm: float = 109.15
+    z_base_mm: float = 116.15  # płyta 7 mm + 109,15 mm z CAD
     l_tool_mm: float = TOOL_MM
     r_range_mm: tuple[float, float] = (160.0, 310.0)
     z_range_mm: tuple[float, float] = (40.0, 240.0)
@@ -104,6 +115,62 @@ class KinematicsConfig:
     wrist_zero_deg: float = 90.0
     wrist_sign: int = 1
     simulation_ramp_s: float = 0.3
+
+
+@dataclass(frozen=True)
+class PowerConfig:
+    """Catalogue ratings of the servo supply path. They are not measurements."""
+
+    supply: str = "Mean Well LRS-100-5"
+    voltage_v: float = 5.0
+    supply_a: float = 18.0
+    switch_a: float = 20.0
+    driver_a: float = 6.0
+
+    @property
+    def weakest(self) -> tuple[str, float]:
+        """Name and rating of the element that limits the shared 5 V path."""
+        path = (
+            ("zacisk Motorino", self.driver_a),
+            ("zasilacz", self.supply_a),
+            ("wyłącznik", self.switch_a),
+        )
+        return min(path, key=lambda item: item[1])
+
+
+@dataclass(frozen=True)
+class SpringConfig:
+    """Jedna sprężyna barku. Zaczepy względem osi barku: wzdłuż i w poprzek ramienia oraz X, Z."""
+
+    free_mm: float = 79.2
+    force_n: float = 1.86
+    rate_n_mm: float = 0.1
+    arm_mm: tuple[float, float] = (125.0, 0.0)
+    bracket_mm: tuple[float, float] = (-15.0, 34.0)
+
+
+@dataclass(frozen=True)
+class SpringsConfig:
+    """Sprężyny przy wspornikach A i B. Wartości domyślne są założeniem, nie pomiarem."""
+
+    a: SpringConfig = field(default_factory=SpringConfig)
+    b: SpringConfig = field(default_factory=SpringConfig)
+    measured: bool = False
+
+    @property
+    def source(self) -> str:
+        return "pomiar" if self.measured else "model, bez pomiaru"
+
+
+@dataclass(frozen=True)
+class DrivesConfig:
+    """Napędy osi 0–4 na wale wyjściowym. Założenia, nie dane producenta ani pomiar."""
+
+    armature_kg_m2: tuple[float, ...] = (0.028, 0.028, 0.028, 0.028, 0.002)
+    coulomb_nm: tuple[float, ...] = (0.05, 0.05, 0.05, 0.05, 0.01)
+    viscous_nm_s: tuple[float, ...] = (0.02, 0.02, 0.02, 0.02, 0.005)
+    backlash_deg: tuple[float, ...] = (0.5, 0.5, 0.5, 0.5, 1.0)
+    measured: bool = False
 
 
 @dataclass(frozen=True)
@@ -133,6 +200,24 @@ def default_joints() -> tuple[JointLimit, ...]:
 
 
 @dataclass(frozen=True)
+class BlockConfig:
+    """Klocek wieży. Trzy klocki obok siebie muszą dać długość czwartego, bo warstwy leżą na krzyż."""
+
+    length_mm: float = 75.0
+    width_mm: float = 25.0
+    height_mm: float = 15.0
+    mass_g: float = 18.0
+    gap_mm: float = 0.0  # odstęp między klockami jednej warstwy
+
+    @property
+    def size(self) -> tuple[float, float, float]:
+        return self.length_mm, self.width_mm, self.height_mm
+
+
+BLOCK = BlockConfig()
+
+
+@dataclass(frozen=True)
 class AppConfig:
     joints: tuple[JointLimit, ...] = field(default_factory=default_joints)
     gripper: GripperConfig = field(default_factory=GripperConfig)
@@ -143,6 +228,12 @@ class AppConfig:
     serial: SerialConfig = field(default_factory=SerialConfig)
     kinematics: KinematicsConfig = field(default_factory=KinematicsConfig)
     firmware: FirmwareConfig = field(default_factory=FirmwareConfig)
+    power: PowerConfig = field(default_factory=PowerConfig)
+    springs: SpringsConfig = field(default_factory=SpringsConfig)
+    drives: DrivesConfig = field(default_factory=DrivesConfig)
+    masses: dict[str, float] = field(default_factory=dict, hash=False)
+    block: BlockConfig = BLOCK
+    tool: ToolProfile = JENGA  # zmienia go equip() z host.config.fitting
 
     @property
     def joint_limits(self) -> list[tuple[float, float]]:

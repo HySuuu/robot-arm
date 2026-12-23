@@ -13,7 +13,7 @@ def test_portable_package(tmp_path):
     assert "--verify" in (tmp_path / "SPRAWDZ.cmd").read_text()
     (tmp_path / "extra.robotarm").write_bytes(b"data")
     assert count == verify(tmp_path)
-    (tmp_path / "hardware/production/RA-P01-A.pdf").unlink()
+    (tmp_path / "hardware/production/RA-P02-A.pdf").unlink()
     (tmp_path / "START.txt").write_bytes(b"X")
     with pytest.raises(ValueError) as err:
         verify(tmp_path)

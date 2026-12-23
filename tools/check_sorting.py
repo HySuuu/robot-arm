@@ -1,4 +1,5 @@
 """Kontrola demonstracji bez okien, USB i kamery."""
+
 from host.config import load_config
 from host.simulation.sorting import inspect_moves, schedule
 from host.vision.sorting import example, scan

@@ -9,7 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 from host.ui.workbench import buttons, section
 
 HEADER = ["czas_s", "tryb", "stop", "fps", "fsr", "wiek_pos_ms", "ostrzezenie"] + [
-    f"{key}_{i}" for key in ("cel_deg", "pos_deg", "predkosc_celu_deg_s") for i in range(6)
+    f"{key}_{i}" for key in ("cel_deg", "uno_zadane_deg", "predkosc_celu_deg_s") for i in range(6)
 ]
 
 
@@ -87,7 +87,7 @@ class Diagnostics:
         ttk.Label(
             p,
             wraplength=325,
-            text="POS to stan sterownika, nie pomiar enkodera. Wiek POS opisuje świeżość danych. Wykres pokazuje ostatnie 180 próbek.",
+            text="Zadane przez Uno (POS) to kąty wysłane do serw, nie pomiar wałów. Wiek POS opisuje świeżość danych. Wykres pokazuje ostatnie 180 próbek.",
         ).pack(pady=5)
 
     def clear(self):
@@ -146,5 +146,5 @@ class Diagnostics:
 
         summary = f"{len(self.history.rows)} próbek   •   {r[1]}\nFPS {fmt(r[3])}    FSR {fmt(r[4])}    Wiek POS {fmt(r[5])} ms"
         if i < 6:
-            summary += f"\nCel (zielony) {fmt(r[7 + i])}°   POS (żółty) {fmt(r[13 + i])}°\nZmiana celu {fmt(r[19 + i])} °/s"
+            summary += f"\nCel (zielony) {fmt(r[7 + i])}°   Zadane przez Uno (żółty) {fmt(r[13 + i])}°\nZmiana celu {fmt(r[19 + i])} °/s"
         self.info.set(summary)

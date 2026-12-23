@@ -6,14 +6,23 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from host.config.fitting import finger_angle, opening
 from host.config.models import ARM_MM, FOREARM_MM, MOUNT_MM, TOOL_MM
+from host.config.tools import FINGER_DEG
 from host.ik import forward_kinematics_from_servos
-from host.simulation.collision import box_contacts
-from host.simulation.hardware_view import cable, hardware
+from host.simulation.camera import SCREEN, basis
+from host.simulation.collision import box_contacts, mesh_hits_box
+from host.simulation.hardware_view import cable, cube, hardware
+from host.simulation.pairs import EXTRA, excluded, group
+from host.stand import BOX, NAME, THICK
 
 STL = Path(__file__).resolve().parents[2] / "hardware/stl"
 # Odległość od osi nadgarstka do końca szczęk według GRIP_X + adapter R2 + TIP.
 TOOL = TOOL_MM
+# Spód jaskółczego ogona od osi nadgarstka: płyta adaptera opiera się o gniazdo (60 + 12 − 5,45 mm).
+SEAT_MM = 66.55
+# Nazwa prostopadłościanu z wymiarami, np. „bryla:10x20x5”, używana jak nazwa pliku STL.
+SOLID = "bryla:"
 
 
 def rotation(axis, angle):
@@ -26,8 +35,10 @@ def rotation(axis, angle):
     return m
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=64)
 def mesh(name):
+    if name.startswith(SOLID):
+        return (cube() * list(map(float, name.removeprefix(SOLID).split("x")))).astype(np.float32)
     path = STL / (name + ".stl")
     data = path.read_bytes()
     n = int.from_bytes(data[80:84], "little")
@@ -39,13 +50,27 @@ def mesh(name):
     return triangles
 
 
+class Frames(tuple):
+    """Układy podstawy, ogniw, chwytaka i zębatki oraz kąt palców narzędzia adaptacyjnego."""
+
+    finger = None
+
+
 class Parts(dict):
     def __init__(self):
         super().__init__()
         self.bounds = {}
+        self.poses = {}  # plik STL, obrót i przesunięcie każdej części
+        self.spans = {}
+
+    def span(self, name):
+        """Granice osiowe części, liczone raz na pozycję."""
+        if name not in self.spans:
+            self.spans[name] = limits(self[name])
+        return self.spans[name]
 
 
-@lru_cache(maxsize=32)
+@lru_cache(maxsize=64)
 def local_box(name):
     vertices = mesh(name).reshape(-1, 3)
     lo, hi = vertices.min(0), vertices.max(0)
@@ -64,12 +89,14 @@ def overlap(first, second):
 
 def assembly(angles, cfg, finger_deg=None):
     k = cfg.kinematics
-    if (k.l1_mm, k.l2_mm, k.l_tool_mm) != (ARM_MM, FOREARM_MM, TOOL_MM):
-        raise ValueError(f"Dołączone STL wymagają {ARM_MM:g}, {FOREARM_MM:g} i {TOOL_MM:g} mm.")
+    if (k.l1_mm, k.l2_mm, k.l_tool_mm) != (ARM_MM, FOREARM_MM, cfg.tool.offset[0]):
+        raise ValueError(f"Dołączone STL wymagają {ARM_MM:g}, {FOREARM_MM:g} i {cfg.tool.offset[0]:g} mm.")
+    view = finger_deg is not None  # podgląd palców bez zmiany profilu
+    if cfg.tool.kind == "adaptacyjny" and not view:
+        finger_deg = finger_angle(cfg, angles[5])
     pose = forward_kinematics_from_servos(angles, cfg.kinematics)
     base = rotation(2, angles[0] - 90)
-    g = cfg.gripper
-    width = np.clip(g.w_center + (angles[5] - 90) * g.mm_per_deg * g.direction, g.w_min, g.w_max)
+    width = opening(cfg, angles[5])
     shift = (width - 5) / 2
     parts = Parts()
 
@@ -78,10 +105,13 @@ def assembly(angles, cfg, finger_deg=None):
         xyz = np.asarray(origin) + axes @ offset
         center, radius = local_box(name)
         parts.bounds[tag or name] = xyz + mat @ center, mat, radius
-        parts[tag or name] = (mesh(name).reshape(-1, 3) @ mat.T + xyz).astype(np.float32).reshape(-1, 3, 3)
+        parts.poses[tag or name] = name, mat, xyz
+        # Obliczenia w float32 są kilka razy szybsze, a błąd zaokrągleń nie przekracza 0,001 mm.
+        points = mesh(name).reshape(-1, 3) @ mat.T.astype(np.float32) + xyz.astype(np.float32)
+        parts[tag or name] = points.reshape(-1, 3, 3)
 
-    add("podstawa_dol", [0, 0, 0], np.eye(3))
-    add("podstawa_pokrywa", [0, 0, 52], np.eye(3))
+    add("podstawa_dol", [0, 0, THICK], np.eye(3))
+    add("podstawa_pokrywa", [0, 0, THICK + 52], np.eye(3))
     add("obrotnica", [0, 0, pose.shoulder[1] - 39], base)
     for support in ("wspornik_A", "wspornik_B"):
         add(support, [0, 0, pose.shoulder[1] - 30], base)
@@ -99,12 +129,17 @@ def assembly(angles, cfg, finger_deg=None):
     mount = origin + gripper[:, 0] * MOUNT_MM
     # R2: oś Z wydruku gniazda wzdłuż chwytaka. Położenia do weryfikacji na wydruku.
     socket = gripper @ rotation(1, 90)
-    add("gniazdo_nadgarstka", origin, socket, [-20.5, -22, 60])
-    add("pokretlo_blokady", origin, socket, [30.5, 0, 72])
+    add("gniazdo_nadgarstka", origin, socket, [-21, -22, 60])
+    add("pokretlo_blokady", origin, socket, [30, 0, SEAT_MM + 9.95])
+    for box in cfg.tool.boxes:
+        add(SOLID + "x".join(map(str, box.size_mm)), origin, gripper, box.center_mm, tag=EXTRA + box.name)
+    tip = origin + gripper[:, 0] * cfg.kinematics.l_tool_mm
+    if any(cfg.tool.offset[1:]):
+        tip = origin + gripper @ cfg.tool.offset
     if finger_deg is not None:
-        if not 0 <= finger_deg <= 22:
-            raise ValueError("Kąt palców poza zakresem 0–22°")
-        body = origin + gripper[:, 0] * 64.4
+        if not 0 <= finger_deg <= FINGER_DEG:
+            raise ValueError(f"Kąt palców poza zakresem 0–{FINGER_DEG:g}°")
+        body = origin + gripper[:, 0] * SEAT_MM
         add("korpus_adaptacyjny", body, socket)
         # Osie kół co 40 mm. Stopki utrzymujemy równolegle.
         for sign, finger, pad in [(-1, "napedowy", "A"), (1, "bierny", "B")]:
@@ -114,51 +149,52 @@ def assembly(angles, cfg, finger_deg=None):
             end = hinge + joint[:, 0] * 47
             add("stopka_" + pad, end, gripper, [0, 0, -7.6])
         gap = 8 + 94 * np.sin(np.radians(finger_deg))
-        parts.frames = base, links, gripper, gripper
-        return parts, body + gripper @ [44.1 + 47 * np.cos(np.radians(finger_deg)), 0, -20.4], gap
-    add("adapter_Jenga", origin, socket, [-20.5, -21, 64.4])
+        parts.frames = Frames((base, links, gripper, gripper))
+        parts.frames.finger = finger_deg
+        if view:
+            tip = body + gripper @ [44.1 + 47 * np.cos(np.radians(finger_deg)), 0, -20.4]
+        return parts, tip, gap
+    # Ucho adaptera leży na uchu gniazda, dlatego adapter jest obrócony o 180° względem wydruku.
+    add("adapter_Jenga", origin, socket, [37.5, 21, SEAT_MM], rotation(2, 180))
     add("chwytak_baza", mount, gripper, [0, 0, -7])
     add("zebatka", mount, gripper, [32, 0, 9], rotation(2, -np.degrees(shift / 15)))
     add("listwa_przednia", mount, gripper, [0, -shift, 21], rotation(0, 180))
     add("listwa_tylna", mount, gripper, [0, shift, 13])
     for sign, suffix in [(-1, "przednia"), (1, "tylna")]:
         add("szczeka_" + suffix, mount, gripper, [0, sign * (shift + 10.5), 0], rotation(0, sign * 90))
-    parts.frames = base, links, gripper, gripper @ rotation(2, -np.degrees(shift / 15))
-    return parts, origin + gripper[:, 0] * cfg.kinematics.l_tool_mm, width
+    parts.frames = Frames((base, links, gripper, gripper @ rotation(2, -np.degrees(shift / 15))))
+    return parts, tip, width
 
 
-def contacts(parts):
-    """Przecięcia ze stołem oraz przybliżony test AABB i OBB nieprzyległych zespołów."""
+def limits(tris):
+    """Granice siatki. Ciągły bufor na oś jest kilka razy szybszy od redukcji N × 3."""
+    axes = np.ascontiguousarray(tris.reshape(-1, 3).T)
+    return axes.min(1), axes.max(1)
+
+
+def plate_contacts(parts):
+    """Ruchome części, które wchodzą w płytę podstawy."""
+    near = [n for n in parts if group(n) > 0 and parts.span(n)[0][2] < THICK]
+    return [(n, NAME) for n in near if mesh_hits_box(parts[n], BOX)]
+
+
+def contacts(parts, plate=True):
+    """Przecięcia ze stołem i płytą oraz przybliżony test AABB i OBB par spoza macierzy wykluczeń."""
     boxes = {}
-    groups = {
-        "podstawa_dol": 0,
-        "podstawa_pokrywa": 0,
-        "obrotnica": 1,
-        "wspornik_A": 1,
-        "wspornik_B": 1,
-        "ramie": 2,
-        "przedramie": 3,
-        "nadgarstek": 4,
-    }
     pairs = []
-    for name, tris in parts.items():
-        # Contiguous axis reductions for repeated planner collision checks.
-        axes = np.ascontiguousarray(tris.reshape(-1, 3).T)
-        low, high = axes.min(1), axes.max(1)
-        level = groups.get(name, 5)
-        if name.startswith("czop"):
-            level = int(name[-1]) + 2
+    for name in parts:
+        low, high = parts.span(name)
         if low[2] < -0.01:
             pairs.append((name, "stol"))
-        for other, (lo, hi, group) in boxes.items():
-            if abs(level - group) < 2:
+        for other, (lo, hi) in boxes.items():
+            if excluded(name, other):
                 continue
             if np.all(np.minimum(high, hi) > np.maximum(low, lo)) and overlap(
                 parts.bounds[name], parts.bounds[other]
             ):
                 pairs.append((name, other))
-        boxes[name] = low, high, level
-    return pairs
+        boxes[name] = low, high
+    return pairs + plate_contacts(parts) if plate else pairs
 
 
 @lru_cache(maxsize=4)
@@ -195,6 +231,8 @@ def split_depth(triangles, palette, step):
 
 def risks(parts, items, brick=None):
     pairs = contacts(parts)
+    if brick is not None and overlap(brick, BOX):
+        pairs.append(("klocek", NAME))
     for i, obj in enumerate(items, 1):
         name = f"SC{i}"
         pairs.extend(box_contacts(parts, obj.box, name))
@@ -222,6 +260,18 @@ def spring_meshes(frames):
     return result
 
 
+def placement(parts, azimuth, elevation, zoom=1, focus=False, equipment=True):
+    """Przekształcenie 3 × 4 z mm robota do pikseli obrazu 860 × 640. Trzecia oś rośnie w stronę kamery."""
+    right, up, back = basis(azimuth - SCREEN, elevation)
+    view = np.stack((right, -up, back), axis=1).astype(np.float32)
+    center = np.array([430, 327, 0], np.float32)
+    scale = (3.4 if focus else 0.65) * zoom
+    pivot = np.array([0, 0, 130 if equipment else 155], np.float32)
+    if focus:
+        pivot = (parts.frames[1][-1][0] + parts.frames[2][:, 0] * 110).astype(np.float32)
+    return np.column_stack((view.T * scale, center - pivot @ view * scale)).astype(np.float32)
+
+
 def draw_model(
     angles,
     cfg,
@@ -239,30 +289,23 @@ def draw_model(
     path=(),
     blocked=False,
     zones=False,
+    marks=(),
+    chosen=None,
 ):
+    """``marks`` to pary (siatka, kolor BGR) bez udziału w kontroli kontaktów. chosen to zaznaczona część."""
     parts, tip, width = assembly(angles, cfg, finger_deg)
     pairs = risks(parts, objects, getattr(prop, "box", None))
     if hasattr(prop, "box"):
         pairs.extend(box_contacts(parts, prop.box, "klocek", pads=True))
     danger = {p for pair in pairs for p in pair}
-    a, e = np.radians([azimuth, elevation])
-    x = np.array([np.cos(a), np.sin(a), 0])
-    y = np.array([np.sin(a) * np.sin(e), -np.cos(a) * np.sin(e), -np.cos(e)])
-    view = np.stack((x, y, -np.cross(x, y)), axis=1).astype(np.float32)
-    center = np.array([430, 327, 0], np.float32)
-    scale = (3.4 if focus else 0.65) * zoom
-    pivot = np.array([0, 0, 130 if equipment else 155], np.float32)
-    if focus:
-        pivot = (parts.frames[1][-1][0] + parts.frames[2][:, 0] * 110).astype(np.float32)
-
-    transform = np.column_stack((view.T * scale, center - pivot @ view * scale)).astype(np.float32)
+    transform = placement(parts, azimuth, elevation, zoom, focus, equipment)
 
     def project(p):
         values = np.asarray(p, np.float32)
         return cv2.transform(values.reshape(-1, 1, 3), transform).reshape(values.shape)
 
     img = cv2.rectangle(np.empty((640, 860, 3), np.uint8), (0, 0), (859, 639), (30, 21, 15), -1)
-    floor = -7 if equipment else 0
+    floor = 0
     for i in range(-450, 451, 50):
         for row in [[[i, -450, floor], [i, 450, floor]], [[-450, i, floor], [450, i, floor]]]:
             u, v = project(row).astype(int)[:, :2]
@@ -286,8 +329,9 @@ def draw_model(
     extras.update(spring_meshes(parts.frames))
     for i, obj in enumerate(objects, 1):
         wood = [(100, 177, 235), (75, 141, 207), (114, 195, 249)]
-        color = wood[(i + int(obj.z / 15)) % 3] if obj.kind == "Klocek Jenga" else (218, 154, 82)
+        color = wood[(i + round(obj.z / obj.height)) % 3] if obj.kind == "Klocek Jenga" else (218, 154, 82)
         extras[f"SC{i}"] = (obj.mesh(), getattr(obj, "bgr", color))
+    extras.update({f"znacznik{i}": mark for i, mark in enumerate(marks)})
     if prop is not None:
         extras = {**extras, "klocek": (prop(tip, parts.frames[2]), getattr(prop, "bgr", (64, 170, 248)))}
     for name, tri in list(parts.items()) + [(key, val[0]) for key, val in extras.items()]:
@@ -314,6 +358,8 @@ def draw_model(
             color = extras[name][1]
         if name in danger:
             color = (75, 96, 255)
+        if name == chosen:
+            color = (18, 133, 255)
         faces.append(q)
         colors.append(color)
     # Wspólny bufor normalnych dla wszystkich części.

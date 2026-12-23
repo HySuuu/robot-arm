@@ -14,7 +14,7 @@ bez kleju i bez napędzania mechanizmu serwem. Puste pola oznaczają brak pomiar
 | Szczęki | Zmierz rozstaw z obu stron przy 25 i 75 mm. Zapisz różnicę po otwieraniu i zamykaniu. | |
 | Czopy i łożysko | Sprawdź osiowość, opór ruchu i luz boczny bez napędu. | |
 | Gniazda serw | Sprawdź uszy, orczyki i wyjścia przewodów według dokumentu 09. | |
-| Bark | Zmierz wysokość osi od stołu, nominalnie 109,15 mm. | |
+| Bark | Zmierz wysokość osi od blatu, nominalnie 116,15 mm: 109,15 mm i 7 mm płyty. | |
 | Przewody | Sprawdź zapas i brak naprężenia w planowanych pozycjach. | |
 
 W modelu przednia listwa i szczęka mają wspólne ok. 0,468 mm³ przy górnej
@@ -100,12 +100,14 @@ wartości pomiarami w gramach. Możesz podać tylko znane pola, np.
 `{"ramie": 70, "klocek": 18}`. Pozostałe pozostaną oszacowane.
 Uruchom `python -m tools.load_budget --masses masy.json`.
 
-Obwód serw 5 V / 4 A ma nominalnie 20 W. Dla sześciu równocześnie
-pracujących serw średnia 0,667 A na kanał wyczerpałaby cały budżet.
-Przykładowe obciążenie 1 + 1 + 1 + 1 + 0,3 + 0,3 A przekracza go o 0,6 A.
+Zasilacz z R7 ma 5 V i 18 A, ale obwód serw ogranicza zacisk śrubowy Motorino.
+Karta Joy-IT podaje dla niego 6 A, czyli 30 W przy 5 V. Dla sześciu równocześnie
+pracujących serw średnia 1 A na kanał wyczerpuje tę granicę. Przykładowe
+obciążenie 1,5 + 1,5 + 1,5 + 1 + 0,4 + 0,4 A przekracza ją o 0,3 A.
 To przykład arytmetyczny. Rzeczywiste prądy w tym samym momencie podaj
-kolejno po --currents dla kanałów 0–5. Do oceny wspólnego zasilania
-zapisz także szczyt na całej linii i minimalne napięcie według dokumentu 05.
+kolejno po --currents dla kanałów 0–5. Granice pochodzą z sekcji power
+w host/config.yaml. Do oceny wspólnego zasilania zapisz także szczyt
+na całej linii i minimalne napięcie według dokumentu 05.
 
 | Próba | Prąd szczytowy [A] | Min. napięcie [V] | Reset, drgania, uwagi |
 |---|---|---|---|

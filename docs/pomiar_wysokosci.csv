@@ -1,0 +1,4 @@
+﻿zdjecie;wysokosc_mm;x_mm;y_mm;uwagi
+;15;;;zdjecie = nazwa pliku, wysokosc = górna powierzchnia klocka nad matą [mm]
+;30;;;x, y = środek klocka w układzie robota zmierzony suwmiarką [mm]
+;45;;;klocek leży na 0, 1 lub 2 innych klockach

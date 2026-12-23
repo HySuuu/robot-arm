@@ -8,6 +8,7 @@ namespace arm_ctrl {
 struct ControllerConfig {
   uint32_t watchdogMs;
   uint16_t loopDtMs;
+  uint16_t startupDelayMs;
   int8_t gripDirection;
   uint16_t fsrThreshold;
   uint16_t fsrRelease;
@@ -24,6 +25,7 @@ inline ControllerConfig defaultConfig() {
   ControllerConfig c;
   c.watchdogMs = arm_cfg::WATCHDOG_MS;
   c.loopDtMs = arm_cfg::LOOP_DT_MS;
+  c.startupDelayMs = arm_cfg::STARTUP_DELAY_MS;
   c.gripDirection = arm_cfg::GRIP_DIRECTION;
   c.fsrThreshold = arm_cfg::FSR_THRESHOLD;
   c.fsrRelease = arm_cfg::FSR_RELEASE;

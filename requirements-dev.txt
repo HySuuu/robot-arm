@@ -1,3 +1,5 @@
 -r requirements.txt
+-r requirements-geometry.txt
 pytest>=8,<10
+hypothesis>=6,<7
 ruff>=0.9,<1

@@ -2,11 +2,13 @@
 
 from dataclasses import asdict
 import json
+import math
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDialog,
+    QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -20,9 +22,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .balance import AXES, Settings, analyze, grid
+from .balance import AXES, Settings, analyze, capacity, grid, levels
 from .projects import atomic
-from .vision_ui import Worker
+from .screens import Dialog
+from .tasks import Worker
 
 COLORS = {
     "IK": "#53647a",
@@ -35,7 +38,8 @@ COLORS = {
 
 def summary(row):
     if "percent" not in row:
-        return "Brak rozwiązania kinematyki" if row["state"] == "IK" else "Kolizja lub ograniczenie osi"
+        title = "Brak rozwiązania kinematyki" if row["state"] == "IK" else "Kolizja lub ograniczenie osi"
+        return title + (f"\n{row['reason']}" if row.get("reason") else "")
     limits = row["interval_g"]
     span = (
         "brak"
@@ -62,7 +66,32 @@ def summary(row):
     return "\n".join(lines)
 
 
-class Balance(QDialog):
+# Górna granica przedziału [g] i kolor. Jeden odcień, ciemniejszy oznacza większy limit.
+SCALE = [(50, "#cfe3ff"), (100, "#a4c8fb"), (200, "#74a8f2"), (400, "#4684de"), (math.inf, "#1f5fbd")]
+
+
+def shade(row):
+    """Kolor limitu ładunku. Pola bez rozwiązania mają kolor stanu."""
+    if "percent" not in row:
+        return COLORS[row["state"]]
+    limit = capacity(row)
+    return "#7a3640" if limit <= 0 else next(color for top, color in SCALE if limit <= top)
+
+
+def ranges():
+    """Podpisy przedziałów skali."""
+    low, result = 0, []
+    for top, color in SCALE:
+        result.append((f"{low}–{top:g} g" if top < math.inf else f"ponad {low} g", color))
+        low = top
+    return [*result, ("bez zapasu", "#7a3640"), *((k, COLORS[k]) for k in ("IK", "kolizja"))]
+
+
+def key_text(items):
+    return "   ".join(f'<span style="color:{color}">■</span> {name}' for name, color in items)
+
+
+class Balance(Dialog):
     def __init__(self, w):
         super().__init__(w)
         self.setWindowTitle("Statyka R2 • symulacja offline")
@@ -110,6 +139,10 @@ class Balance(QDialog):
         left.addWidget(self.save)
         right = QVBoxLayout()
         layout.addLayout(right, 1)
+        self.view = QComboBox()
+        self.view.addItems(["Stan układu", "Szacowany limit ładunku z modelu"])
+        self.view.currentIndexChanged.connect(self.paint)
+        right.addWidget(self.view)
         right.addWidget(QLabel("Pionowy chwyt 25 mm   •   X od dołu, Y od prawej [mm]   •   kliknij pole"))
         self.table = QTableWidget(15, 29)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -120,13 +153,13 @@ class Balance(QDialog):
             header.setSectionResizeMode(QHeaderView.Stretch)
         horizontal = self.table.horizontalHeader()
         horizontal.setStyleSheet("QHeaderView::section {padding: 0px; font-size: 11px;}")
-        horizontal.setMinimumSectionSize(32)
+        horizontal.setMinimumSectionSize(20)
+        horizontal.setTextElideMode(Qt.ElideNone)
         self.table.verticalHeader().setMinimumWidth(44)
         self.table.cellClicked.connect(self.inspect)
         right.addWidget(self.table)
-        right.addWidget(
-            QLabel("   ".join(f'<span style="color:{color}">■</span> {key}' for key, color in COLORS.items()))
-        )
+        self.key = QLabel()
+        right.addWidget(self.key)
         self.status = QLabel()
         right.addWidget(self.status)
         self.reset()
@@ -170,11 +203,27 @@ class Balance(QDialog):
             self.status.setText(job.error or "Anulowano")
             return
         self.rows = job.result
+        self.paint()
+
+    def paint(self):
+        limits = self.view.currentIndex() == 1
+        self.key.setText(key_text(ranges() if limits else COLORS.items()))
+        if not self.rows:
+            return
         for row in self.rows:
             item = QTableWidgetItem()
-            item.setBackground(QColor(COLORS[row["state"]]))
+            item.setBackground(QColor(shade(row) if limits else COLORS[row["state"]]))
             item.setToolTip(f"X {row['x']}   Y {row['y']}\n" + summary(row))
             self.table.setItem(14 - row["x"] // 25, 14 - row["y"] // 25, item)
+        if limits:
+            found = levels(self.rows)
+            self.status.setText(
+                f"Mediana {found['median']:.0f} g   •   5–95%: {found['p5']:.0f}–{found['p95']:.0f} g   •   "
+                "model dla podanych progów, nie udźwig dopuszczalny"
+                if found
+                else "Żadne pole nie mieści się w progach"
+            )
+            return
         count = sum(r["state"] == "w zakresie" for r in self.rows)
         self.status.setText(f"W zakresie progów   {count} / {len(self.rows)} próbek")
 
@@ -191,7 +240,12 @@ class Balance(QDialog):
                     path,
                     json.dumps(
                         dict(
-                            settings=asdict(self.settings), angles=self.q, current=self.result, grid=self.rows
+                            settings=asdict(self.settings),
+                            angles=self.q,
+                            current=self.result,
+                            grid=self.rows,
+                            limit=levels(self.rows),
+                            note="Szacunek modelowy dla podanych progów, nie udźwig dopuszczalny",
                         ),
                         ensure_ascii=False,
                         allow_nan=False,
@@ -203,8 +257,7 @@ class Balance(QDialog):
 
     def done(self, code):
         if self.worker:
-            self.worker.requestInterruption()
-            self.worker.wait()
+            self.worker.shutdown()
             self.worker = None
         super().done(code)
 

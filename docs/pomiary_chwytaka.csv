@@ -1,0 +1,133 @@
+﻿pomiar;chwytak;seria;x;y;uwagi
+rozwarcie;jenga;zamykanie;150;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;zamykanie;120;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;zamykanie;90;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;zamykanie;60;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;zamykanie;30;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;otwieranie;30;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;otwieranie;60;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;otwieranie;90;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;otwieranie;120;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;jenga;otwieranie;150;;x = kąt serwa, y = rozwarcie [mm]
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+fsr;jenga;;;;x = siła [N], y = odczyt ADC
+prog;jenga;;1;;y = siła przy zatrzymaniu [N]
+prog;jenga;;2;;y = siła przy zatrzymaniu [N]
+prog;jenga;;3;;y = siła przy zatrzymaniu [N]
+prog;jenga;;4;;y = siła przy zatrzymaniu [N]
+prog;jenga;;5;;y = siła przy zatrzymaniu [N]
+prog;jenga;;6;;y = siła przy zatrzymaniu [N]
+prog;jenga;;7;;y = siła przy zatrzymaniu [N]
+prog;jenga;;8;;y = siła przy zatrzymaniu [N]
+prog;jenga;;9;;y = siła przy zatrzymaniu [N]
+prog;jenga;;10;;y = siła przy zatrzymaniu [N]
+przesuniecie;jenga;;1;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;2;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;3;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;4;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;5;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;6;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;7;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;8;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;9;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;jenga;;10;;y = przesunięcie klocka przy zacisku [mm]
+proba;jenga;;1;;y = 1 udana, 0 nieudana
+proba;jenga;;2;;y = 1 udana, 0 nieudana
+proba;jenga;;3;;y = 1 udana, 0 nieudana
+proba;jenga;;4;;y = 1 udana, 0 nieudana
+proba;jenga;;5;;y = 1 udana, 0 nieudana
+proba;jenga;;6;;y = 1 udana, 0 nieudana
+proba;jenga;;7;;y = 1 udana, 0 nieudana
+proba;jenga;;8;;y = 1 udana, 0 nieudana
+proba;jenga;;9;;y = 1 udana, 0 nieudana
+proba;jenga;;10;;y = 1 udana, 0 nieudana
+proba;jenga;;11;;y = 1 udana, 0 nieudana
+proba;jenga;;12;;y = 1 udana, 0 nieudana
+proba;jenga;;13;;y = 1 udana, 0 nieudana
+proba;jenga;;14;;y = 1 udana, 0 nieudana
+proba;jenga;;15;;y = 1 udana, 0 nieudana
+proba;jenga;;16;;y = 1 udana, 0 nieudana
+proba;jenga;;17;;y = 1 udana, 0 nieudana
+proba;jenga;;18;;y = 1 udana, 0 nieudana
+proba;jenga;;19;;y = 1 udana, 0 nieudana
+proba;jenga;;20;;y = 1 udana, 0 nieudana
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;jenga;;;;x i y = położenie końcówki po ponownym montażu [mm]
+rozwarcie;adaptacyjny;zamykanie;150;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;zamykanie;120;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;zamykanie;90;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;zamykanie;60;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;zamykanie;30;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;otwieranie;30;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;otwieranie;60;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;otwieranie;90;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;otwieranie;120;;x = kąt serwa, y = rozwarcie [mm]
+rozwarcie;adaptacyjny;otwieranie;150;;x = kąt serwa, y = rozwarcie [mm]
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+fsr;adaptacyjny;;;;x = siła [N], y = odczyt ADC
+prog;adaptacyjny;;1;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;2;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;3;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;4;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;5;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;6;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;7;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;8;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;9;;y = siła przy zatrzymaniu [N]
+prog;adaptacyjny;;10;;y = siła przy zatrzymaniu [N]
+przesuniecie;adaptacyjny;;1;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;2;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;3;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;4;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;5;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;6;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;7;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;8;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;9;;y = przesunięcie klocka przy zacisku [mm]
+przesuniecie;adaptacyjny;;10;;y = przesunięcie klocka przy zacisku [mm]
+proba;adaptacyjny;;1;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;2;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;3;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;4;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;5;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;6;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;7;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;8;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;9;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;10;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;11;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;12;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;13;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;14;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;15;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;16;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;17;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;18;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;19;;y = 1 udana, 0 nieudana
+proba;adaptacyjny;;20;;y = 1 udana, 0 nieudana
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]
+montaz;adaptacyjny;;;;x i y = położenie końcówki po ponownym montażu [mm]

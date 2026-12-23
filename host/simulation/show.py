@@ -6,7 +6,9 @@ import math
 
 import numpy as np
 
-from host.ik import solve_tip_2d
+from host.config.tools import require
+from host.ik import solve_tcp
+from host.stand import PICK_R
 
 
 def validate(rows, cfg):
@@ -65,10 +67,12 @@ def sample(rows, elapsed):
 
 def jenga(cfg, reverse=False, width=25):
     a, b = (125, 55) if reverse else (55, 125)
+    require(cfg.tool, "klocek")
     g = cfg.gripper
 
     def pose(seconds, base, lift, gap):
-        ik = solve_tip_2d(150, 1 + lift, desired_pitch_deg=-90, cfg=cfg)
+        turned, ik = solve_tcp((PICK_R, 0, 1 + lift), pitch_deg=-90, roll_deg=90, cfg=cfg)
+        base += turned - 90
         if not ik.reachable or not ik.within_limits or not g.w_min <= gap <= g.w_max:
             raise ValueError("Scenariusz poza zakresem konfiguracji.")
         grip = 90 + (gap - g.w_center) / (g.mm_per_deg * g.direction)

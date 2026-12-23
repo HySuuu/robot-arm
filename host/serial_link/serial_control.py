@@ -26,7 +26,11 @@ def _maintain_serial(serial_link: SerialLink | None) -> None:
         return
     if not serial_link.connected:
         if serial_link.ever_connected and not serial_link.lost_reported:
-            print(f"[SERIAL] Utracono połączenie: {serial_link.last_error}. Próbuję ponownie co 2 s...")
+            print(f"[SERIAL] Utracono połączenie: {serial_link.last_error}.")
+            if serial_link.awaiting_operator is True:
+                print("[SERIAL] Połączenie zresetuje Uno i odetnie impulsy serw. Podeprzyj ramię i naciśnij s.")
+            else:
+                print("[SERIAL] Próbuję ponownie co 2 s...")
             logging.warning("Utracono port: %s", serial_link.last_error)
             serial_link.lost_reported = True
         if serial_link.try_reconnect():

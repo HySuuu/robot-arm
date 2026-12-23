@@ -19,21 +19,17 @@ def playback(rows, cfg):
 
 
 def install(w):
-    view = w.menuBar().addMenu("Widok")
+    view = w.commands.menu("Widok")
     w.options = {}
     w.objects = []
 
     def option(name, key, default):
-        a = view.addAction(name)
-        a.setCheckable(True)
-        a.setChecked(w.settings.value("view/" + key, default, type=bool))
-
         def update(checked):
             w.settings.setValue("view/" + key, checked)
             w.refresh.start()
 
-        a.toggled.connect(update)
-        w.options[key] = a
+        checked = w.settings.value("view/" + key, default, type=bool)
+        w.options[key] = w.commands.add("view." + key, name, None, view, checked=checked, toggled=update)
 
     for args in [
         ("Model STL", "stl", True),
@@ -48,12 +44,10 @@ def install(w):
 
     def home():
         w.cad.preset("Perspektywa")
-        w.view.az, w.view.el, w.view.zoom = 35, 24, 1.18
-        w.options["focus"].setChecked(False)
-        w.refresh.start()
+        w.view.zoom = 1.18
 
-    view.addAction("Przywróć kamerę", home)
-    menu = w.menuBar().addMenu("Symulacja R2")
+    w.commands.add("view.home", "Przywróć kamerę", home, view)
+    menu = w.commands.menu("Symulacja R2")
 
     def demo(rows):
         w.motion.clear()
@@ -65,8 +59,9 @@ def install(w):
         if not p:
             return
         if scene:
+            objects = read_scene(Path(p))  # błędny plik nie usuwa bieżącej sceny
             w.motion.clear()
-            w.objects = read_scene(Path(p))
+            w.objects = objects
             w.options["stl"].setChecked(True)
             w.enter()
         else:
@@ -77,7 +72,7 @@ def install(w):
         w.objects = []
         w.refresh.start()
 
-    menu.addAction("Pokaż ruch Jenga", lambda: w.guard(lambda: demo(jenga(w.cfg))))
-    menu.addAction("Odtwórz sekwencję JSON R2", lambda: w.guard(lambda: choose(False)))
-    menu.addAction("Wczytaj przeszkody R2", lambda: w.guard(lambda: choose(True)))
-    menu.addAction("Usuń przeszkody", clear)
+    w.commands.add("r2.jenga", "Pokaż ruch Jenga", lambda: demo(jenga(w.cfg)), menu)
+    w.commands.add("r2.sequence", "Odtwórz sekwencję JSON R2", lambda: choose(False), menu)
+    w.commands.add("scene.load", "Wczytaj przeszkody R2", lambda: choose(True), menu)
+    w.commands.add("scene.clear", "Usuń przeszkody", clear, menu)

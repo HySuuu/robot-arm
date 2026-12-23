@@ -80,6 +80,18 @@ def run_replay(
     last_status_req = 0.0
     results: list[ProcessResult] = []
 
+    def poll_status():
+        nonlocal last_status_req
+        now = time.monotonic()
+        if (
+            serial_link is not None
+            and serial_link.connected
+            and status_interval > 0
+            and (now - last_status_req) >= status_interval
+        ):
+            last_status_req = now
+            serial_link.request_status()
+
     if no_gui:
         if serial_link is not None and not realtime:
             # Bez zachowania tempa cała trajektoria trafiłaby do ramienia w kilka milisekund
@@ -93,6 +105,8 @@ def run_replay(
                     time.sleep(min(remaining, 0.05) if serial_link is not None else remaining)
                     if serial_link is not None:
                         _check_headless(serial_link)
+                        # Odpytywanie podtrzymuje łączność w przerwach nagrania.
+                        poll_status()
                 deadline = time.monotonic()
             if serial_link is not None:
                 _check_headless(serial_link)
@@ -103,15 +117,7 @@ def run_replay(
             elif serial_link is not None and serial_link.connected and not serial_link.stopped:
                 transmit(res.packet, interval(i), i == len(frames) - 1)
             if realtime and frame_dt > 0:
-                now_mono = time.monotonic()
-                if (
-                    serial_link is not None
-                    and serial_link.connected
-                    and status_interval > 0
-                    and (now_mono - last_status_req) >= status_interval
-                ):
-                    last_status_req = now_mono
-                    serial_link.request_status()
+                poll_status()
 
         if serial_link is not None:
             _check_headless(serial_link)
@@ -252,6 +258,8 @@ def run_replay(
                 processor.set_ik(not processor.use_ik)
                 redraw = True
             elif key == ord("s"):
+                if serial_link is not None and not serial_link.connected:
+                    serial_link.send_resume()  # zgoda na ponowne połączenie
                 if not stopped or serial_link is None or serial_link.connected:
                     stopped = not stopped
                     if not stopped and not finished:

@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
+from functools import partial
 import logging
 from pathlib import Path
 import sys
 import time
 
+import numpy as np
+
 from host.config import AppConfig
 from host.ik import render_arm_2d_view
 from host.motion.mapping import fingers_up
 from host.motion.processing import LandmarkProcessor, ProcessResult
+from host.runtime.control import Control
 from host.runtime.recording import RecordingBuffer
 from host.serial_link import SerialLink
-from host.serial_link.serial_control import _maintain_serial, _send_simple, _toggle_stop
-from host.vision.camera import _open_camera, _read_camera
+from host.serial_link.serial_control import _maintain_serial, _send_simple
+from host.vision.camera import FrozenWatch, _open_camera, _read_camera
 from host.vision.exhibit import Gate, classify, classify_open, pinch_preview
+from host.vision.hand_latency import Frame, HandLatency
 from host.vision.hud import _draw_landmarks, _draw_serial_hud
-from host.vision.tracking import HandTracker, WristControl, save_profile
+from host.vision.tracking import HandTracker, Operator, WristControl, save_profile
 
 MODEL_DOWNLOAD_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
@@ -46,6 +51,12 @@ def resolve_model_path(model_path: str | Path) -> Path:
     )
 
 
+class Sample(tuple):
+    """Próbka dla okna. timing pozwala oknu dopisać czas narysowania modelu."""
+
+    timing: Frame | None = None
+
+
 def run_live(
     cfg: AppConfig,
     *,
@@ -65,6 +76,7 @@ def run_live(
     viz_3d: bool = False,
     serial_link: SerialLink | None = None,
     status_hz: float = 4.0,
+    latency: HandLatency | None = None,
 ) -> None:
     """Uruchamia podgląd z kamery na żywo z detekcją MediaPipe, serialem i nagrywaniem .npy/.npz."""
     import cv2
@@ -77,7 +89,7 @@ def run_live(
     opts = mp.tasks.vision.HandLandmarkerOptions(
         base_options=mp.tasks.BaseOptions(model_asset_buffer=eff_model.read_bytes()),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
-        num_hands=2 if extended else 1,
+        num_hands=2,  # druga dłoń jest śledzona, żeby nie przejęła sterowania
         min_hand_detection_confidence=cfg.mediapipe.min_detection_confidence,
         min_hand_presence_confidence=cfg.mediapipe.min_presence_confidence,
         min_tracking_confidence=cfg.mediapipe.min_tracking_confidence,
@@ -108,30 +120,54 @@ def run_live(
     prev_loop = t0
     fps = 0.0
 
-    stopped = bool(serial_link and serial_link.stopped)
+    drive = Control(serial_link, dry_run=dry_run)
+    was_stopped = drive.stopped
+    latency = HandLatency() if latency is None else latency
+    if session:
+        session.latency = latency
+    watch = FrozenWatch()
     recording: RecordingBuffer | None = None
     missing = False
     tracker = HandTracker(hand, cfg.camera.flip_horizontal, max(0.1, cfg.filter.reset_after_lost_s))
-    control = WristControl(cfg, profile, sensitivity)
+    wrist = WristControl(cfg, profile, sensitivity)
     gate = Gate()
     pinch = False
     corner = None
+
+    def change(operator):
+        """Dłoń i zakres operatora. None w polu hand zostawia obecną dłoń."""
+        tracker.switch(operator.hand or tracker.side or "auto")
+        wrist.set_profile(operator.zone)
+        processor.change_operator()
+
+    def other_hand():
+        tracker.switch("left" if tracker.side == "right" else "right")
+        processor.change_operator()
 
     try:
         while True:
             action = session.command() if session else None
             if action in ("stop", "quit"):
-                stopped = True
-                if serial_link:
-                    serial_link.send_stop()
+                drive.stop()
                 if action == "quit":
                     break
             cap, frame, recovered = _read_camera(cap, cv2, eff_cam, cfg, serial_link)
+            timing = Frame()
             if recovered:
                 missing = True
-                stopped = True
+                drive.hold()
                 processor.reset_tracking()
                 last_proc = None
+
+            if isinstance(frame, np.ndarray):
+                watch.update(frame, time.monotonic())
+            frozen = watch.frozen(time.monotonic())
+            if frozen:
+                # Sterownik powtarza starą klatkę, więc gest zatrzymania nie dotrze.
+                if not drive.stopped or (serial_link is not None and not serial_link.stopped):
+                    print("[KAMERA] Zamrożony obraz. STOP. Po odzyskaniu obrazu wznów klawiszem S.")
+                    drive.stop()
+                processor.reset_tracking()
 
             if cfg.camera.flip_horizontal:
                 frame = cv2.flip(frame, 1)
@@ -144,8 +180,8 @@ def run_live(
                 fps = inst_fps if fps == 0.0 else (0.85 * fps + 0.15 * inst_fps)
 
             _maintain_serial(serial_link)
-            if serial_link is not None and serial_link.interlock is True:
-                stopped = True
+            drive.follow()
+            was_stopped = was_stopped or drive.stopped
             if (
                 serial_link is not None
                 and serial_link.connected
@@ -163,10 +199,11 @@ def run_live(
             res = landmarker.detect_for_video(mp_img, ts)
 
             height, width = frame.shape[:2]
-            corners = (control.source * [width, height]).astype(int)
+            corners = (wrist.source * [width, height]).astype(int)
             cv2.rectangle(frame, tuple(corners[0]), tuple(corners[1]), (90, 160, 90), 1)
             raw = tracker.select(res, now_mono)
-            status = tracker.message
+            timing.mark("dłoń")
+            status = "OBRAZ ZAMROZONY" if frozen else tracker.message
             event = ""
             if extended:
                 label = classify(raw)
@@ -180,9 +217,9 @@ def run_live(
                 if label != "PINCETA" and (raw is None or label in ("STOP", "V", "KCIUK")):
                     pinch = False
                 if event == "V":
-                    control.toggle()
+                    wrist.toggle()
                 elif event == "STOP":
-                    stopped = True
+                    drive.hold()
                     session.stop()
                 elif event == "PINCETA":
                     pinch = True
@@ -198,7 +235,7 @@ def run_live(
                     processor.reset_tracking()
                 last_hand_seen = now_mono
 
-                lm, limited = control.transform(raw)
+                lm, limited = wrist.transform(raw)
                 if limited:
                     status += " | LIMIT XY"
                 if recording is not None:
@@ -207,34 +244,37 @@ def run_live(
 
                 _draw_landmarks(frame, raw)
 
-                proc = processor.process(lm)
+                if was_stopped and not drive.stopped:
+                    # Podczas STOP polecenia szły za dłonią, a ramię stało.
+                    processor.rejoin(drive.pose())
+                    was_stopped = False
+                proc = processor.process(lm, now_mono)
+                timing.mark("kąty")
                 if pinch:
                     pinch = all(fingers_up(raw)[1:])
                     if pinch:
                         proc = pinch_preview(proc, raw, cfg)
                         status += " | CHWYT MM"
-                if event == "KCIUK" and not stopped:
+                if event == "KCIUK" and not drive.stopped:
                     session.waypoints.put(list(map(float, proc.angles)))
-                if not (extended and stopped):
+                if not (extended and drive.stopped):
                     last_proc = proc
                 angles_txt = f"{proc.packet} | grip={proc.grip_mm:.1f}mm | s={proc.scale:.2f}"
 
                 if session and (session.halt.is_set() or session.quit.is_set()):
-                    stopped = True
-                    if serial_link and not serial_link.stopped:
-                        serial_link.send_stop()
-                if (now_mono - last_send) >= send_interval and not stopped:
+                    drive.stop()
+                if (now_mono - last_send) >= send_interval and not drive.stopped:
                     last_send = now_mono
-                    if dry_run:
-                        print(proc.packet)
-                    elif serial_link is not None and serial_link.connected:
-                        serial_link.send_frame(proc.packet)
+                    if drive.send(proc.packet, proc.angles):
+                        timing.mark("USB")
+                latency.add(timing)
             else:
                 missing = True
                 # Gest chwytaka liczy się tylko z KOLEJNYCH klatek z widoczną dłonią
                 processor.gripper.reset_candidate()
+                processor.rejoin()
 
-            if control.precise:
+            if wrist.precise:
                 status += " | PRECYZJA"
             if calibrate:
                 status += " | 1: LEWY GORNY" if corner is None else " | 2: PRAWY DOLNY"
@@ -259,34 +299,41 @@ def run_live(
                 (255, 255, 0),
                 1,
             )
-            _draw_serial_hud(frame, cfg, serial_link, dry_run=dry_run, stopped=stopped)
+            _draw_serial_hud(frame, cfg, serial_link, dry_run=dry_run, stopped=drive.stopped)
             if session:
                 if (
                     action == "resume"
-                    and stopped
+                    and drive.stopped
                     and raw is not None
                     and not recovered
                     and not session.halt.is_set()
                     and not session.quit.is_set()
                 ):
-                    stopped = _toggle_stop(serial_link, stopped, dry_run=dry_run)
+                    drive.resume()
+                elif action == "hand" or isinstance(action, Operator):
+                    done = drive.change(other_hand if action == "hand" else partial(change, action))
+                    session.notice = "" if done else "Najpierw STOP, potem zmiana operatora."
                 state = "Podgląd" if not serial_link else ("USB" if serial_link.connected else "Rozłączono")
+                if serial_link and serial_link.awaiting_operator is True:
+                    status = "Podeprzyj ramię i naciśnij Wznów, aby połączyć"
                 if serial_link and serial_link.pwm_fault:
                     state = "Awaria PWM"
-                session.latest = (
+                sample = Sample((
                     frame,
                     last_proc.angles if last_proc else cfg.rest_angles,
                     serial_link.last_status if serial_link else None,
                     state,
-                    stopped,
+                    drive.stopped,
                     status,
                     fps,
-                )
-                key = ord(action) if action in ("r", "f", "i", "1", "2") else -1
+                ))
+                sample.timing = timing if raw is not None else None
+                session.latest = sample
+                key = ord(action) if isinstance(action, str) and action in ("r", "f", "i", "1", "2") else -1
             else:
                 cv2.putText(
                     frame,
-                    "s/Spacja: STOP/WZNOW | i: IK | h: dom | p: status | r: nagraj | f: precyzja | q: wyjscie",
+                    "s/Spacja: STOP/WZNOW | d: zmiana dloni | i: IK | h: dom | p: status | r: nagraj | f: precyzja | q: wyjscie",
                     (12, frame.shape[0] - 14),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.42,
@@ -309,15 +356,17 @@ def run_live(
                     arm_img = render_arm_2d_view(viz_angles, cfg, ik=viz_ik, grip_mm=viz_grip)
                     cv2.imshow("ramie 2D", arm_img)
                 key = cv2.waitKey(1) & 0xFF
+                if raw is not None and (viz_2d or viz_3d):
+                    timing.mark("model")
             if key == ord("f"):
-                control.toggle()
+                wrist.toggle()
             elif calibrate and raw is not None and key == ord("1"):
                 corner = raw[0, :2].copy()
                 if session:
                     session.notice = ""
             elif calibrate and corner is not None and raw is not None and key == ord("2"):
                 try:
-                    save_profile(calibrate, [corner, raw[0, :2]])
+                    save_profile(calibrate, [corner, raw[0, :2]], tracker.side)
                 except ValueError as exc:
                     print(exc)
                     if session:
@@ -341,7 +390,10 @@ def run_live(
                     f"[TRYB] Przełączono na {'IK (Etap 2)' if processor.use_ik else 'bezpośredni (Etap 1)'}."
                 )
             elif key in (ord("s"), ord(" ")):
-                stopped = _toggle_stop(serial_link, stopped, dry_run=dry_run)
+                drive.toggle()
+            elif key == ord("d"):
+                if not drive.change(other_hand):
+                    print("[OPERATOR] Najpierw STOP, potem zmiana dłoni.")
             elif key == ord("h"):
                 _send_simple(serial_link, "<H>", dry_run=dry_run)
             elif key == ord("p"):

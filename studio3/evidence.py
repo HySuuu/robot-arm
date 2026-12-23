@@ -6,16 +6,23 @@ from math import hypot, isfinite
 import cv2
 import numpy as np
 
+from .codes import Code
+from .faults import Fault
 from .watch import FIELD, angle_delta, distance, same
+
+
+def check_camera(camera, *levels):
+    """Require finite optics strictly above every plane used in the projection."""
+    if not all(map(isfinite, (*camera, *levels))) or min(levels) < 0 or camera[2] <= max(levels):
+        raise Fault(Code.CAMERA_BELOW)
 
 
 def plane(corners, camera, z=15.0):
     """Project the reference field at height z through a fixed pinhole camera."""
     if camera is None:
         return corners
+    check_camera(camera, z)
     cx, cy, h = camera
-    if not all(map(isfinite, (cx, cy, h, z))) or not 0 <= z < h:
-        raise ValueError("Kamera musi znajdować się nad mierzoną powierzchnią.")
     center = np.float32([cx, cy])
     apparent = center + (FIELD - center) * np.float32(h / (h - z))
     matrix = cv2.getPerspectiveTransform(FIELD, np.float32(corners))
@@ -25,19 +32,22 @@ def plane(corners, camera, z=15.0):
 def reproject(item, camera, top):
     if camera is None:
         return item
+    # Detections lie on the plane of a single block standing on the table.
+    check_camera(camera, item.height, top)
     x, y, h = camera
-    scale = (h - top) / (h - 15)
+    scale = (h - top) / (h - item.height)
     return replace(item, x=x + (item.x - x) * scale, y=y + (item.y - y) * scale)
 
 
-def obstructed(before, after):
+def obstructed(before, after, length=75.0, width=25.0):
     if before.shape != after.shape:
         return True
-    # Images at 2 px/mm. One visible 75 x 25 mm face covers about 7500 px.
+    # Images at 2 px/mm. Limits scale with one visible face: a 75 x 25 mm block covers about 7500 px.
+    face, side = length * width / 1875, length / 75
     delta = cv2.absdiff(before, after).max(axis=2)
     mask = cv2.morphologyEx((delta > 48).astype("uint8"), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
     _, _, stats, _ = cv2.connectedComponentsWithStats(mask)
-    return any(area > 11500 or (max(w, h) > 195 and area > 2200) for _, _, w, h, area in stats[1:])
+    return any(area > 11500 * face or (max(w, h) > 195 * side and area > 2200 * face) for _, _, w, h, area in stats[1:])
 
 
 class Evidence:
@@ -51,10 +61,13 @@ class Evidence:
         self.camera = camera
         self.baseline = mat.copy()
         self.reset()
-        if top not in (15, 30, 45) or (top != 15 and camera is None):
-            raise ValueError("Dla wyższej warstwy ustaw pozycję kamery.")
+        layer = top / self.source.height
+        if layer < 1 or abs(layer - round(layer)) > 1e-6 or (round(layer) > 1 and camera is None):
+            raise Fault(Code.CAMERA_FOR_LAYER)
+        if camera is not None:
+            check_camera(camera, self.source.height, top)
         if any(hypot(obj.x - goal[0], obj.y - goal[1]) < 10 for obj in self.items.values()):
-            raise ValueError("Wybierz wolny cel odległy od źródła.")
+            raise Fault(Code.GOAL_TAKEN)
 
     def reset(self):
         self.state = "niepewny"
@@ -63,7 +76,7 @@ class Evidence:
         self.candidate = None
 
     def update_blocked(self, mat, stamp):
-        if obstructed(self.baseline, mat):
+        if obstructed(self.baseline, mat, self.source.length, self.source.width):
             self.reset()
             self.last = stamp
             self.state = "zasłonięcie"
@@ -76,7 +89,7 @@ class Evidence:
         if self.last is not None and stamp - self.last > 1:
             self.reset()
         self.last = stamp
-        if not checked and obstructed(self.baseline, mat):
+        if not checked and obstructed(self.baseline, mat, self.source.length, self.source.width):
             self.count = 0
             self.state = "zasłonięcie"
             return self.state

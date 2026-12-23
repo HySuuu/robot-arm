@@ -22,7 +22,7 @@ def test_turn():
     img = cv2.rotate(demo_scattered(), cv2.ROTATE_90_CLOCKWISE)
     items, _ = identify(img, locate(img), True, wide=True)
     assert len(items) == 9
-    assert items[0].x == pytest.approx(80, abs=1)
+    assert items[0].x == pytest.approx(55, abs=1)
 
 
 def test_tower_from_board():

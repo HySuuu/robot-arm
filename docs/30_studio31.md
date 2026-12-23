@@ -26,7 +26,7 @@ Bloki ruchu, dojazd i sekwencje używają wspólnego profilu 10t³ − 15t⁴ + 
 
 Przed odtworzeniem Studio sprawdza kąty, czasy i dyskretne pochodne całego strumienia. Może wydłużyć czas wszystkich próbek, zachowując ich kolejność. Obsługuje maksymalnie 60 000 próbek wejściowych. Dla bloków obowiązuje dodatkowo limit 15 000 próbek przed skalowaniem. Podgląd planera i CSV nadal opisują czas pierwotnego planu bez dodatkowego dojazdu.
 
-Dojazd od aktualnego położenia do pierwszej próbki jest prosty w przestrzeni kątów. W razie kolizji wybierz inną pozycję startową. Dla planera i wizji kontrola dalszej trasy odbywa się podczas jej generowania. Inne sekwencje przechodzą próbkowaną kontrolę przed startem. Długie kontrole można anulować. Sprawdzanie nie obejmuje wszystkich przewodów i osprzętu ani ciągłego kontaktu. Laboratorium PyBullet oraz ręczne suwaki działają oddzielnie. Studio 3 nie wysyła poleceń do serw.
+Dojazd od aktualnego położenia do pierwszej próbki jest prosty w przestrzeni kątów. W razie kolizji wybierz inną pozycję startową. Dla planera i wizji kontrola dalszej trasy odbywa się podczas jej generowania. Inne sekwencje przechodzą kontrolę przed startem. Długie kontrole można anulować. [Zakres kontroli i podgląd kolizji](56_ruch_i_kolizje.md). Laboratorium PyBullet oraz ręczne suwaki działają oddzielnie. Studio 3 nie wysyła poleceń do serw.
 
 ## 125–132 • praca z dokumentami
 

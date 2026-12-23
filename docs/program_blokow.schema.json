@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Program bloków Robot Arm Studio 3",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "functions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "robotarm-program"
+    },
+    "version": {
+      "const": 1
+    },
+    "functions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/podprogram"
+      }
+    }
+  },
+  "$defs": {
+    "podprogram": {
+      "type": "object",
+      "required": [
+        "name",
+        "params",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "kąt",
+                  "długość",
+                  "czas",
+                  "liczba",
+                  "nacisk"
+                ]
+              }
+            }
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/blok"
+          }
+        }
+      }
+    },
+    "blok": {
+      "type": "object",
+      "required": [
+        "id",
+        "op",
+        "args",
+        "x",
+        "y",
+        "next"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "op": {
+          "enum": [
+            "Start",
+            "Startowa",
+            "Otwórz",
+            "Zamknij",
+            "Rozwarcie",
+            "Pozycja",
+            "Oś",
+            "Czekaj",
+            "Nagranie",
+            "Ustaw",
+            "Dodaj",
+            "Warunek",
+            "Powtórz",
+            "Wywołaj"
+          ]
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "next": {
+          "$ref": "#/$defs/polaczenie"
+        },
+        "other": {
+          "$ref": "#/$defs/polaczenie"
+        }
+      }
+    },
+    "polaczenie": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

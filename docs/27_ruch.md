@@ -6,8 +6,8 @@ Otwórz STUDIO3.cmd i menu Ruch. Wszystkie próby wykonuje symulator offline. Ni
 
 ## Przykład z przeszkodą
 
-1. Wybierz Pick & Place. Pozostaw start (125, −85, 2), cel (125, 85, 2), podnoszenie 42 mm i margines 5 mm.
-2. Zaznacz dodatkową przeszkodę o wymiarach 24 × 24 × 80 mm w (155, 0). Kliknij Oblicz i pokaż. Przycisk Anuluj przerywa obliczenia.
+1. Wybierz Pick & Place. Pozostaw start (230, −85, 2), cel (230, 85, 2), podnoszenie 42 mm i margines 5 mm.
+2. Zaznacz dodatkową przeszkodę o wymiarach 24 × 24 × 80 mm w (235, 0). Kliknij Oblicz i pokaż. Przycisk Anuluj przerywa obliczenia.
 3. Po sprawdzeniu planu Studio ustawi pierwszą pozycję nad źródłem. Odtworzy opuszczenie, zamknięcie szczęk, podniesienie, transport, opuszczenie, zwolnienie i odsunięcie. Żółta linia pokazuje drogę TCP. Esc zatrzymuje odtwarzanie. W menu Ruch można powtórzyć cykl.
 4. Odznacz przeszkodę w kolejnym planie, aby porównać przebieg. Wczytane przeszkody R2 są niezależne od dodatkowego prostopadłościanu.
 
@@ -27,7 +27,7 @@ Planer najpierw sprawdza przejazd bezpośredni w przestrzeni kątów. W razie ko
 
 Czas odcinków uwzględnia limity prędkości i rampę z konfiguracji. Części rozdzielone postojem są skalowane niezależnie. Podany czas jest czasem modelu. Rzeczywista animacja zależy od szybkości renderowania.
 
-Margines 0–100 mm powiększa każdy półwymiar lokalnego pudełka przeszkody. Walec jest reprezentowany przez obwiednię. Kontrola uwzględnia STL, obwiednie szczęk, stół i podczas transportu także pudełko klocka. Nie obejmuje przewodów ani całego osprzętu. Odstęp próbek wynosi maksymalnie 0,5° na oś przy przeszkodach i 1,5° bez nich. Sprawdzane są też klatki odtwarzania. Jest to test dyskretny. Nie gwarantuje ciągłego prześwitu na fizycznym stanowisku.
+Margines 0–100 mm powiększa każdy półwymiar lokalnego pudełka przeszkody. Walec jest reprezentowany przez obwiednię. Kontrola uwzględnia STL, obwiednie szczęk, stół i podczas transportu także pudełko klocka. Planer w oknie i kontrola przed odtwarzaniem sprawdzają też osprzęt oraz [przewody z zapasem 5 mm](55_geometria.md). Odstęp próbek wynosi maksymalnie 0,5° na oś przy przeszkodach i 1,5° bez nich. Sprawdzane są też klatki odtwarzania. Przy małym odstępie [odcinek jest zagęszczany](56_ruch_i_kolizje.md). To kontrola modelu. Nie gwarantuje prześwitu na fizycznym stanowisku.
 
 ## 92 • zakres automatyzacji i eksport
 

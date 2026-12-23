@@ -128,7 +128,9 @@ def test_find_arduino_port_prefers_ch340_maker_uno():
     assert find_arduino_port(list) is None
     # Jedyny port to wbudowany COM1 / ttyS0 -> nie zgadujemy (wcześniej wybierany na ślepo)
     assert find_arduino_port(lambda: [_FakePortInfo(device="/dev/ttyS0", description="n/a")]) is None
-    assert find_arduino_port(lambda: [_FakePortInfo(device="COM1", description="Communications Port")]) is None
+    assert (
+        find_arduino_port(lambda: [_FakePortInfo(device="COM1", description="Communications Port")]) is None
+    )
     # Jedyny nieznany port USB jest nadal wybierany
     assert find_arduino_port(lambda: [_FakePortInfo(device="COM4", description="USB")]) == "COM4"
 
@@ -143,8 +145,11 @@ def test_connect_wait_ready_and_timeout():
     link.connect()
     assert link.connected is True
     assert link.ready is True
+    # Po połączeniu obowiązuje STOP, ruch i <H> wymagają uzbrojenia
+    assert link.stopped and mock_port.tx_lines == ["<S>"]
+    assert link.send_resume()
     link.close(go_home=True)
-    assert mock_port.tx_lines == ["<H>"]
+    assert mock_port.tx_lines == ["<S>", "<R>", "<H>"]
     assert mock_port.closed is True
 
     # Brak READY -> TimeoutError i zamknięcie portu
@@ -172,6 +177,8 @@ def test_commands_clamping_stop_resume_and_status_query():
         ready_timeout=0.5,
         serial_factory=lambda p, b, t: mock_port,
     ) as link:
+        assert link.send_angles([90, 75, 110, 90, 90, 90]) is False
+        assert link.send_resume() is True
         # Przycinanie per kanał (bark min 15, łokieć max 135, chwytak max 171)
         assert link.send_angles([-5, 0, 180, 190, -10, 180]) is True
         assert mock_port.tx_lines[-1] == "<0,15,135,180,0,171>"
@@ -230,6 +237,7 @@ def test_disconnect_on_write_error_is_handled_gracefully():
         serial_factory=lambda p, b, t: mock_port,
     )
     link.connect()
+    assert link.send_resume()
     mock_port.fail_on_write = True
 
     assert link.send_frame("<90,75,110,90,90,90>") is False
@@ -252,6 +260,7 @@ def test_replay_streams_frames_into_serial_link(tmp_path: Path):
         ready_timeout=0.5,
         serial_factory=lambda p, b, t: mock_port,
     ) as link:
+        assert link.send_resume()
         results = run_replay(
             rec_path,
             cfg,
@@ -264,7 +273,7 @@ def test_replay_streams_frames_into_serial_link(tmp_path: Path):
     assert len(results) == 4
     # Z aktywnym portem replay --no-gui zachowuje tempo (realtime) i odpytuje <P>;
     # ramki kątów idą w kolejności, a na końcu <H> przy zamknięciu context managera
-    angle_lines = [line for line in mock_port.tx_lines if line not in ("<P>", "<H>")]
+    angle_lines = [line for line in mock_port.tx_lines if "," in line]
     assert angle_lines == [r.packet for r in results]
     assert mock_port.tx_lines[-1] == "<H>"
 
@@ -292,7 +301,7 @@ def test_diagnostics_does_not_send_home():
     port = MockArduinoPort()
     link = SerialLink(port="COM1", serial_factory=lambda *_: port)
     read_fsr(link, 1)
-    assert port.tx_lines == ["<P>"]
+    assert port.tx_lines == ["<S>", "<P>"]
     assert port.closed
 
 
@@ -306,7 +315,7 @@ def test_reset_without_disconnect(already_stopped):
     port.push_rx(b"READY\n")
     link.poll_responses()
     assert link.stopped and link.interlock and link.ready
-    assert port.tx_lines == ["<S>"] * (1 + already_stopped)
+    assert port.tx_lines == ["<S>"] * (2 + already_stopped)
     assert not link.send_home()
     assert link.send_resume() and not link.interlock
 
@@ -338,4 +347,4 @@ def test_pwm_fault_is_latched():
     assert link.pwm_fault and not link.ready and link.stopped
     assert not link.try_reconnect() and not link.send_resume()
     link.close()
-    assert not port.tx_lines
+    assert port.tx_lines == ["<S>"]

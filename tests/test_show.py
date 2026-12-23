@@ -19,7 +19,7 @@ def test_transfer(width, reverse):
     for phase, row in enumerate(rows):
         angles = row[1:]
         parts, tip, gap = assembly(angles, cfg)
-        state = simulation.advance(sum(r[0] for r in rows[1:phase + 1]))
+        state = simulation.advance(sum(r[0] for r in rows[1 : phase + 1]))
         brick = state(tip, parts.frames[2])
         centers.append(brick.mean((0, 1)))
         assert brick[:, :, 2].min() >= -1e-6

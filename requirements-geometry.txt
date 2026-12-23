@@ -1,0 +1,4 @@
+# Odstępy na siatkach STL. trimesh i scipy służą tylko testom oraz tools.compare_collisions
+python-fcl>=0.7,<0.8
+trimesh>=4.6,<6
+scipy>=1.13,<2

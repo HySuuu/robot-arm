@@ -8,7 +8,6 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QFileDialog,
     QFormLayout,
     QGridLayout,
@@ -25,9 +24,12 @@ from PySide6.QtWidgets import (
 
 from host.config import DEFAULT_CONFIG_PATH
 from host.config.calibration import export
+from host.config.tools import require
 from host.serial_link import find_arduino_port
+from host.serial_link.protocol import Feature
 
 from .projects import atomic
+from .screens import Dialog
 from .service import Session
 
 CHECKS = [
@@ -48,7 +50,7 @@ def button(label, fn):
     return b
 
 
-class Bench(QDialog):
+class Bench(Dialog):
     def __init__(self, w):
         super().__init__(w)
         self.cfg = w.cfg
@@ -56,7 +58,7 @@ class Bench(QDialog):
         self.resize(790, 600)
         root = QVBoxLayout(self)
         warning = QLabel(
-            "Otwarcie USB może zresetować Uno i uruchomić serwa. STOP programowy utrzymuje PWM. Użyj niezależnego wyłącznika zasilania napędów."
+            "Otwarcie USB może zresetować Uno. Serwa tracą wtedy impulsy i ramię może opaść, a ze starszym firmware od razu ruszają. Pierwszy krok włącza impulsy tylko wybranej osi. STOP programowy utrzymuje PWM. Użyj niezależnego wyłącznika zasilania napędów."
         )
         warning.setWordWrap(True)
         root.addWidget(warning)
@@ -79,22 +81,23 @@ class Bench(QDialog):
         self.stop_btn = button("STOP PROGRAMOWY   •   Esc", self.stop)
         self.stop_btn.setStyleSheet("background:#a32531;color:white;font-weight:bold;padding:10px")
         root.addWidget(self.stop_btn)
+        self.pinned = [self.stop_btn]
         self.tabs = QTabWidget()
         root.addWidget(self.tabs)
         panel = QWidget()
         self.tabs.addTab(panel, "Sterownik")
         grid = QGridLayout(panel)
-        for i, title in enumerate(["Oś", "Zakres °", "Cel °", "POS °", "Różnica °"]):
+        for i, title in enumerate(["Oś", "Zakres °", "Cel °", "Zadane Uno °", "Różnica °", "Zmierzone °"]):
             grid.addWidget(QLabel(title), 0, i)
         self.cells = []
         for i, j in enumerate(self.cfg.joints, 1):
             grid.addWidget(QLabel(f"{i}. {j.name}"), i, 0)
             grid.addWidget(QLabel(f"{j.min_deg:g} – {j.max_deg:g}"), i, 1)
-            cells = [QLabel("—") for _ in range(3)]
+            cells = [QLabel("—") for _ in range(4)]
             self.cells.append(cells)
             for k, cell in enumerate(cells, 2):
                 grid.addWidget(cell, i, k)
-        grid.addWidget(QLabel("POS to kąty obliczone przez Uno. Brak pomiaru położenia wałów."), 7, 0, 1, 5)
+        grid.addWidget(QLabel("Zadane Uno to kąty obliczone, przed pierwszym krokiem osi bez impulsów. Zmierzone wymagają czujnika na wale."), 7, 0, 1, 6)
         self.allow = QCheckBox("Stanowisko zabezpieczone • zezwól na jeden krok")
         self.allow.toggled.connect(self.update_state)
         grid.addWidget(self.allow, 8, 0, 1, 5)
@@ -185,10 +188,20 @@ class Bench(QDialog):
             czas=datetime.now().astimezone().isoformat(),
             port=self.ports.currentData(),
             stan=self.session.state,
+            firmware=self.firmware(),
+            pozycja=self.position(),
             uwagi=self.notes.toPlainText(),
             deklaracje={c.text(): c.isChecked() for c in self.checks},
             dziennik=self.log.toPlainText().splitlines(),
         )
+
+    def firmware(self):
+        fw = self.session.firmware
+        return fw and dict(protokol=fw.version, funkcje=[f.name for f in Feature if f in fw.features])
+
+    def position(self):
+        status = self.session.status
+        return status and dict(zadane_deg=list(status.commanded), zmierzone_deg=status.measured)
 
     def save_report(self):
         path = QFileDialog.getSaveFileName(self, "Raport", "odbior.json", "JSON (*.json)")[0]
@@ -222,7 +235,7 @@ class Bench(QDialog):
             QMessageBox.question(
                 self,
                 "Połączenie USB",
-                f"Otworzyć {device}? Uno może wykonać ruch startowy. Potwierdź zabezpieczenie stanowiska.",
+                f"Otworzyć {device}? Ramię może opaść lub wykonać ruch startowy. Podeprzyj je i potwierdź zabezpieczenie stanowiska.",
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
@@ -267,11 +280,13 @@ class Bench(QDialog):
         self.minus.setEnabled(s.available and self.allow.isChecked())
         self.plus.setEnabled(self.minus.isEnabled())
         fsr = str(s.status.fsr) if s.status else "—"
-        self.state.setText(f"{s.state}   •   FSR {fsr}   {s.error}")
-        for i, (goal, pos, diff) in enumerate(self.cells):
+        self.state.setText(f"{s.state}   •   FSR {fsr}   •   {s.firmware or 'firmware nieznany'}   {s.error}")
+        for i, (goal, pos, diff, measured) in enumerate(self.cells):
             goal.setText(str(s.goal[i]) if s.goal else "—")
-            pos.setText(str(s.status.angles[i]) if s.status else "—")
-            diff.setText(str(s.status.angles[i] - s.goal[i]) if s.goal and s.status else "—")
+            pos.setText(str(s.status.commanded[i]) if s.status else "—")
+            diff.setText(str(s.status.commanded[i] - s.goal[i]) if s.goal and s.status else "—")
+            shaft = s.status.measured if s.status else None
+            measured.setText(f"{shaft[i]:.1f}" if shaft else "—")
 
     def reject(self):
         if self.session.port is not None:
@@ -290,6 +305,7 @@ class Bench(QDialog):
 
 
 def launch(w):
+    require(w.cfg.tool, "stanowisko")
     w.console.halt()
     dialog = Bench(w)
     try:

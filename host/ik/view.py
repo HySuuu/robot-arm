@@ -48,12 +48,12 @@ def render_arm_2d_view(
     cv2.line(canvas, (15, origin_y), (width - 15, origin_y), (110, 110, 110), 2)
 
     # Skrzynka podstawy + kolumna do barku
-    box_tl = to_px(-45.0, 52.0)
-    box_br = to_px(45.0, 0.0)
+    box_tl = to_px(-45.0, 59.0)
+    box_br = to_px(45.0, 7.0)
     cv2.rectangle(canvas, box_tl, box_br, (85, 85, 95), -1)
     cv2.rectangle(canvas, box_tl, box_br, (140, 140, 150), 1)
     p_sh = to_px(*pose.shoulder)
-    cv2.line(canvas, to_px(0.0, 52.0), p_sh, (160, 130, 90), 5)
+    cv2.line(canvas, to_px(0.0, 59.0), p_sh, (160, 130, 90), 5)
 
     # Zasięg teoretyczny L1 + L2 (łuk roboczy nad stołem)
     rad_max = int(round((k.l1_mm + k.l2_mm) * scale_px))

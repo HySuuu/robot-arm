@@ -1,19 +1,24 @@
 """Camera observations are evidence on a plane, never commands to the robot."""
 
+from itertools import product
+import math
 from math import hypot
 
 import cv2
 import numpy as np
 
+from host.stand import MAT, MAT_CORNERS
 from host.vision.platform import MARKS, SIDE
 
-FIELD = np.float32([[30, 150], [270, 150], [270, -150], [30, -150]])
+from .codes import Code
+from .faults import Fault
+
+FIELD = MAT_CORNERS
 
 
 def locate(frame):
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    centers = []
-    contours = []
+    options = []
     for name, _, _color, lo, hi in MARKS:
         mask = cv2.inRange(hsv, (lo, 95, 85), (hi, 255, 255))
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
@@ -35,24 +40,46 @@ def locate(frame):
             v = np.cross(np.cross(a, c), np.cross(b, d))
             if abs(v[2]) > 1e-6:
                 candidates.append((v[:2] / v[2], points))
-        if len(candidates) != 1:
-            raise ValueError(f"Znacznik {name} • znaleziono {len(candidates)}, wymagany jeden.")
-        center, poly = candidates[0]
-        centers.append(center)
-        contours.append(poly)
-    src = np.float32(centers)
-    if (
-        not cv2.isContourConvex(src)
-        or cv2.contourArea(src, oriented=True) < 0.05 * frame.shape[0] * frame.shape[1]
-    ):
-        raise ValueError("Sprawdź kolejność kolorów, odbicie i wielkość platformy w kadrze.")
+        if not candidates:
+            raise Fault(Code.MAP_MARKER, name=name, count=0)
+        options.append(candidates)
+    # Pełna warstwa jasnych klocków wygląda jak drugi pomarańczowy kwadrat, ale nie pasuje wymiarem.
+    many = [(m[0], len(c)) for m, c in zip(MARKS, options) if len(c) > 1]
+    crowded = many and Fault(Code.MAP_MARKER, name=many[0][0], count=many[0][1])
+    if math.prod(map(len, options)) > 64:
+        raise crowded
+    matrices = []
+    for choice in product(*options):
+        try:
+            matrices.append(platform_matrix(choice, frame.shape))
+        except Fault:
+            if not many:
+                raise
+    if len(matrices) != 1:
+        raise crowded
+    if many:
+        sizes = [
+            [cv2.contourArea(cv2.perspectiveTransform(np.float32(poly)[None], matrices[0])) for _, poly in found]
+            for found in options
+        ]
+        # Drugi kwadrat wielkości znacznika nadal wymaga usunięcia.
+        if any(sum(0.5 < area / SIDE**2 < 2 for area in found) != 1 for found in sizes):
+            raise crowded
+    return cv2.perspectiveTransform(FIELD[None], np.linalg.inv(matrices[0]))[0].tolist()
+
+
+def platform_matrix(choice, shape):
+    """Przekształcenie obrazu na mm dla czterech kwadratów albo Fault, gdy nie pasują do platformy."""
+    src = np.float32([center for center, _ in choice])
+    if not cv2.isContourConvex(src) or cv2.contourArea(src, oriented=True) < 0.05 * shape[0] * shape[1]:
+        raise Fault(Code.MAP_ORDER)
     world = np.float32([m[1] for m in MARKS])
     matrix = cv2.getPerspectiveTransform(src, world)
     # Validate all 16 corners against the known side length, independently of centre fit.
-    check = cv2.perspectiveTransform(np.float32(contours), matrix)
+    check = cv2.perspectiveTransform(np.float32([poly for _, poly in choice]), matrix)
     if np.max(np.abs(np.abs(check - world[:, None, :]) - SIDE / 2)) > SIDE * 0.23:
-        raise ValueError("Kwadraty nie pasują do wymiarów platformy.")
-    return cv2.perspectiveTransform(FIELD[None], np.linalg.inv(matrix))[0].tolist()
+        raise Fault(Code.MAP_SIZE)
+    return matrix
 
 
 def angle_delta(a, b):
@@ -142,8 +169,8 @@ def board_demo(jenga=False):
     from .vision import demo
 
     img = np.full((2 * HEIGHT, 2 * WIDTH, 3), 27 if jenga else 225, np.uint8)
-    x, y = 2 * (30 - LEFT), 2 * (TOP - 150)
-    img[y : y + 600, x : x + 480] = demo(jenga)[0]
+    x, y = 2 * (MAT[0] - LEFT), 2 * (TOP - 150)
+    img[y : y + 600, x:] = demo(jenga)[0][:, : img.shape[1] - x]  # mata wystaje poza pole kamery
     for _, (x, y), color, _, _ in MARKS:
         u, v = 2 * (x - LEFT), 2 * (TOP - y)
         cv2.rectangle(img, (u - SIDE, v - SIDE), (u + SIDE, v + SIDE), color, -1)

@@ -25,8 +25,8 @@ def telemetry(sample, targets, now):
 def load_text(angles, cfg, moments):
     pose = forward_kinematics_from_servos(angles, cfg.kinematics)
     a = pose.theta1_deg
-    raw, net = shoulder_load(moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg))
-    length, torque = springs(a)
+    raw, net = shoulder_load(moments, (a, a + pose.theta2_deg, pose.gripper_pitch_deg), cfg.springs)
+    length, torque = springs(a, cfg.springs)
     return (
         f"Bark     {raw:+.2f} bez sprężyn    /    {net:+.2f} z parą    kgf·cm\n"
         f"Sprężyny     {length:.1f} mm    /    moment pary {torque:+.2f} kgf·cm"
@@ -151,7 +151,7 @@ def open_r2(app):
     state = ttk.Label(diag, style="Heading.TLabel")
     state.pack(anchor="w")
     table = ttk.Treeview(diag, columns=("axis", "goal", "pos", "diff", "range"), show="headings", height=6)
-    for col, label in zip(table["columns"], ("Oś", "Cel °", "POS °", "POS − cel °", "Zakres °")):
+    for col, label in zip(table["columns"], ("Oś", "Cel °", "Zadane Uno °", "Zadane − cel °", "Zakres °")):
         table.heading(col, text=label)
         table.column(col, width=110, anchor="center")
     for i in range(6):
@@ -166,7 +166,7 @@ def open_r2(app):
     ttk.Label(
         diag,
         wraplength=530,
-        text="POS to raport sterownika. Brak pomiaru fizycznej pozycji i momentu. Statyka dla Jengi z klockiem 18 g i 65% materiału. FSR w jednostkach ADC.",
+        text="Zadane Uno to kąty wysłane do serw. Brak pomiaru fizycznej pozycji i momentu. Statyka dla Jengi z klockiem 18 g, masa z ustawień druku. FSR w jednostkach ADC.",
     ).pack(anchor="w")
     moments = budget()[1]
 

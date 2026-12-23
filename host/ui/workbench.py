@@ -70,7 +70,7 @@ class ScenePanel:
 
     def preset(self, event):
         for v, value in zip(
-            self.fields[3:6], [(60, 40, 50), (40, 40, 60), (75, 25, 15)][self.kind.current()]
+            self.fields[3:6], [(60, 40, 50), (40, 40, 60), self.app.cfg.block.size][self.kind.current()]
         ):
             v.set(value)
 

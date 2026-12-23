@@ -45,7 +45,7 @@ def test_limits(axis, distance):
     assert rows[1][0] == 0.1 and result[2][0] == 20
     assert dt >= 0.1
     if distance == 70 and axis == 0:
-        assert dt == pytest.approx(1.05 ** 0.5)
+        assert dt == pytest.approx(1.05**0.5)
     assert sample(result, dt)[1] == pytest.approx(b)
     angles = np.array([sample(result, t)[1] for t in np.linspace(0, dt, 501)])
     v = np.diff(angles, axis=0) / (dt / 500)
@@ -97,6 +97,6 @@ def test_show_panel_offline(monkeypatch):
     for _ in range(6):
         panel.tick()
     assert panel.stats.runs == 1 and panel.timer is None
-    assert panel.stats.seconds == pytest.approx(1.05 ** 0.5)
+    assert panel.stats.seconds == pytest.approx(1.05**0.5)
     app.values[0].set.assert_called_with(125)
     assert panel.moves[1][0] == 0.1

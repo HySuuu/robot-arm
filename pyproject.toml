@@ -24,6 +24,56 @@ ignore = ["E501", "B905"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["host.units.Deg"]
+
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
 known-first-party = ["host", "tools"]
+
+# Ścisła kontrola typów obejmuje jednostki i wynik planowania. Uruchom: python -m mypy
+[tool.mypy]
+files = ["host/units.py", "host/ik", "studio3/codes.py", "studio3/faults.py", "studio3/jobs.py", "studio3/results.py"]
+python_version = "3.11"
+check_untyped_defs = true
+follow_imports = "silent"
+ignore_missing_imports = true
+
+# Kierunek zależności między modułami. Uruchom: lint-imports
+[tool.importlinter]
+root_packages = ["host", "studio3"]
+include_external_packages = true
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Moduły studio3 bez cykli"
+type = "acyclic_siblings"
+ancestors = ["studio3"]
+
+[[tool.importlinter.contracts]]
+name = "Moduły host bez cykli w obrębie pakietu"
+type = "acyclic_siblings"
+ancestors = ["host"]
+# Znane zależności między pakietami. Nie tworzą cyklu modułów. Nowych nie dodawaj.
+ignored_imports = [
+    "host.motion.processing -> host.ik",
+    "host.simulation.playback -> host.runtime.recording",
+    "host.vision.exhibit -> host.simulation.tower",
+    "host.vision.sorting -> host.simulation.workbench",
+]
+
+[[tool.importlinter.contracts]]
+name = "host nie zależy od Studio 3"
+type = "forbidden"
+source_modules = ["host"]
+forbidden_modules = ["studio3", "PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "Logika wizji bez Qt"
+type = "forbidden"
+source_modules = [
+    "studio3.codes", "studio3.decision", "studio3.faults", "studio3.jobs", "studio3.latency",
+    "studio3.measurement", "studio3.messages", "studio3.profiles", "studio3.results",
+    "studio3.scene_diff", "studio3.session", "studio3.source",
+]
+forbidden_modules = ["PySide6"]

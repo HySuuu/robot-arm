@@ -1,4 +1,5 @@
 """Punkt wejścia pakietu Windows."""
+
 import sys
 
 from host.studio import main

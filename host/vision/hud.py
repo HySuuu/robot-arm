@@ -52,9 +52,13 @@ def _draw_serial_hud(
         conn_col = (200, 200, 200)
     elif serial_link.connected:
         conn_txt = f"SERIAL: {serial_link.port_name} [OK]"
+        if not serial_link.firmware.supported:
+            conn_txt += " | NOWSZY FIRMWARE, TYLKO ODCZYT"
         conn_col = (0, 230, 120)
     else:
         conn_txt = f"SERIAL: {serial_link.port_name or '-'} [ROZLACZONO]"
+        if serial_link.awaiting_operator is True:
+            conn_txt += " | PODEPRZYJ RAMIE, s: POLACZ"
         conn_col = (0, 80, 255)
 
     if serial_link is not None and serial_link.pwm_fault:
@@ -79,7 +83,7 @@ def _draw_serial_hud(
         fsr_val = st.fsr if st.fsr is not None else 0
         thr = max(1, cfg.firmware.fsr_threshold)
         age = max(0, time.monotonic() - st.timestamp)
-        fsr_txt = f"UNO POS: <{pos_str}> | FSR: {fsr_val}/{cfg.firmware.fsr_threshold} | {age:.1f}s | ERR {serial_link.error_count}"
+        fsr_txt = f"UNO ZADANE: <{pos_str}> | FSR: {fsr_val}/{cfg.firmware.fsr_threshold} | {age:.1f}s | ERR {serial_link.error_count}"
         cv2.putText(
             frame,
             fsr_txt,

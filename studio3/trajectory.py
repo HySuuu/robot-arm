@@ -44,6 +44,21 @@ def keyframes(cfg, start, rows, times):
         start = goal
 
 
+def slowdown(values, dt, cfg):
+    """Ile razy trzeba wydłużyć czas, żeby próbki od postoju do postoju spełniały limity osi.
+
+    Odstęp dt[i] dzieli próbki i oraz i + 1. Ostatni nie ma następnej próbki.
+    """
+    intervals = np.pad(np.asarray(dt, float)[:-1], (2, 2), constant_values=0.04)
+    values = np.pad(np.asarray(values, float), ((2, 2), (0, 0)), mode="edge")
+    scale = 1.0
+    for order, bound in enumerate(limits(cfg), 1):
+        values = np.diff(values, axis=0) / intervals[:, None]
+        scale = max(scale, float(np.max(np.abs(values) / bound)) ** (1 / order))
+        intervals = (intervals[:-1] + intervals[1:]) / 2
+    return scale
+
+
 def prepare(cfg, start, stream):
     """Retain sample indices. Scale all time intervals together, including stops."""
     check_pose(cfg, start)
@@ -62,15 +77,8 @@ def prepare(cfg, start, stream):
     count = len(approach)
     frames = approach + frames
     # The interval at index i is held before sample i+1. Pad at rest on both ends.
-    values = np.asarray([q for q, _ in frames], dtype=float)
     dt = np.array([dt for _, dt in frames])
-    intervals = np.pad(dt[:-1], (2, 2), constant_values=0.04)
-    values = np.pad(values, ((2, 2), (0, 0)), mode="edge")
-    scale = 1.0
-    for order, bound in enumerate(limits(cfg), 1):
-        values = np.diff(values, axis=0) / intervals[:, None]
-        scale = max(scale, float(np.max(np.abs(values) / bound)) ** (1 / order))
-        intervals = (intervals[:-1] + intervals[1:]) / 2
+    scale = slowdown([q for q, _ in frames], dt, cfg)
     if sum(dt) * scale > 86400:
         raise ValueError("Czas ruchu przekracza dobę")
     timed = [(q, seconds * scale) for q, seconds in frames]

@@ -82,9 +82,7 @@ def test_firmware_cpp_logic_unit_tests(tmp_path: Path):
         text=True,
         check=False,
     )
-    assert run_res.returncode == 0, (
-        f"Błąd testów C++:\nSTDOUT:\n{run_res.stdout}\nSTDERR:\n{run_res.stderr}"
-    )
+    assert run_res.returncode == 0, f"Błąd testów C++:\nSTDOUT:\n{run_res.stdout}\nSTDERR:\n{run_res.stderr}"
     assert "ALL FIRMWARE C++ TESTS PASSED" in run_res.stdout
 
 
@@ -95,7 +93,8 @@ def test_service_commands(tmp_path):
     if not compiler:
         pytest.skip("Brak kompilatora g++")
     source = tmp_path / "service.cpp"
-    source.write_text(r'''
+    source.write_text(
+        r"""
 #include "commands.h"
 #include <cassert>
 int main() {
@@ -106,7 +105,9 @@ int main() {
     const char* valid[] = {"m", "x", "o", "t 0", "t 5", "1 15", "1 150", "5 9", "2 135", "5 171"};
     for (auto s: valid) assert(parseCommand(s, c));
 }
-''', encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
     exe = tmp_path / "service.exe"
     subprocess.run([compiler, "-std=c++11", f"-I{service}", str(source), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
@@ -118,6 +119,16 @@ def test_pwm_fault(tmp_path):
         pytest.skip("Brak kompilatora g++")
     exe = tmp_path / "pwm.exe"
     tests = REPO_ROOT / "tests"
-    subprocess.run([compiler, "-std=c++11", f"-I{FIRMWARE_DIR}", f"-I{tests / 'arduino_mock'}",
-                    str(tests / "test_pwm.cpp"), "-o", str(exe)], check=True)
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++11",
+            f"-I{FIRMWARE_DIR}",
+            f"-I{tests / 'arduino_mock'}",
+            str(tests / "test_pwm.cpp"),
+            "-o",
+            str(exe),
+        ],
+        check=True,
+    )
     subprocess.run([str(exe)], check=True, timeout=5)

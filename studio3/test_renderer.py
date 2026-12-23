@@ -77,7 +77,7 @@ def test_surface(renderer, view):
     coords = np.argwhere(raw[:, :, 3] == r.names.index("platforma") + 1)
     y, x = map(int, coords[len(coords) // 2])
     world = r.surface(x, 479 - y)
-    assert abs(world[2]) < 0.15 or abs(world[2] + 3) < 0.15
+    assert min(abs(world[2] - z) for z in (0, 7)) < 0.15
     screen = r.vp @ np.append(world, 1.0)
     assert np.allclose((screen[:2] / screen[3] + 1) * [320, 240], [x + 0.5, y + 0.5])
     assert r.surface(-1, 5) is None
@@ -115,3 +115,77 @@ def test_loads_and_section(renderer):
     r.slice_z = 800
     r.scene(cfg.rest_angles, cfg, flags, [])
     assert r.points == 0
+
+
+def test_resize_releases_every_gl_object(renderer):
+    """Nazwy obiektów GL są używane ponownie, więc bez wycieku nie rosną."""
+    seen = []
+    for i in range(12):
+        renderer.resize(64 + i, 48)
+        seen.append(max(t.glo for t in renderer.targets) if i else 0)
+    probe = [renderer.ctx.renderbuffer((8, 8)) for _ in range(1)]
+    assert probe[0].glo <= 6, "wyciek buforów renderowania"
+    assert max(seen[1:]) == seen[1]
+    probe[0].release()
+
+
+def test_close_twice_and_failed_setup(monkeypatch):
+    from . import renderer as module
+
+    r = Renderer()
+    r.resize(40, 30)
+    r.close()
+    r.close()
+    assert r.closed and not r.owned and not r.targets
+    released = []
+    real = module.gl.create_standalone_context
+
+    def create(**kw):
+        ctx = real(**kw)
+        monkeypatch.setattr(ctx, "release", lambda: released.append(ctx), raising=False)
+        return ctx
+
+    monkeypatch.setattr(module.gl, "create_standalone_context", create)
+    monkeypatch.setattr(module, "POST", "#version 330\nblad")
+    with pytest.raises(module.gl.Error):
+        Renderer()
+    assert len(released) == 1
+
+
+def test_closing_one_renderer_keeps_the_other():
+    a, b = Renderer(), Renderer()
+    a.close()
+    with b.ctx:
+        b.resize(32, 32)
+        b.fbo.use()
+        b.fbo.clear(1.0, 0.0, 0.0, 1.0)
+        assert b.fbo.read(components=3)[:3] == b"\xff\x00\x00"
+    b.close()
+
+
+def test_gap_line(renderer):
+    pytest.importorskip("fcl")
+    r = renderer
+    cfg = load_config()
+    flags = dict(wires=True, equipment=True, zones=True, cloud=False)
+    before = np.frombuffer(r.draw(420, 300), np.uint8).reshape(300, 420, 4)
+    r.gaps = True
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    after = np.frombuffer(r.draw(420, 300), np.uint8).reshape(300, 420, 4)
+    assert r.gauge == 2 and r.gap.mm > 0
+    changed = np.argwhere(np.abs(after[:, :, :3].astype(int) - before[:, :, :3]).max(2) > 40)
+    # Zmiany obrazu leżą przy rzutach obu punktów pomiaru.
+    ends = []
+    for point in r.gap.points:
+        v = r.vp @ np.append(point, 1)
+        ends.append([(1 + v[1] / v[3]) * 150, (1 + v[0] / v[3]) * 210])
+    a, b = np.array(ends)
+    assert len(changed)
+    t = np.clip((changed - a) @ (b - a) / max(1e-6, (b - a) @ (b - a)), 0, 1)
+    assert np.linalg.norm(changed - a - t[:, None] * (b - a), axis=1).max() < 7
+    r.selected = "chwytak_baza"
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    assert "chwytak_baza" in r.gap.pair
+    r.gaps = False
+    r.scene(cfg.rest_angles, cfg, flags, [])
+    assert r.gap is None and r.gauge == 0

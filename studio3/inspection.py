@@ -4,28 +4,29 @@ from functools import lru_cache
 
 import numpy as np
 
+from host.config.tools import JENGA
 from host.ik import forward_kinematics_from_servos
 from host.simulation.loads import budget, shoulder_load
 
 
-@lru_cache(maxsize=1)
-def model():
-    return budget()
+@lru_cache(maxsize=8)
+def model(tool=JENGA):
+    return budget(tool=tool)
 
 
 def torques(q, cfg):
-    _, moments = model()
+    _, moments = model(cfg.tool)
     pose = forward_kinematics_from_servos(q, cfg.kinematics)
     angles = [pose.theta1_deg, pose.theta1_deg + pose.theta2_deg, pose.gripper_pitch_deg]
     _, b, c = moments
-    shoulder = shoulder_load(moments, angles)[1]
+    shoulder = shoulder_load(moments, angles, cfg.springs)[1]
     wrist = c * np.cos(np.radians(angles[2]))
     elbow = (b - c) * np.cos(np.radians(angles[1])) + wrist
     return np.abs([shoulder, elbow, wrist])
 
 
-def thermal(name, loads):
-    row = model()[0].get(name)
+def thermal(name, loads, tool=JENGA):
+    row = model(tool)[0].get(name)
     if row is None:
         return None
     t = np.clip(loads[row[2]] / 10, 0, 2)

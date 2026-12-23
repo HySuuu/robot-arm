@@ -119,7 +119,6 @@ def test_map_hand_to_angles_motion_directions():
         assert 0.0 <= a <= 180.0
 
 
-
 def test_wrist_pitch_deg_orientations():
     upright = _make_hand()
     assert wrist_pitch_deg(upright) == pytest.approx(0.0, abs=1e-4)

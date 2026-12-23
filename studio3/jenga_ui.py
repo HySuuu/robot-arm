@@ -1,12 +1,14 @@
 """Review simulated feeder transfers without mutating the operator's project."""
 
 from bisect import bisect_right
+from dataclasses import dataclass
 import json
+from pathlib import Path
 from time import monotonic
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QDialog,
+    QCheckBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
@@ -20,27 +22,50 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from host.config.tools import require
 from host.simulation.assembly import draw_model
 from host.simulation.physics import Material
+from host.simulation.stacking import Spread, read_set
 from host.simulation.workbench import Obstacle
 
-from .alignment import describe, target
-from .jenga import build
+from .alignment import describe, nominal_frame, target
+from .board import Board
+from .jenga import build, capacity
 from .projects import atomic
-from .vision_ui import Board, Worker
+from .results import PlanStatus, tower
+from .screens import Dialog
+from .tasks import Worker
+
+NOMINAL = (235, 215, 60)
+ASSUMED = (150, 150, 150)
+
+
+@dataclass(frozen=True)
+class Assumed:
+    """Klocek podany ręcznie, którego kamera nie widzi."""
+
+    item: Obstacle
+    bgr: tuple = ASSUMED
+
+    def __getattr__(self, name):
+        return getattr(self.item, name)
 
 
 class TowerWorker(Worker):
     progress = Signal(int, int)
 
 
-class Tower(QDialog):
+class Tower(Dialog):
     setting = False
 
     def __init__(self, w):
         super().__init__(w)
         self.cfg = w.cfg
+        self.most = capacity(self.cfg)
+        b = self.cfg.block
         self.job = None
+        self.partial = False
+        self.confirmed = True
         self.timer = QTimer(self)
         self.timer.setInterval(40)
         self.timer.timeout.connect(self.tick)
@@ -48,7 +73,10 @@ class Tower(QDialog):
         self.resize(1100, 680)
         root = QVBoxLayout(self)
         root.addWidget(
-            QLabel("Jenga   /   75 × 25 × 15 mm   •   3 klocki na warstwę   •   symulacja offline")
+            QLabel(
+                f"Jenga   /   {b.length_mm:g} × {b.width_mm:g} × {b.height_mm:g} mm   •   3 klocki na warstwę"
+                f"   •   zasięg {self.most // 3} warstw   •   symulacja offline"
+            )
         )
         panels = QHBoxLayout()
         root.addLayout(panels, 1)
@@ -59,8 +87,8 @@ class Tower(QDialog):
         self.inputs = []
         for i, (name, lo, hi, value) in enumerate(
             [
-                ("Liczba klocków", 1, 9, 9),
-                ("Masa [g]", 0.1, 500, 18),
+                ("Liczba klocków", 1, self.most, min(9, self.most)),
+                ("Masa [g]", 0.1, 500, b.mass_g),
                 ("Tarcie µ", 0, 2, 0.45),
                 ("Nacisk na szczękę [N]", 0, 10, 0.6),
                 ("Min. zapas [mm]", 0, 25, 2),
@@ -74,6 +102,14 @@ class Tower(QDialog):
             box.valueChanged.connect(self.clear)
             form.addRow(name, box)
             self.inputs.append(box)
+        self.pieces = None
+        self.kit = QPushButton("Komplet klocków…")
+        self.kit.setToolTip("Zmierzone masy i wymiary z pliku YAML, w kolejności podawania")
+        self.kit.clicked.connect(self.load_kit)
+        left.addWidget(self.kit)
+        self.robust = QCheckBox("Kolejność odporna na błędy odłożenia")
+        self.robust.toggled.connect(self.clear)
+        left.addWidget(self.robust)
         self.run = QPushButton("Zaplanuj wieżę")
         self.run.clicked.connect(self.compute)
         left.addWidget(self.run)
@@ -101,26 +137,41 @@ class Tower(QDialog):
         self.detail = QLabel()
         right.addWidget(self.detail)
         root.addWidget(
-            QLabel("Model tarcia i podparcia • równe masy • brak pomiaru nacisku z FSR • bez sterowania USB")
+            QLabel("Model tarcia i podparcia • brak pomiaru nacisku z FSR • bez sterowania USB")
         )
         self.clear()
 
     def pause(self):
         self.timer.stop()
-        self.play.setText("Odtwórz")
+        self.play.setText("Odtwórz część planu" if self.partial else "Odtwórz")
 
     def clear(self):
+        self.partial = False
+        self.confirmed = True
         self.pause()
         self.steps.clear()
         self.frames = []
+        self.marks = []
         self.times = []
         self.report = None
         self.status.setText("Wybierz parametry chwytu i uruchom planowanie.")
         self.detail.clear()
         self.screen.original = None
-        self.screen.setText("Podajnik • 1–9 klocków")
+        self.screen.setText(f"Podajnik • 1–{self.most} klocków")
         for b in (self.play, self.save, self.slider):
             b.setEnabled(False)
+
+    def load_kit(self):
+        """Wczytuje komplet albo wraca do klocków nominalnych, gdy anulowano wybór."""
+        path = QFileDialog.getOpenFileName(self, "Komplet klocków", "", "YAML (*.yaml *.yml)")[0]
+        try:
+            self.pieces = read_set(Path(path).read_text(encoding="utf-8"), self.cfg.block) if path else None
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            QMessageBox.warning(self, "Komplet klocków", str(exc))
+            return
+        self.kit.setText(f"Komplet: {len(self.pieces)} klocków" if self.pieces else "Komplet klocków…")
+        self.inputs[1].setEnabled(not self.pieces)
+        self.clear()
 
     def compute(self):
         if self.job:
@@ -129,11 +180,14 @@ class Tower(QDialog):
         self.clear()
         n, m, mu, f, minimum = [i.value() for i in self.inputs]
         material = Material(m / 1000, mu, f)
-        for field in self.inputs:
+        pieces, spread = self.pieces, Spread() if self.robust.isChecked() else None
+        for field in (*self.inputs, self.kit, self.robust):
             field.setEnabled(False)
         self.run.setText("Anuluj")
         self.job = TowerWorker(
-            lambda cancel: build(self.cfg, n, material, minimum, cancel, self.job.progress.emit)
+            lambda cancel: tower(
+                *build(self.cfg, n, material, minimum, cancel, self.job.progress.emit, pieces=pieces, spread=spread)
+            )
         )
         self.job.progress.connect(self.progress)
         self.job.finished.connect(self.ready)
@@ -148,14 +202,16 @@ class Tower(QDialog):
             return
         job.deleteLater()
         self.run.setText("Zaplanuj wieżę")
-        for field in self.inputs:
+        for field in (*self.inputs, self.kit, self.robust):
             field.setEnabled(True)
+        self.inputs[1].setEnabled(not self.pieces)
         if job.result is None or job.isInterruptionRequested():
             self.status.setText(job.error or "Anulowano")
             return
-        self.preview(*job.result)
+        self.preview(job.result)
 
-    def preview(self, trials, report):
+    def preview(self, result):
+        trials, report = result.data, result.report
         self.report = report
         remaining = {}
         if "sources" in report:
@@ -164,13 +220,18 @@ class Tower(QDialog):
             self.report = report
             for field in self.inputs:
                 field.setEnabled(False)
-            self.run.hide()
+            for field in (self.run, self.kit, self.robust):
+                field.hide()
             remaining = {
                 s["id"]: Obstacle(**{k: v for k, v in s.items() if k != "id"}) for s in report["sources"]
             }
         offset = 0.0
         model = report.get("alignment")
-        placed = [target(item["field"] - 1, model).obstacle() for item in report.get("initial", [])]
+        placed = []
+        for item in report.get("initial", []):
+            block = target(item["field"] - 1, model, self.cfg.block).obstacle()
+            placed.append(block if item["visible_id"] is not None else Assumed(block))
+        self.marks = [(nominal_frame(i, self.cfg.block), NOMINAL) for i in range(3)] if model else []
         self.ends = []
         for i, trial in enumerate(trials):
             key = report["steps"][i].get("id")
@@ -182,7 +243,7 @@ class Tower(QDialog):
                 self.frames.append((i, q, brick, obstacles))
             offset = self.times[-1]
             self.ends.append(len(self.frames) - 1)
-            placed.append(target(trial.position, model).obstacle())
+            placed.append(target(trial.position, model, self.cfg.block).obstacle())
             reserve = trial.reason or f"{trial.reserve:.2f} mm"
             label = f"ID {key} → " if key is not None else ""
             self.steps.addItem(f"{i + 1}.   {label}Pole {trial.position + 1}   •   {reserve}")
@@ -190,17 +251,34 @@ class Tower(QDialog):
         self.status.setText(
             f"Ułożono {r['completed']}/{r['count']}   •   czas {offset:.2f} s   •   odrzucone próby {len(r['rejected'])}"
         )
+        if t := r.get("tolerance"):
+            self.status.setText(
+                self.status.text()
+                + f"\nZ błędami odłożenia: stabilna w {t['stable']:.0%} prób, 5% prób ma zapas poniżej {t['p5_mm']:.1f} mm".replace(".", ",")
+                + f"\nKlocek trafia nad krawędź sąsiada w {t['neighbour_hits']:.0%} prób • sprawdź gap_mm"
+            )
         if r.get("initial"):
             self.status.setText(
                 f"Na starcie {len(r['initial'])} • zaplanowano {len(trials)} • razem {r['completed']}/{r['count']}"
             )
         if model:
-            self.status.setText(self.status.text() + "\n" + describe(model))
+            self.status.setText(
+                self.status.text() + "\n" + describe(model) + "\nRamka: pozycja nominalna. Szare klocki: podane ręcznie."
+            )
         for b in (self.play, self.save, self.slider):
             b.setEnabled(True)
         self.slider.setRange(0, len(self.frames) - 1)
-        if "sources" in report and r["completed"] < r["count"]:
-            self.status.setText("Plan częściowy • " + self.status.text())
+        self.partial = result.status is PlanStatus.PARTIAL
+        self.confirmed = not self.partial
+        if self.partial:
+            left = ", ".join(f"ID {k}" for k in r.get("unplaced", []))
+            self.status.setText(
+                f"PLAN CZĘŚCIOWY • brakuje {r['missing']} z {r['count']}"
+                + (f" ({left})" if left else "")
+                + " • "
+                + self.status.text()
+            )
+        self.pause()
         self.jump(len(trials) - 1)
 
     def jump(self, index):
@@ -226,6 +304,7 @@ class Tower(QDialog):
             prop=brick,
             objects=placed,
             wires=False,
+            marks=self.marks,
         )
         self.screen.paint_frame(img)
         m = brick.material
@@ -241,6 +320,18 @@ class Tower(QDialog):
         if self.timer.isActive():
             self.pause()
             return
+        if not self.confirmed:
+            r = self.report
+            question = (
+                f"Plan układa {r['completed']} z {r['count']} klocków i nie kończy wieży.\n"
+                "Odtworzyć tylko tę część?"
+            )
+            answer = QMessageBox.question(
+                self, "Plan częściowy", question, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+            )
+            if answer != QMessageBox.Yes:
+                return
+            self.confirmed = True
         if self.slider.value() == len(self.frames) - 1:
             self.slider.setValue(0)
         self.origin = monotonic() - self.times[self.slider.value()]
@@ -264,13 +355,13 @@ class Tower(QDialog):
     def done(self, code):
         self.pause()
         if self.job:
-            self.job.requestInterruption()
-            self.job.wait()
+            self.job.shutdown()
             self.job = None
         super().done(code)
 
 
 def launch_tower(w):
+    require(w.cfg.tool, "wieża")
     w.console.halt()
     dialog = Tower(w)
     dialog.exec()

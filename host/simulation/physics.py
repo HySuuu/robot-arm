@@ -5,10 +5,12 @@ import math
 
 import numpy as np
 
+from host.config import BLOCK
 from host.simulation.assembly import rotation
 from host.simulation.hardware_view import cube
 from host.simulation.scene import geometry
 from host.simulation.show import sample
+from host.stand import PICK_R
 
 G = 9810.0
 
@@ -29,11 +31,12 @@ class Material:
 class Brick:
     """Chwyt pionowy, sztywne związanie po kontakcie, swobodny lot po zwolnieniu."""
 
-    def __init__(self, width, base, material=Material()):
+    def __init__(self, width, base, material=Material(), size=BLOCK):
         self.material = material
-        self.size = np.array([100 - width, width, 15.0])
+        self.size = np.array([size.length_mm + size.width_mm - width, width, size.height_mm])
+        self.rest = size.height_mm / 2  # wysokość środka klocka na blacie
         self.axes = rotation(2, base - 90)
-        self.center = self.axes @ [150, 0, 7.5]
+        self.center = self.axes @ [PICK_R, 0, self.rest]
         self.velocity = np.zeros(3)
         self.held = self.dropped = self.lifted = self.slipped = False
         self.previous_gap = None
@@ -43,7 +46,7 @@ class Brick:
         self.impacts = 0
         self.peak_force_n = 0.0
         self.released = False
-        self.floor = 7.5
+        self.floor = self.rest
 
     def __call__(self, tip, axes):
         return (cube() * self.size) @ self.axes.T + self.center
@@ -53,9 +56,9 @@ class Brick:
         return self.center, self.axes, self.size / 2
 
     def placed(self, base):
-        target = rotation(2, base - 90) @ [150, 0, 7.5]
+        target = rotation(2, base - 90) @ [PICK_R, 0, self.rest]
         return (self.lifted and not self.held and not self.dropped
-                and self.center[2] == 7.5 and np.linalg.norm(self.center - target) < 3)
+                and self.center[2] == self.rest and np.linalg.norm(self.center - target) < 3)
 
     @property
     def status(self):
@@ -79,10 +82,10 @@ class Brick:
         self.previous_gap = gap
         m = self.material
         capacity = 2 * m.friction * m.normal_n / m.mass_kg * 1000
-        if not self.held and closing and aligned and self.center[2] == 7.5:
+        if not self.held and closing and aligned and self.center[2] == self.rest:
             x, y, z = frame.T @ (self.center - tip)
             contact = (abs(y) + abs(gap / 2 - half) <= 0.15 and abs(x) < self.size[0] / 2
-                       and 1 <= z <= 7.5 and abs(frame[:, 1] @ self.axes[:, 1]) > 0.9999)
+                       and 1 <= z <= self.rest and abs(frame[:, 1] @ self.axes[:, 1]) > 0.9999)
             if contact:
                 self.peak_force_n = max(self.peak_force_n, m.mass_kg * G / 1000)
             if contact and capacity < G:
@@ -104,12 +107,12 @@ class Brick:
                 self.center = target
                 self.axes = frame @ self.relative
                 self.velocity = velocity
-                self.lifted |= bool(target[2] > 12.5)
+                self.lifted |= bool(target[2] > self.rest + 5)
                 return
             self.held = False
             self.released = opened
             self.slipped |= not opened
-        floor = 7.5
+        floor = self.rest
         if self.support and self.lifted:
             target = self.support
             if callable(target):
@@ -139,9 +142,9 @@ class Brick:
 class Transfer:
     """Stały krok niezależny od szybkości renderowania Studio."""
 
-    def __init__(self, rows, cfg, width, material=Material()):
+    def __init__(self, rows, cfg, width, material=Material(), size=BLOCK):
         self.rows, self.cfg = rows, cfg
-        self.brick = Brick(width, rows[0][1], material)
+        self.brick = Brick(width, rows[0][1], material, size)
         self.step = 0
         self.brick.update(rows[0][1:], cfg, 0.01)
 

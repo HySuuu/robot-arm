@@ -8,6 +8,9 @@ import sys
 import tempfile
 import zipfile
 
+from host.build_info import stamp
+from tools.release_gate import require
+
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "RobotArm-Windows"
 
@@ -44,11 +47,11 @@ def main():
         subprocess.run([sys.executable, *args], cwd=ROOT, check=True)
 
     run("-m", "pip", "check")
-    run("-m", "tools.audit_r2")
-    run("tools/sync_config.py", "--check")
+    require()
     run("-m", "pytest", "-q")
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
         stage = Path(temp)
+        stamp(stage / "build.json")
         run(
             "-m",
             "PyInstaller",
@@ -67,6 +70,8 @@ def main():
             str(stage),
             "--add-data",
             f"{ROOT / 'host/config.yaml'};host",
+            "--add-data",
+            f"{stage / 'build.json'};host",
             "--add-data",
             f"{ROOT / 'hardware/stl'};hardware/stl",
             "--add-data",
