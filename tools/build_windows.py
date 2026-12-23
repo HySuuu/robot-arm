@@ -48,7 +48,7 @@ def main():
 
     run("-m", "pip", "check")
     require()
-    run("-m", "pytest", "-q")
+    run("-m", "pytest", "-q", "tests")
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
         stage = Path(temp)
         stamp(stage / "build.json")
